@@ -38,6 +38,10 @@
 - Dashboard escapes untrusted text before rendering HTML.
 - No CORS allowlist or external browser origins are configured.
 
+## Audit integrity
+- Audit events are linked by a SHA-256 hash chain and can be checked through the local integrity endpoint/dashboard.
+- The chain detects accidental edits or direct row changes that do not also recompute the chain. It is not digitally signed or anchored outside the device; a privileged attacker who can rewrite the database can rebuild it. Do not describe it as immutable or independently authenticated.
+
 ## Approval semantics
 - An approval record is a review log, not an execution capability.
 - Marking an item approved does not run it. Any later real integration requires a separate action-specific confirmation, independent permission check, scope validation and audit trail.
