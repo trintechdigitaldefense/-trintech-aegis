@@ -48,6 +48,7 @@
 - Local operations briefing for leads, follow-ups, tasks, approvals, evidence and audit-chain status.
 - Local business pipeline: organization-level leads, follow-up tracking, TT-dollar proposal drafts and marketing drafts. No client contact fields or outbound send/publish actions.
 - Optional allowlisted read-only GitHub integration for repository metadata, Actions and pull requests.
+- Fixed-domain read-only website health check for the TrinTech homepage.
 - Password-encrypted SQLite backups and offline restore with pre-restore backup.
 - Encrypted evidence vault for completed JSON/Markdown/text/PDF artifacts, provenance labels and SHA-256 checks. Evidence is not automatically parsed or fed to the model.
 - Versioned TrinTech tool inventory and source-based adapter plan.
