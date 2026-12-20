@@ -477,3 +477,5 @@ def evidence_analyze(evidence_id:str,body:EvidenceDecryptBody):
           "ai_ingestion":False,"execution":False}
     except EvidenceError as exc:
         raise HTTPException(status_code=422,detail=str(exc))
+    except ValueError:
+        raise HTTPException(status_code=422,detail="Invalid evidence identifier.")
