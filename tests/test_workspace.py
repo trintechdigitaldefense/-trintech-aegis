@@ -134,3 +134,13 @@ def test_local_operational_briefing_is_record_based():
     assert data["tasks"]["total"]>=0
     assert data["approvals_pending"]>=0
     assert "No external tool telemetry" in data["note"]
+
+def test_business_lead_notes_reject_contact_details():
+    email=client.post("/api/v1/business/leads",json={
+      "organization":"Privacy Email Ltd","service_interest":"Audit","notes":"Contact person: user@example.com"
+    })
+    assert email.status_code==422
+    phone=client.post("/api/v1/business/leads",json={
+      "organization":"Privacy Phone Ltd","service_interest":"Audit","notes":"Call 868-555-1234"
+    })
+    assert phone.status_code==422
