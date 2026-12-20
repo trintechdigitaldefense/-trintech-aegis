@@ -177,6 +177,38 @@ describe("AEGIS Cloud Worker security boundaries", () => {
     }
   });
 
+  it("rejects a correctly signed token that uses an unapproved algorithm", async () => {
+    const { publicKey } = await generateKeyPair("RS256", { modulusLength: 2048 });
+    const jwk = await exportJWK(publicKey);
+    jwk.kid = "aegis-wrong-algorithm-key";
+    jwk.alg = "RS256";
+    jwk.use = "sig";
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(
+      JSON.stringify({ keys: [jwk] }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    )));
+    const token = await new SignJWT({ email: "operator@example.com" })
+      .setProtectedHeader({ alg: "HS256", kid: "aegis-wrong-algorithm-key" })
+      .setIssuer("https://example.cloudflareaccess.com")
+      .setAudience("test-audience")
+      .setSubject("operator-subject")
+      .setIssuedAt()
+      .setExpirationTime("5m")
+      .sign(new Uint8Array(32).fill(7));
+
+    try {
+      const response = await worker.fetch(
+        new Request("https://aegis.example.workers.dev/api/v1/me", {
+          headers: { "Cf-Access-Jwt-Assertion": token },
+        }),
+        env(),
+      );
+      expect(response.status).toBe(401);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("scopes task reads to the authenticated operator subject", async () => {
     const queries: Array<{ sql: string; values: unknown[] }> = [];
     const { publicKey, privateKey } = await generateKeyPair("RS256", { modulusLength: 2048 });
