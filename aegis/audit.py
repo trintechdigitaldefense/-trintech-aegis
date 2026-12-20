@@ -21,5 +21,7 @@ def recent(limit=50):
     if not DATABASE.exists():
         return []
     with sqlite3.connect(DATABASE) as db:
+        try: os.chmod(DATABASE,0o600)
+        except OSError: pass
         rows=db.execute("SELECT id,created_at,event_type,details_json FROM audit_events ORDER BY id DESC LIMIT ?",(limit,)).fetchall()
     return [{"id":r[0],"created_at":r[1],"event_type":r[2],"details":json.loads(r[3])} for r in rows]
