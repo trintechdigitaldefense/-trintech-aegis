@@ -3,7 +3,8 @@ from aegis import evidence, secure_backup
 
 @pytest.mark.skipif(not shutil.which("openssl"),reason="OpenSSL CLI unavailable")
 def test_evidence_import_is_encrypted_and_provenance_checked(tmp_path,monkeypatch):
-    monkeypatch.setattr(evidence,"EVIDENCE_DIR",tmp_path/"evidence")
+    monkeypatch.setattr(evidence,"ROOT",tmp_path)
+    monkeypatch.setattr(evidence,"EVIDENCE_DIR",tmp_path/"reports"/"evidence")
     monkeypatch.setattr(secure_backup,"BACKUP_DIR",tmp_path/"backups")
     password="TrinTech-Evidence-Vault-2026!"
     raw=json.dumps({"assets":[],"findings":[]}).encode()
