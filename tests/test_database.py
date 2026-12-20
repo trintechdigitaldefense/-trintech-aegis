@@ -1,4 +1,3 @@
-import sqlite3
 
 import pytest
 
@@ -8,7 +7,6 @@ from aegis import database
 def test_shared_connection_applies_safety_pragmas_and_private_permissions(tmp_path, monkeypatch):
     root = tmp_path / "aegis"
     db_path = root / "database" / "test.sqlite3"
-    monkeypatch.setattr(database, "ROOT", root)
     monkeypatch.setattr(database, "DATABASE", db_path)
 
     with database.connect() as db:
