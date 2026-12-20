@@ -260,7 +260,7 @@ describe("AEGIS Cloud Worker security boundaries", () => {
     )));
     const token = await new SignJWT({ email: "operator@example.com" })
       .setProtectedHeader({ alg: "RS256", kid: "aegis-all-reads-test-key" })
-      .setIssuer("https://example.cloudflareaccess.com")
+      .setIssuer("https://allreads-aegis.cloudflareaccess.com")
       .setAudience("test-audience")
       .setSubject("operator-subject")
       .setIssuedAt()
@@ -282,7 +282,7 @@ describe("AEGIS Cloud Worker security boundaries", () => {
           new Request(`https://aegis.example.workers.dev${route}`, {
             headers: { "Cf-Access-Jwt-Assertion": token },
           }),
-          env({ DB: database(queries) }),
+          env({ DB: database(queries), ACCESS_TEAM_DOMAIN: "allreads-aegis.cloudflareaccess.com" }),
         );
         expect([200, 404]).toContain(response.status);
       }
