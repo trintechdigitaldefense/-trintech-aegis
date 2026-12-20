@@ -156,7 +156,25 @@ async function loadKnowledge(query = "") {
     category.textContent = record.category || "general";
     const preview = document.createElement("p");
     preview.textContent = record.preview || "No preview available.";
-    card.append(title, category, preview);
+    const view = document.createElement("button");
+    view.type = "button";
+    view.className = "secondary-button";
+    view.textContent = "Read full note";
+    view.addEventListener("click", async () => {
+      view.disabled = true;
+      try {
+        const detail = await api("/api/v1/knowledge/" + encodeURIComponent(record.id));
+        const content = document.createElement("p");
+        content.className = "knowledge-full";
+        content.textContent = detail.item.body;
+        view.replaceWith(content);
+      } catch (error) {
+        knowledgeMessage.textContent = error.message;
+        knowledgeMessage.classList.add("error");
+        view.disabled = false;
+      }
+    });
+    card.append(title, category, preview, view);
     knowledgeList.append(card);
   }
 }
