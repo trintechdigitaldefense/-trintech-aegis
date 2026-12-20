@@ -27,7 +27,7 @@ The checklist checks for required fields only. It does not validate documents, s
 The dashboard can perform a read-only GET health check of the fixed TrinTech public homepage. It reports HTTP status, response time, page title and link count. It does not crawl links, submit forms or modify website content.
 
 ### GitHub visibility
-The optional local integration requires a fine-grained token. Restrict it to the selected TrinTech repositories and read-only Metadata, Contents and Actions permissions. The adapter performs GET requests only. It cannot merge PRs, change files or deploy.
+The optional local integration requires a fine-grained token. Restrict it to the selected TrinTech repositories and read-only Metadata, Actions and Pull requests permissions. Contents access is not required. The adapter performs GET requests only. It cannot merge PRs, change files or deploy.
 
 ### Encrypted evidence vault
 Upload completed JSON, Markdown, text or PDF artifacts up to 5 MB. Provide source tool/version, engagement and authorization references, scope summary and a passphrase. The full evidence envelope is encrypted before storage. Decryption requires the same passphrase. The AI model does not automatically receive evidence content. For supported CamGuard 0.7.x and FortifyOne JSON files, use the separate local parser to display a bounded summary. This does not verify the findings or launch the source tool.
