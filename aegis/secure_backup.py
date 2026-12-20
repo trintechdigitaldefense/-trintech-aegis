@@ -16,7 +16,11 @@ class BackupError(RuntimeError):
 def _password_file(password):
     if not isinstance(password,str) or len(password)<14 or len(password)>1024 or "\n" in password or "\r" in password:
         raise BackupError("Use a backup password of 14 to 1024 characters without line breaks.")
+    if BACKUP_DIR.is_symlink():
+        raise BackupError("Backup directory must not be a symlink.")
     BACKUP_DIR.mkdir(parents=True,exist_ok=True,mode=0o700)
+    if not BACKUP_DIR.resolve().is_relative_to(ROOT):
+        raise BackupError("Backup directory must remain inside the AEGIS repository.")
     try: os.chmod(BACKUP_DIR,0o700)
     except OSError: pass
     fd,name=tempfile.mkstemp(prefix=".aegis-pass-",dir=BACKUP_DIR)
@@ -90,7 +94,11 @@ def database_snapshot():
 def create_backup(password):
     payload=database_snapshot()
     encrypted=encrypt_payload(payload,password)
+    if BACKUP_DIR.is_symlink():
+        raise BackupError("Backup directory must not be a symlink.")
     BACKUP_DIR.mkdir(parents=True,exist_ok=True,mode=0o700)
+    if not BACKUP_DIR.resolve().is_relative_to(ROOT):
+        raise BackupError("Backup directory must remain inside the AEGIS repository.")
     try: os.chmod(BACKUP_DIR,0o700)
     except OSError: pass
     import datetime, uuid
