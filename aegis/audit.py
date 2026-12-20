@@ -44,6 +44,9 @@ def _backfill_if_needed(db):
 
 def record(event_type,details):
     with _connect() as db:
+        # Serialize writers before reading the chain tip, otherwise concurrent
+        # operators can append events with the same previous hash.
+        db.execute("BEGIN IMMEDIATE")
         previous=db.execute("SELECT event_hash FROM audit_events ORDER BY id DESC LIMIT 1").fetchone()
         prev_hash=previous["event_hash"] if previous and previous["event_hash"] else ZERO_HASH
         created=datetime.now(timezone.utc).isoformat()
