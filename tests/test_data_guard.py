@@ -1,0 +1,23 @@
+import pytest
+from aegis.data_guard import validate_plaintext, SensitiveDataError
+
+@pytest.mark.parametrize("value",[
+    "Client contact is jane@example.com",
+    "Call client at 868-555-1234",
+    "Router address is 192.168.1.1",
+    "Scope is 10.10.0.0/16",
+    "api_key=example-secret-value",
+    "-----BEGIN PRIVATE KEY-----",
+])
+def test_plaintext_guard_rejects_sensitive_values(value):
+    with pytest.raises(SensitiveDataError):
+        validate_plaintext(value)
+
+@pytest.mark.parametrize("value",[
+    "Prepare a generic network audit proposal.",
+    "Our public website is trintechdigitaldefense.github.io",
+    "Use the 2026-12-20 review date.",
+    "Prioritize DNS and TLS hygiene.",
+])
+def test_plaintext_guard_allows_general_business_text(value):
+    assert validate_plaintext(value)==value
