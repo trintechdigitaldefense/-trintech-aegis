@@ -100,3 +100,17 @@ No driver has been approved for production use yet. The following candidates wer
 6. If the build or runtime proof fails, stop and evaluate a small native Android/Java database service boundary rather than weakening the encryption requirement.
 
 This is a research checkpoint, not a completed implementation or a claim of Android compatibility. No live AEGIS database has been migrated, no encryption dependency has been added, and no phone/device test has been performed.
+
+
+## Updated SQLCipher package review (2026-12-20)
+
+A fresh package review identified `sqlcipher3` as a viable candidate for a controlled compatibility spike, not as an approved production dependency.
+
+- PyPI currently lists `sqlcipher3` 0.7.0, published 2026-12-20. Its project description says the package provides a self-contained binary wheel from 0.6.2 onward and includes a SQLCipher build. [PyPI project](https://pypi.org/project/sqlcipher3/)
+- The published 0.7.0 wheel list includes CPython 3.13, 3.14 and 3.15 variants for Windows, macOS, and Linux glibc/musl architectures, including Linux aarch64. The inspected wheel list did not show Android/Bionic or Termux-specific wheels. A Linux aarch64 wheel must not be assumed to work on Android/Bionic.
+- The upstream package documentation warns that SQLCipher 4.7.0 changed its build system and no longer provides a conventional `libsqlcipher` library, so building against system libraries needs special care. [Upstream project](https://github.com/coleifer/sqlcipher3)
+- The Android-native SQLCipher library is a separate Android Java/Kotlin integration and is not a direct Python DB-API replacement for Termux. [SQLCipher Android](https://github.com/sqlcipher/sqlcipher-android)
+
+**Decision:** Do not add `sqlcipher3` to runtime requirements yet. The candidate needs a pinned-version review, source/build provenance review, ABI inspection, and a disposable Termux build/runtime test. No Android test was performed and no device was modified.
+
+The first integration test must verify `PRAGMA cipher_version`, encrypted file header/page behavior, failure to open the encrypted file with stdlib SQLite, wrong-key rejection, WAL/checkpoint/restart, backup/restore through the shared driver, and absence of plaintext temporary artifacts. The driver must be selected explicitly and the application must fail closed if the encrypted backend cannot be loaded. No plaintext fallback is permitted.
