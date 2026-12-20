@@ -11,7 +11,7 @@ Install Termux from one official source. In Termux run:
 Clone:
 
     git clone https://github.com/trintechdigitaldefense/-trintech-aegis.git
-    cd -trintech-aegis
+    cd ./-trintech-aegis
     bash scripts/install_termux.sh
 
 Check for a llama.cpp Termux package with: pkg search llama. If available, install its exact package name. Otherwise use the official upstream Android instructions at https://github.com/ggml-org/llama.cpp.
@@ -26,7 +26,7 @@ Start llama-server in a separate Termux session, replacing the filename:
 
 In another session:
 
-    cd -trintech-aegis
+    cd ./-trintech-aegis
     source .venv/bin/activate
     uvicorn aegis.main:app --host 127.0.0.1 --port 8787
 
