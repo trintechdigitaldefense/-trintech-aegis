@@ -118,7 +118,7 @@ def test_busy_checkpoint_prevents_restore_and_preserves_current_database(tmp_pat
 
 def test_pre_restore_backup_failure_leaves_current_database_untouched(tmp_path, monkeypatch):
     _, target = _prepare_restore(
-        tmp_path, monkeypatch, _database_bytes("replacement", "must-not-apply")
+        tmp_path, monkeypatch, _database_bytes("tasks", "must-not-apply")
     )
     with database.connect(target) as current:
         current.execute("CREATE TABLE existing(value TEXT)")
