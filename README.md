@@ -1,11 +1,11 @@
 # TrinTech AEGIS
 
-**Local-first operations assistant for TrinTech Digital Defense.**  
+**Cloud-first operations and decision-support platform for TrinTech Digital Defense.**  
 Tagline: DEFEND. DETECT. DOMINATE.
 
-AEGIS is a controlled internal assistant for TrinTech company knowledge, contextual chat, business pipeline tracking, task management, GitHub visibility, encrypted evidence storage and supervised operations planning.
+AEGIS is being built as TrinTech's cloud-hosted operations platform, with Android operator access and optional paired local capabilities. Its intended scope includes company knowledge, business pipeline, task orchestration, GitHub and website intelligence, evidence handling, supervised approvals and auditable workflows. The current repository remains a local prototype, not a deployable cloud service.
 
-## Current implementation
+## Current implementation (local prototype)
 - FastAPI local API and mobile-friendly dashboard.
 - Local OpenAI-compatible inference endpoint restricted to loopback HTTP, with bounded context for small models.
 - Contextual chat sessions persisted in SQLite, with local conversation deletion.
@@ -26,7 +26,7 @@ AEGIS is a controlled internal assistant for TrinTech company knowledge, context
 - Read-only Termux environment diagnostics that verify local prerequisites and key-file consistency without displaying secrets.
 - Tool inventory with source repositories, release labels, integration state and explicit readiness limits.
 
-See [docs/PRODUCTION_ACCEPTANCE.md](docs/PRODUCTION_ACCEPTANCE.md), [docs/OPERATIONS_RUNBOOK.md](docs/OPERATIONS_RUNBOOK.md), [SECURITY.md](SECURITY.md), [docs/LOCAL_OPERATOR_GUIDE.md](docs/LOCAL_OPERATOR_GUIDE.md), [docs/AEGIS_OPERATOR_WORKFLOW.md](docs/AEGIS_OPERATOR_WORKFLOW.md), [BUILD_PLAN.md](BUILD_PLAN.md), [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md), [docs/EVIDENCE_VAULT.md](docs/EVIDENCE_VAULT.md), [knowledge/tools/verified_inventory.md](knowledge/tools/verified_inventory.md), [knowledge/company/brand_guidelines.md](knowledge/company/brand_guidelines.md), [knowledge/company/initial_offer_readiness.md](knowledge/company/initial_offer_readiness.md) [knowledge/company/service_catalogue_draft.md](knowledge/company/service_catalogue_draft.md) and [integrations/TOOL_ADAPTER_PLAN.md](integrations/TOOL_ADAPTER_PLAN.md) and evidence-led templates in [knowledge/templates/](knowledge/templates/).
+Cloud-first architecture and release boundaries are documented in [docs/CLOUD_FIRST_ARCHITECTURE.md](docs/CLOUD_FIRST_ARCHITECTURE.md) and [docs/CLOUD_AUTONOMOUS_ARCHITECTURE.md](docs/CLOUD_AUTONOMOUS_ARCHITECTURE.md). See [docs/PRODUCTION_ACCEPTANCE.md](docs/PRODUCTION_ACCEPTANCE.md), [docs/OPERATIONS_RUNBOOK.md](docs/OPERATIONS_RUNBOOK.md), [SECURITY.md](SECURITY.md), [docs/LOCAL_OPERATOR_GUIDE.md](docs/LOCAL_OPERATOR_GUIDE.md), [docs/AEGIS_OPERATOR_WORKFLOW.md](docs/AEGIS_OPERATOR_WORKFLOW.md), [BUILD_PLAN.md](BUILD_PLAN.md), [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md), [docs/EVIDENCE_VAULT.md](docs/EVIDENCE_VAULT.md), [knowledge/tools/verified_inventory.md](knowledge/tools/verified_inventory.md), [knowledge/company/brand_guidelines.md](knowledge/company/brand_guidelines.md), [knowledge/company/initial_offer_readiness.md](knowledge/company/initial_offer_readiness.md) [knowledge/company/service_catalogue_draft.md](knowledge/company/service_catalogue_draft.md) and [integrations/TOOL_ADAPTER_PLAN.md](integrations/TOOL_ADAPTER_PLAN.md) and evidence-led templates in [knowledge/templates/](knowledge/templates/).
 
 ## Non-negotiable safety boundaries
 AEGIS does not execute arbitrary shell commands, scans, exploit code, configuration changes, isolation, deletion, merges, deployments, purchases or client communications. No client testing without verified written authorization, NDA, Authority to Access, exact target/scope, approved window, rate limits and emergency contact. Checklist completion is not proof of legal authority.
