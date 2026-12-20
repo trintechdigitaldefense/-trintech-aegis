@@ -107,3 +107,45 @@ def test_missing_approval_does_not_create_audit_event(cloud_schema):
             "WHERE changes() > 0"
         )
     assert cloud_schema.execute("SELECT COUNT(*) FROM audit_events").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize(
+    "statement, parameters",
+    [
+        (
+            "INSERT INTO tasks (id, owner_sub, title, description, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            ("t1", "op1", "", "", "open", "now", "now"),
+        ),
+        (
+            "INSERT INTO tasks (id, owner_sub, title, description, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            ("t1", "op1", "valid", "", "unknown", "now", "now"),
+        ),
+        (
+            "INSERT INTO leads (id, owner_sub, organization, service_interest, stage, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            ("l1", "op1", "", "", "new", "now", "now"),
+        ),
+        (
+            "INSERT INTO leads (id, owner_sub, organization, service_interest, stage, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            ("l1", "op1", "Example Ltd", "", "unqualified", "now", "now"),
+        ),
+        (
+            "INSERT INTO approval_requests (id, owner_sub, title, action_summary, risk_note, status, requested_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            ("a1", "op1", "Review", "", "", "pending", "now"),
+        ),
+        (
+            "INSERT INTO approval_requests (id, owner_sub, title, action_summary, risk_note, status, requested_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            ("a1", "op1", "Review", "Review only", "", "executed", "now"),
+        ),
+    ],
+)
+def test_cloud_schema_rejects_invalid_task_lead_and_approval_rows(cloud_schema, statement, parameters):
+    with pytest.raises(sqlite3.IntegrityError):
+        cloud_schema.execute(statement, parameters)
+
+
+def test_rate_limit_schema_rejects_negative_counts(cloud_schema):
+    with pytest.raises(sqlite3.IntegrityError):
+        cloud_schema.execute(
+            "INSERT INTO rate_limits(actor_sub, window_start, request_count) VALUES (?, ?, ?)",
+            ("operator-a", 1, -1),
+        )
