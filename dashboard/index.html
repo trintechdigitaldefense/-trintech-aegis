@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#07111e"><title>AEGIS | TrinTech Digital Defense</title>
-<style>
+<style nonce="__AEGIS_CSP_NONCE__">
 :root{color-scheme:dark;--bg:#07111e;--panel:#101f31;--line:#20364c;--cyan:#32d6df;--muted:#9eb1c5;--white:#edf6ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font:15px system-ui,sans-serif}header{padding:22px max(18px,calc((100% - 1100px)/2));background:#0a1726;border-bottom:1px solid var(--line)}header b{color:var(--cyan);letter-spacing:.1em}header p,small,.muted{color:var(--muted)}main{max-width:1100px;margin:22px auto;padding:0 16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px;min-width:0}h2{font-size:17px;margin:0 0 12px}h3{font-size:14px;color:var(--cyan)}label{display:block;color:var(--muted)}input,textarea,select{width:100%;padding:9px;margin:5px 0 10px;background:#071522;color:var(--white);border:1px solid var(--line);border-radius:7px;font:inherit}textarea{min-height:70px}button{padding:9px 12px;border:0;border-radius:7px;background:var(--cyan);color:#03141d;font-weight:700;cursor:pointer}.secondary{background:#20364c;color:var(--white)}.danger{background:#572c38;color:white}.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.item{border-top:1px solid var(--line);padding:9px 0;overflow-wrap:anywhere}.item:first-child{border:0}pre{white-space:pre-wrap;overflow-wrap:anywhere}footer{text-align:center;color:var(--muted);padding:20px}
 </style></head><body>
@@ -22,7 +22,7 @@
 <section><h2>Propose operator memory</h2><form id="memoryForm"><label>Category<input name="category" value="business" required></label><label>Memory<textarea name="content" required></textarea></label><button>Submit for review</button></form><p id="memoryMsg" class="muted"></p><div class="row"><h3>Pending memories</h3><button class="secondary" id="refreshMemories">Refresh</button></div><div id="memories"></div></section>
 <section><h2>Operator notice</h2><p class="muted">Early local prototype, not a production SOC or staffed 24/7 service. Do not expose this dashboard to the internet. Client data, multi-user access and sensitive records are not enabled.</p></section>
 <footer>TrinTech AEGIS • Local-first • Human-approved operations</footer></main>
-<script>
+<script nonce="__AEGIS_CSP_NONCE__">
 let conversationId=sessionStorage.getItem("aegisConversation")||null;
 const apiKey=sessionStorage.getItem("aegisKey")||prompt("Enter your local AEGIS API key");
 if(apiKey)sessionStorage.setItem("aegisKey",apiKey);
