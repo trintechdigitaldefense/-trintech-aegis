@@ -13,6 +13,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405  # v6.2.0
@@ -23,7 +24,8 @@ jobs:
         run: npm install --prefix cloudflare --ignore-scripts --no-audit --no-fund
       - name: Type-check Cloudflare Worker
         run: npm run --prefix cloudflare typecheck
-      - run: python -m pytest -q
+      - name: Run Python test suite (8-minute limit)
+        run: timeout --signal=TERM --kill-after=30s 8m python -m pytest -q
       - name: Scan tracked files for high-confidence secrets
         run: python scripts/secret_scan.py
       - name: Run Bandit security analysis
@@ -43,7 +45,7 @@ jobs:
           lines=["### AEGIS CycloneDX SBOM", "", f"Components: {len(components)}", ""]
           lines += [f"- {item.get('name','unknown')} {item.get('version','')}" for item in components]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-              summary.write("\n".join(lines)+"\n")
+              summary.write("\\n".join(lines)+"\\n")
           PY
           if [ $audit_status -ne 0 ]; then exit $audit_status; fi
           exit $sbom_status
