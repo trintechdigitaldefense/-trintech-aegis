@@ -180,4 +180,49 @@ describe("authenticated Worker routes against local D1", () => {
     expect(noteAudit.results.map((row) => row.action).sort()).toEqual(["knowledge.created", "knowledge.deleted", "knowledge.updated"]);
   });
 
+
+  it("rejects malformed, incorrectly typed, oversized and rate-limited requests", async () => {
+    const malformed = await authenticatedRequest("/api/v1/tasks", {
+      method: "POST",
+      body: "{not-json",
+    });
+    expect(malformed.status).toBe(400);
+
+    const wrongType = await authenticatedRequest("/api/v1/tasks", {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify({ title: "Wrong content type", description: "" }),
+    });
+    expect(wrongType.status).toBe(400);
+
+    const oversized = await authenticatedRequest("/api/v1/tasks", {
+      method: "POST",
+      body: JSON.stringify({ title: "Oversized", description: "x".repeat(9000) }),
+    });
+    expect(oversized.status).toBe(400);
+
+    const previous = await env.DB.prepare(
+      "SELECT window_start, request_count FROM rate_limits WHERE actor_sub = ?",
+    ).bind(OPERATOR).first<{ window_start: number; request_count: number }>();
+    const currentWindow = Math.floor(Date.now() / 60000);
+    try {
+      await env.DB.prepare(
+        "INSERT INTO rate_limits (actor_sub, window_start, request_count) VALUES (?, ?, 60) ON CONFLICT(actor_sub) DO UPDATE SET window_start = excluded.window_start, request_count = 60",
+      ).bind(OPERATOR, currentWindow).run();
+
+      const limited = await authenticatedRequest("/api/v1/me");
+      expect(limited.status).toBe(429);
+      const body = await limited.json() as { error: string };
+      expect(body.error).toBe("rate_limit_exceeded");
+    } finally {
+      if (previous) {
+        await env.DB.prepare(
+          "UPDATE rate_limits SET window_start = ?, request_count = ? WHERE actor_sub = ?",
+        ).bind(previous.window_start, previous.request_count, OPERATOR).run();
+      } else {
+        await env.DB.prepare("DELETE FROM rate_limits WHERE actor_sub = ?").bind(OPERATOR).run();
+      }
+    }
+  });
+
 });
