@@ -133,4 +133,4 @@ def test_local_operational_briefing_is_record_based():
     data=r.json()
     assert data["tasks"]["total"]>=0
     assert data["approvals_pending"]>=0
-    assert "does not" in data["note"]
+    assert "No external tool telemetry" in data["note"]
