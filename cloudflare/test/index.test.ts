@@ -2,15 +2,18 @@ import { describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 
-const database = () => ({
+const database = (queries: Array<{ sql: string; values: unknown[] }> = []) => ({
   prepare: (query: string) => ({
-    bind: (..._values: unknown[]) => ({
+    bind: (...values: unknown[]) => {
+      queries.push({ sql: query, values });
+      return {
       run: async () => ({ success: true }),
       first: async () => query.includes("SELECT request_count")
         ? { request_count: 1 }
         : null,
       all: async () => ({ results: [] }),
-    }),
+      };
+    },
   }),
   batch: async () => [],
 });
@@ -130,6 +133,44 @@ describe("AEGIS Cloud Worker security boundaries", () => {
         env(),
       );
       expect(response.status).toBe(401);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+
+  it("scopes task reads to the authenticated operator subject", async () => {
+    const queries: Array<{ sql: string; values: unknown[] }> = [];
+    const { publicKey, privateKey } = await generateKeyPair("RS256", { modulusLength: 2048 });
+    const jwk = await exportJWK(publicKey);
+    jwk.kid = "aegis-owner-test-key";
+    jwk.alg = "RS256";
+    jwk.use = "sig";
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(
+      JSON.stringify({ keys: [jwk] }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    )));
+    const token = await new SignJWT({ email: "operator@example.com" })
+      .setProtectedHeader({ alg: "RS256", kid: "aegis-owner-test-key" })
+      .setIssuer("https://example.cloudflareaccess.com")
+      .setAudience("test-audience")
+      .setSubject("operator-subject")
+      .setIssuedAt()
+      .setExpirationTime("5m")
+      .sign(privateKey);
+
+    try {
+      const response = await worker.fetch(
+        new Request("https://aegis.example.workers.dev/api/v1/tasks", {
+          headers: { "Cf-Access-Jwt-Assertion": token },
+        }),
+        env({ DB: database(queries) }),
+      );
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ tasks: [] });
+      const taskQuery = queries.find((entry) => entry.sql.includes("FROM tasks"));
+      expect(taskQuery?.sql).toContain("WHERE owner_sub = ?");
+      expect(taskQuery?.values).toContain("operator-subject");
     } finally {
       vi.unstubAllGlobals();
     }
