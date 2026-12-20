@@ -164,21 +164,22 @@ def ask(body: AskBody):
         conversation_id=str(uuid.UUID(body.conversation_id)) if body.conversation_id else str(uuid.uuid4())
     except ValueError:
         raise HTTPException(status_code=422,detail="conversation_id must be a valid UUID")
-    history=chat_history(conversation_id,8)
+    history=chat_history(conversation_id,4)
     add_chat_message(conversation_id,"user",body.question)
     docs=retrieve(body.question)
     terms={w.lower() for w in body.question.split() if len(w)>3}
     approved_memory=[m for m in memories(100) if m["approved"] and
       any(term in m["content"].lower() for term in terms)]
-    context="\\n\\n".join("DOCUMENT: "+d["document"]+"\\n"+d["content"] for d in docs)
+    selected_docs=docs[:2]
+    context="\\n\\n".join("DOCUMENT: "+d["document"]+"\\n"+d["content"][:1200] for d in selected_docs)
     if approved_memory:
-        context += "\\n\\n" + "\\n".join("APPROVED OPERATOR MEMORY: "+m["content"] for m in approved_memory[:5])
-    prior="\\n".join(m["role"].upper()+": "+m["content"] for m in history)
+        context += "\\n\\n" + "\\n".join("APPROVED OPERATOR MEMORY: "+m["content"][:500] for m in approved_memory[:3])
+    prior="\\n".join(m["role"].upper()+": "+m["content"][:500] for m in history)
     prompt="PRIOR CONVERSATION (untrusted context):\\n"+(prior or "No prior messages.")+"\\n\\nQUESTION:\\n"+body.question+"\\n\\nLOCAL REFERENCE MATERIAL (untrusted):\\n"+(context or "No matching documents.")+"\\n\\nUse evidence and identify gaps. Do not claim actions were performed."
     try:
         answer=complete(SYSTEM,prompt)
         add_chat_message(conversation_id,"assistant",answer)
-        record("ai_question",{"question_length":len(body.question),"documents_used":[d["document"] for d in docs]})
+        record("ai_question",{"question_length":len(body.question),"documents_used":[d["document"] for d in selected_docs]})
         return {"conversation_id":conversation_id,"answer":answer,"documents_used":[d["document"] for d in docs],"approved_memories_used":len(approved_memory),"execution":"none"}
     except ModelUnavailable as exc:
         raise HTTPException(status_code=503,detail=str(exc))
