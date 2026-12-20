@@ -1,32 +1,41 @@
 """SQLite audit trail with a tamper-evident SHA-256 hash chain."""
-import hashlib, json
+import hashlib, json, threading
 from datetime import datetime, timezone
 from .config import DATABASE
 from .database import connect as open_database
 
 ZERO_HASH="0"*64
 
+# Serialize schema creation and legacy migration during cold starts.
+# SQLite's busy timeout remains responsible for cross-process contention.
+_SCHEMA_LOCK = threading.Lock()
+
 def _connect():
-    db = open_database(DATABASE)
-    db.execute("""CREATE TABLE IF NOT EXISTS audit_events(
-      id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL,
-      event_type TEXT NOT NULL, details_json TEXT NOT NULL,
-      prev_hash TEXT NOT NULL DEFAULT '', event_hash TEXT NOT NULL DEFAULT '')""")
-    columns={row["name"] for row in db.execute("PRAGMA table_info(audit_events)")}
-    migrated=False
-    if "prev_hash" not in columns:
-        db.execute("ALTER TABLE audit_events ADD COLUMN prev_hash TEXT NOT NULL DEFAULT ''")
-        migrated=True
-    if "event_hash" not in columns:
-        db.execute("ALTER TABLE audit_events ADD COLUMN event_hash TEXT NOT NULL DEFAULT ''")
-        migrated=True
-    db.execute("CREATE TABLE IF NOT EXISTS audit_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL)")
-    version=db.execute("SELECT value FROM audit_meta WHERE key='hash_chain_version'").fetchone()
-    if version is None:
-        if migrated:
-            _backfill_if_needed(db)
-        db.execute("INSERT INTO audit_meta(key,value) VALUES('hash_chain_version','1')")
-    return db
+    with _SCHEMA_LOCK:
+        db = open_database(DATABASE)
+        try:
+            db.execute("""CREATE TABLE IF NOT EXISTS audit_events(
+              id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL,
+              event_type TEXT NOT NULL, details_json TEXT NOT NULL,
+              prev_hash TEXT NOT NULL DEFAULT '', event_hash TEXT NOT NULL DEFAULT '')""")
+            columns={row["name"] for row in db.execute("PRAGMA table_info(audit_events)")}
+            migrated=False
+            if "prev_hash" not in columns:
+                db.execute("ALTER TABLE audit_events ADD COLUMN prev_hash TEXT NOT NULL DEFAULT ''")
+                migrated=True
+            if "event_hash" not in columns:
+                db.execute("ALTER TABLE audit_events ADD COLUMN event_hash TEXT NOT NULL DEFAULT ''")
+                migrated=True
+            db.execute("CREATE TABLE IF NOT EXISTS audit_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL)")
+            version=db.execute("SELECT value FROM audit_meta WHERE key='hash_chain_version'").fetchone()
+            if version is None:
+                if migrated:
+                    _backfill_if_needed(db)
+                db.execute("INSERT INTO audit_meta(key,value) VALUES('hash_chain_version','1')")
+            return db
+        except Exception:
+            db.close()
+            raise
 
 def _hash_event(row_id,created_at,event_type,details_json,prev_hash):
     payload="\0".join((str(row_id),created_at,event_type,details_json,prev_hash)).encode("utf-8")
