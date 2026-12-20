@@ -50,10 +50,9 @@
 ## Outstanding security gates
 - Retention policy and secure deletion.
 - Application-level encryption for live database files; only backup artifacts are encrypted.
-- At-rest encryption for sensitive business/client data.
 - Per-user authentication, MFA, staff roles and tenant isolation.
 - Dedicated read-only Sentinel and Mirage export interfaces.
-- Tool-specific evidence schema parsers and independent provenance verification.
+- Validate CamGuard/FortifyOne parsers against representative output fixtures and independently verify provenance; other tool schemas remain unsupported.
 - Stronger request streaming/body limits for chunked requests and global API rate limiting.
 - CI now runs pip-audit against runtime and development dependencies and generates a CycloneDX SBOM summary. Exact reproducible lockfiles and automated dependency update/review policy remain outstanding.
 - Independent threat model, code review and operational drills.
