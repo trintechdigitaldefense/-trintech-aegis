@@ -29,7 +29,7 @@ The dashboard can perform a read-only GET health check of the fixed TrinTech pub
 The optional local integration requires a fine-grained token. Restrict it to the selected TrinTech repositories and read-only Metadata, Contents and Actions permissions. The adapter performs GET requests only. It cannot merge PRs, change files or deploy.
 
 ### Encrypted evidence vault
-Upload completed JSON, Markdown, text or PDF artifacts up to 5 MB. Provide source tool/version, engagement and authorization references, scope summary and a passphrase. The full evidence envelope is encrypted before storage. Decryption requires the same passphrase. The AI model does not automatically receive evidence content.
+Upload completed JSON, Markdown, text or PDF artifacts up to 5 MB. Provide source tool/version, engagement and authorization references, scope summary and a passphrase. The full evidence envelope is encrypted before storage. Decryption requires the same passphrase. The AI model does not automatically receive evidence content. For supported CamGuard 0.7.x and FortifyOne JSON files, use the separate local parser to display a bounded summary. This does not verify the findings or launch the source tool.
 
 The reference fields are labels, not proof of authorization. Verify the source engagement documents before importing client evidence. Do not upload evidence that must be securely deleted on a schedule until retention/deletion controls are implemented.
 
