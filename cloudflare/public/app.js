@@ -127,6 +127,79 @@ async function loadApprovals() {
   }
 }
 
+const knowledgeForm = document.querySelector("#knowledge-form");
+const knowledgeSearchForm = document.querySelector("#knowledge-search-form");
+const knowledgeMessage = document.querySelector("#knowledge-message");
+const knowledgeList = document.querySelector("#knowledge-list");
+const knowledgeCount = document.querySelector("#knowledge-count");
+
+async function loadKnowledge(query = "") {
+  const suffix = query ? "?q=" + encodeURIComponent(query) : "";
+  const data = await api("/api/v1/knowledge" + suffix);
+  const records = Array.isArray(data.items) ? data.items : [];
+  knowledgeCount.textContent = String(records.length);
+  knowledgeList.replaceChildren();
+  if (!records.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = query ? "No matching knowledge notes." : "No knowledge notes yet.";
+    knowledgeList.append(empty);
+    return;
+  }
+  for (const record of records) {
+    const card = document.createElement("article");
+    card.className = "task";
+    const title = document.createElement("h4");
+    title.textContent = record.title;
+    const category = document.createElement("div");
+    category.className = "task-meta";
+    category.textContent = record.category || "general";
+    const preview = document.createElement("p");
+    preview.textContent = record.preview || "No preview available.";
+    card.append(title, category, preview);
+    knowledgeList.append(card);
+  }
+}
+
+knowledgeSearchForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const query = document.querySelector("#knowledge-search").value.trim();
+  try {
+    await loadKnowledge(query);
+    knowledgeMessage.textContent = query ? "Search complete." : "Showing all notes.";
+    knowledgeMessage.classList.remove("error");
+  } catch (error) {
+    knowledgeMessage.textContent = error.message;
+    knowledgeMessage.classList.add("error");
+  }
+});
+
+knowledgeForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const submit = knowledgeForm.querySelector("button[type=submit]");
+  const title = document.querySelector("#knowledge-title").value.trim();
+  const category = document.querySelector("#knowledge-category").value.trim() || "general";
+  const body = document.querySelector("#knowledge-body").value.trim();
+  if (!title || !body) return;
+  submit.disabled = true;
+  knowledgeMessage.textContent = "Saving knowledge note…";
+  knowledgeMessage.classList.remove("error");
+  try {
+    await api("/api/v1/knowledge", {
+      method: "POST",
+      body: JSON.stringify({ title, category, body }),
+    });
+    knowledgeForm.reset();
+    knowledgeMessage.textContent = "Knowledge note saved and audit-recorded.";
+    await loadKnowledge(document.querySelector("#knowledge-search").value.trim());
+  } catch (error) {
+    knowledgeMessage.textContent = error.message;
+    knowledgeMessage.classList.add("error");
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 async function start() {
   try {
     const operator = await api("/api/v1/me");
@@ -135,7 +208,7 @@ async function start() {
     statusPanel.hidden = false;
     document.querySelector("#operator-email").textContent = operator.email;
     workspace.hidden = false;
-    await Promise.all([loadTasks(), loadLeads(), loadApprovals()]);
+    await Promise.all([loadTasks(), loadLeads(), loadApprovals(), loadKnowledge()]);
   } catch (error) {
     showAccessError("Access not available", error.message);
   }
