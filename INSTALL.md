@@ -30,4 +30,4 @@ In another session:
     source .venv/bin/activate
     uvicorn aegis.main:app --host 127.0.0.1 --port 8787
 
-Open http://127.0.0.1:8787/docs locally. This small model is a lightweight assistant, not a high-end autonomous reasoner. Android may kill background services. Do not expose either port publicly.
+Open http://127.0.0.1:8787/ for the dashboard. The generated API key is printed by the installer and stored in database/aegis-api-key.txt. Keep it private. The interactive API documentation is at http://127.0.0.1:8787/docs. This small model is a lightweight assistant, not a high-end autonomous reasoner. Android may kill background services. Do not expose either port publicly.
