@@ -1,11 +1,15 @@
 import json
 import urllib.request
+from urllib.parse import urlsplit
 from .config import MODEL_URL, MODEL_NAME
 
 class ModelUnavailable(RuntimeError):
     pass
 
 def complete(system_prompt: str, user_prompt: str) -> str:
+    parsed=urlsplit(MODEL_URL)
+    if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1","localhost","::1"}:
+        raise ModelUnavailable("Local model endpoint must use HTTP on loopback only")
     payload = {"model": MODEL_NAME, "messages": [
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": user_prompt}],
@@ -14,7 +18,13 @@ def complete(system_prompt: str, user_prompt: str) -> str:
         headers={"Content-Type": "application/json"}, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=180) as response:
-            result = json.loads(response.read().decode())
-        return result["choices"][0]["message"]["content"]
+            raw=response.read(2_000_001)
+        if len(raw)>2_000_000:
+            raise ValueError("Model response exceeded size limit")
+        result = json.loads(raw.decode())
+        content=result["choices"][0]["message"]["content"]
+        if not isinstance(content,str) or len(content)>200_000:
+            raise ValueError("Invalid model response content")
+        return content
     except Exception as exc:
         raise ModelUnavailable("Local model server unavailable or invalid response") from exc
