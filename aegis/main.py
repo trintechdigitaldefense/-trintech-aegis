@@ -8,7 +8,7 @@ from .retrieval import retrieve
 from .audit import record, recent
 from .approvals import create_request, list_requests, review_request
 from .authorization import assess
-from .workspace import add_memory, memories, review_memory, add_task, tasks, set_task_status, add_chat_message, chat_history
+from .workspace import add_memory, memories, review_memory, add_task, tasks, set_task_status, add_chat_message, chat_history, delete_conversation
 from .config import MODEL_URL, KNOWLEDGE_DIR, ROOT, API_KEY
 from .github_readonly import configured as github_configured, repository as github_repository, workflow_runs as github_workflow_runs, GitHubUnavailable
 
@@ -209,3 +209,21 @@ def github_runs(repo_name:str,limit:int=5):
         raise HTTPException(status_code=403,detail=str(exc))
     except GitHubUnavailable as exc:
         raise HTTPException(status_code=503,detail=str(exc))
+
+@app.get("/api/v1/conversations/{conversation_id}")
+def conversation_get(conversation_id:str):
+    try:
+        conversation_id=str(uuid.UUID(conversation_id))
+    except ValueError:
+        raise HTTPException(status_code=422,detail="conversation_id must be a valid UUID")
+    return {"conversation_id":conversation_id,"messages":chat_history(conversation_id,20)}
+
+@app.delete("/api/v1/conversations/{conversation_id}")
+def conversation_delete(conversation_id:str):
+    try:
+        conversation_id=str(uuid.UUID(conversation_id))
+    except ValueError:
+        raise HTTPException(status_code=422,detail="conversation_id must be a valid UUID")
+    deleted=delete_conversation(conversation_id)
+    record("conversation_deleted",{"conversation_id":conversation_id,"messages_deleted":deleted})
+    return {"conversation_id":conversation_id,"messages_deleted":deleted}
