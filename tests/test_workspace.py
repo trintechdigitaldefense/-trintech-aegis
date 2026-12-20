@@ -144,3 +144,16 @@ def test_business_lead_notes_reject_contact_details():
       "organization":"Privacy Phone Ltd","service_interest":"Audit","notes":"Call 868-555-1234"
     })
     assert phone.status_code==422
+
+def test_plaintext_workspace_rejects_client_sensitive_values():
+    ask=client.post("/api/v1/ask",json={"question":"Review router 192.168.1.1"})
+    assert ask.status_code==422
+    memory=client.post("/api/v1/memory",json={"category":"note","content":"api_key=sample-secret"})
+    assert memory.status_code==422
+    task=client.post("/api/v1/tasks",json={"title":"Review target","description":"Check 10.0.0.0/24"})
+    assert task.status_code==422
+    proposal=client.post("/api/v1/business/proposals",json={
+      "title":"Network audit","service":"Audit","amount_ttd":750,
+      "draft_text":"Client network: 192.168.10.0/24"
+    })
+    assert proposal.status_code==422
