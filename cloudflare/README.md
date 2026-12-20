@@ -45,6 +45,16 @@ Mutating requests require an exact `Origin` match to `APP_ORIGIN`. All API route
 
 ## Local development
 
+Run the Worker unit tests and static type-check before local development:
+
+```sh
+npm test
+npm run typecheck
+```
+
+The current automated Worker tests cover health response headers, fail-closed missing configuration, and unauthenticated API rejection. They do **not** replace signed-JWT, D1 ownership-isolation, approval atomicity or deployed Access integration tests; those remain release gates.
+
+
 Use a local D1 database and test Access JWT verification in a controlled test harness. Do not disable authentication in a deployed environment. The current implementation intentionally fails closed when identity variables are missing.
 
 ## Important limits
