@@ -31,3 +31,14 @@ def test_model_refuses_remote_endpoint(monkeypatch):
         assert False, "remote endpoint should be rejected"
     except model.ModelUnavailable as exc:
         assert "loopback" in str(exc)
+
+def test_api_adds_security_headers():
+    response=client.get("/api/v1/tools")
+    assert response.status_code==200
+    assert response.headers["x-content-type-options"]=="nosniff"
+    assert response.headers["x-frame-options"]=="DENY"
+    assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
+
+def test_api_rejects_oversized_declared_body():
+    response=client.post("/api/v1/ask",headers={"Content-Length":"1000001"},content="{}")
+    assert response.status_code==413
