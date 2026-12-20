@@ -1,0 +1,174 @@
+import { createRemoteJWKSet, jwtVerify } from "jose";
+
+interface Env {
+  DB: D1Database;
+  ACCESS_TEAM_DOMAIN: string;
+  ACCESS_AUD: string;
+  OPERATOR_EMAIL: string;
+  APP_ORIGIN: string;
+}
+
+interface AccessClaims {
+  sub?: string;
+  email?: string;
+  email_verified?: boolean;
+}
+
+interface Operator {
+  sub: string;
+  email: string;
+}
+
+const json = (body: unknown, status = 200): Response =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "no-referrer",
+      "x-frame-options": "DENY",
+      "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+    },
+  });
+
+function requiredConfig(env: Env): boolean {
+  return Boolean(
+    env.DB &&
+    env.ACCESS_TEAM_DOMAIN &&
+    env.ACCESS_AUD &&
+    env.OPERATOR_EMAIL &&
+    env.APP_ORIGIN,
+  );
+}
+
+async function authenticate(request: Request, env: Env): Promise<Operator | null> {
+  if (!requiredConfig(env)) return null;
+
+  const token = request.headers.get("Cf-Access-Jwt-Assertion");
+  if (!token) return null;
+
+  try {
+    const issuer = `https://${env.ACCESS_TEAM_DOMAIN}`;
+    const jwks = createRemoteJWKSet(new URL(`${issuer}/cdn-cgi/access/certs`));
+    const verified = await jwtVerify(token, jwks, {
+      issuer,
+      audience: env.ACCESS_AUD,
+      algorithms: ["RS256"],
+    });
+    const claims = verified.payload as AccessClaims;
+    const email = claims.email?.trim().toLowerCase();
+    const allowedEmail = env.OPERATOR_EMAIL.trim().toLowerCase();
+
+    if (
+      !claims.sub ||
+      !email ||
+      email !== allowedEmail ||
+      claims.email_verified !== true
+    ) {
+      return null;
+    }
+
+    return { sub: claims.sub, email };
+  } catch {
+    return null;
+  }
+}
+
+function validMutationOrigin(request: Request, env: Env): boolean {
+  return request.headers.get("Origin") === env.APP_ORIGIN;
+}
+
+async function readJson(request: Request, maximumBytes: number): Promise<Record<string, unknown> | null> {
+  const declaredLength = Number(request.headers.get("Content-Length") ?? "0");
+  if (Number.isFinite(declaredLength) && declaredLength > maximumBytes) return null;
+
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > maximumBytes) return null;
+
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+    return value as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+async function audit(
+  env: Env,
+  actor: Operator,
+  action: string,
+  objectType: string,
+  objectId: string,
+): Promise<void> {
+  await env.DB.prepare(
+    "INSERT INTO audit_events (id, actor_sub, action, object_type, object_id, occurred_at) VALUES (?, ?, ?, ?, ?, ?)",
+  )
+    .bind(crypto.randomUUID(), actor.sub, action, objectType, objectId, new Date().toISOString())
+    .run();
+}
+
+async function handleApi(request: Request, env: Env): Promise<Response> {
+  if (!requiredConfig(env)) return json({ error: "service_not_configured" }, 503);
+
+  const operator = await authenticate(request, env);
+  if (!operator) return json({ error: "unauthorized" }, 401);
+
+  const url = new URL(request.url);
+  if (url.pathname === "/api/v1/me" && request.method === "GET") {
+    return json({ email: operator.email, role: "operator" });
+  }
+
+  if (url.pathname === "/api/v1/tasks" && request.method === "GET") {
+    const result = await env.DB.prepare(
+      "SELECT id, title, description, status, created_at, updated_at FROM tasks WHERE owner_sub = ? ORDER BY updated_at DESC LIMIT 100",
+    )
+      .bind(operator.sub)
+      .all();
+    return json({ tasks: result.results ?? [] });
+  }
+
+  if (url.pathname === "/api/v1/tasks" && request.method === "POST") {
+    if (!validMutationOrigin(request, env)) return json({ error: "invalid_origin" }, 403);
+    const body = await readJson(request, 8192);
+    if (!body) return json({ error: "invalid_or_oversized_json" }, 400);
+
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    const description = typeof body.description === "string" ? body.description.trim() : "";
+    if (!title || title.length > 120 || description.length > 2000) {
+      return json({ error: "invalid_task_fields" }, 422);
+    }
+
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO tasks (id, owner_sub, title, description, status, created_at, updated_at) VALUES (?, ?, ?, ?, 'open', ?, ?)",
+      ).bind(id, operator.sub, title, description, now, now),
+      env.DB.prepare(
+        "INSERT INTO audit_events (id, actor_sub, action, object_type, object_id, occurred_at) VALUES (?, ?, 'task.created', 'task', ?, ?)",
+      ).bind(crypto.randomUUID(), operator.sub, id, now),
+    ]);
+    return json({ id, title, description, status: "open", created_at: now, updated_at: now }, 201);
+  }
+
+  return json({ error: "not_found" }, 404);
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.pathname === "/healthz" && request.method === "GET") {
+      return json({ status: "ok", service: "trintech-aegis-cloud" });
+    }
+    if (url.pathname.startsWith("/api/")) {
+      try {
+        return await handleApi(request, env);
+      } catch {
+        return json({ error: "internal_error" }, 500);
+      }
+    }
+    return json({ error: "not_found" }, 404);
+  },
+};
