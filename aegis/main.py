@@ -31,6 +31,26 @@ class RequestBodyLimitMiddleware:
             await self.app(scope,receive,send)
             return
         limit=6*1024*1024 if scope.get("path")=="/api/v1/evidence" else 1_000_000
+        declared=[value for name,value in scope.get("headers",[]) if name.lower()==b"content-length"]
+        if len(declared)>1:
+            payload=json.dumps({"detail":"Invalid Content-Length header."}).encode()
+            await send({"type":"http.response.start","status":400,"headers":[(b"content-type",b"application/json"),(b"content-length",str(len(payload)).encode())]})
+            await send({"type":"http.response.body","body":payload})
+            return
+        if declared:
+            try:
+                declared_length=int(declared[0])
+                if declared_length<0: raise ValueError()
+            except ValueError:
+                payload=json.dumps({"detail":"Invalid Content-Length header."}).encode()
+                await send({"type":"http.response.start","status":400,"headers":[(b"content-type",b"application/json"),(b"content-length",str(len(payload)).encode())]})
+                await send({"type":"http.response.body","body":payload})
+                return
+            if declared_length>limit:
+                payload=json.dumps({"detail":"Request body exceeds the endpoint size limit."}).encode()
+                await send({"type":"http.response.start","status":413,"headers":[(b"content-type",b"application/json"),(b"content-length",str(len(payload)).encode())]})
+                await send({"type":"http.response.body","body":payload})
+                return
         body=bytearray()
         while True:
             message=await receive()
