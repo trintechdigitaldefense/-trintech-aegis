@@ -10,11 +10,12 @@ const OPERATOR = "operator-a";
 const OTHER = "operator-b";
 const now = "2026-12-20T00:00:00.000Z";
 const uid = () => crypto.randomUUID();
+const routeSigning = generateKeyPair("RS256", { modulusLength: 2048 });
 
 async function authenticatedRequest(path: string, init: RequestInit = {}) {
-  const { publicKey, privateKey } = await generateKeyPair("RS256", { modulusLength: 2048 });
+  const { publicKey, privateKey } = await routeSigning;
   const jwk = await exportJWK(publicKey);
-  const routeTestKid = `aegis-d1-route-${crypto.randomUUID()}`;
+  const routeTestKid = "aegis-d1-route-test";
   jwk.kid = routeTestKid;
   jwk.alg = "RS256";
   jwk.use = "sig";
