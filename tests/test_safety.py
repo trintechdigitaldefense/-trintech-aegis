@@ -17,3 +17,8 @@ def test_approval_is_not_execution():
     r=client.post("/api/v1/approvals",json={"action_type":"config_change","summary":"Review proposed configuration"})
     assert r.status_code==200
     assert r.json()["status"]=="pending" and r.json()["execution"]=="disabled"
+
+def test_api_rejects_missing_key():
+    unauthenticated=TestClient(app)
+    r=unauthenticated.get("/api/v1/tools")
+    assert r.status_code==401
