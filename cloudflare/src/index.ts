@@ -237,6 +237,15 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     return json({ items: result.results ?? [] });
   }
 
+  const knowledgeMatch = url.pathname.match(/^\/api\/v1\/knowledge\/([0-9a-f-]{36})$/i);
+  if (knowledgeMatch && request.method === "GET") {
+    const item = await env.DB.prepare(
+      "SELECT id, title, category, body, created_at, updated_at FROM knowledge_items WHERE id = ? AND owner_sub = ?",
+    ).bind(knowledgeMatch[1], operator.sub).first();
+    if (!item) return json({ error: "knowledge_item_not_found" }, 404);
+    return json({ item });
+  }
+
   if (url.pathname === "/api/v1/knowledge" && request.method === "POST") {
     if (!validMutationOrigin(request, env)) return json({ error: "invalid_origin" }, 403);
     const body = await readJson(request, 16000);
