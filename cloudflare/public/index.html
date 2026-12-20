@@ -65,14 +65,14 @@
             <input id="knowledge-search" name="q" maxlength="120" autocomplete="off" placeholder="Search title, category or content">
             <button type="submit" class="secondary-button">Search knowledge</button>
           </form>
-          <form id="knowledge-form">
+          <form id="knowledge-form">\n            <input id="knowledge-edit-id" type="hidden" value="">
             <label for="knowledge-title">Note title</label>
             <input id="knowledge-title" maxlength="160" required autocomplete="off" placeholder="e.g. Internal incident triage checklist">
             <label for="knowledge-category">Category</label>
             <input id="knowledge-category" maxlength="80" autocomplete="off" placeholder="e.g. Operations">
             <label for="knowledge-body">Reference content</label>
             <textarea id="knowledge-body" rows="5" maxlength="12000" required placeholder="Add approved internal guidance. No credentials, client data or sensitive findings."></textarea>
-            <button type="submit">Save knowledge note</button>
+            <div class="knowledge-form-actions"><button id="knowledge-save" type="submit">Save knowledge note</button><button id="knowledge-cancel" type="button" class="secondary-button" hidden>Cancel edit</button></div>
             <p id="knowledge-message" class="form-message" role="status"></p>
           </form>
           <div id="knowledge-list" class="task-list"><p class="muted">Loading knowledge…</p></div>
