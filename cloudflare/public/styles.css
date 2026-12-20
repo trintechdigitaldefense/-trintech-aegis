@@ -5,3 +5,5 @@
 .knowledge-full{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px!important;padding-top:10px;border-top:1px solid var(--line);color:var(--text)!important}
 
 .knowledge-form-actions{display:flex;gap:10px;flex-wrap:wrap}.knowledge-panel .task button{margin:6px 8px 0 0}.knowledge-panel .task button:last-child{margin-right:0}
+
+.briefing-panel{margin-bottom:18px}.briefing-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.briefing-metric{padding:14px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025);display:flex;flex-direction:column;gap:4px}.briefing-metric strong{font-size:1.55rem;color:var(--accent)}.briefing-metric span{font-size:.82rem;color:var(--muted)}.briefing-guidance{padding-left:20px;color:var(--muted);line-height:1.6}@media(max-width:640px){.briefing-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
