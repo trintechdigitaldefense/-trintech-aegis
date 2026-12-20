@@ -52,7 +52,7 @@ npm test
 npm run typecheck
 ```
 
-The current automated Worker tests cover health response headers, fail-closed missing configuration, and unauthenticated API rejection. They do **not** replace signed-JWT, D1 ownership-isolation, approval atomicity or deployed Access integration tests; those remain release gates.
+The current automated Worker tests cover health and static-response security headers, fail-closed missing configuration, unauthenticated API rejection, acceptance of a correctly signed RS256 Access JWT, rejection of a validly signed JWT for a non-allowlisted email, and an assertion that task reads bind the authenticated operator subject in the SQL ownership predicate. The D1 layer in these unit tests is a lightweight fake, not a real D1/SQLite integration environment. Cross-operator tests for every resource type, approval/audit batch atomicity against real D1, and deployed Access integration remain release gates.
 
 
 Use a local D1 database and test Access JWT verification in a controlled test harness. Do not disable authentication in a deployed environment. The current implementation intentionally fails closed when identity variables are missing.
