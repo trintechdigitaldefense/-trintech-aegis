@@ -13,7 +13,7 @@ def test_evidence_api_upload_list_and_decrypt(tmp_path,monkeypatch):
     response=client.post("/api/v1/evidence",data={
       "source_tool":"CamGuard","version":"0.7.0","engagement_reference":"ENG-API-1",
       "authorization_reference":"AUTH-API-1","scope_summary":"Authorized sample CCTV assessment",
-      "password":password
+      "password":password,"password_confirm":password
     },files={"file":("sample.json",raw,"application/json")})
     assert response.status_code==200,response.text
     evidence_id=response.json()["id"]
