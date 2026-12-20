@@ -12,7 +12,7 @@ AEGIS is a controlled internal assistant for TrinTech company knowledge, context
 - Markdown knowledge retrieval and operator-reviewed memory.
 - SQLite audit events with a SHA-256 hash chain, proposed tasks and human-reviewed approval records. Approval never executes an action.
 - Local operations briefing summarizing leads, tasks, approvals, evidence and audit-chain status.
-- Business workspace for organization-level leads, follow-up dates, TT-dollar proposal drafts and marketing drafts. It intentionally has no contact-person fields.
+- Business workspace for organization-level leads, follow-up dates, TT-dollar proposal drafts and marketing drafts. Chat responses can be prepared as unsaved marketing drafts or internal tasks for operator review. It intentionally has no contact-person fields.
 - Optional allowlisted read-only GitHub visibility for repository metadata, Actions runs and pull requests.
 - Read-only health probe for the TrinTech public homepage; it does not crawl or modify the website.
 - Password-encrypted SQLite backups and offline integrity-checked restore:
