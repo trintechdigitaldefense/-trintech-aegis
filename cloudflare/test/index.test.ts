@@ -71,7 +71,7 @@ describe("AEGIS Cloud Worker security boundaries", () => {
   it("accepts a correctly signed Access JWT for the exact allowlisted operator", async () => {
     const { publicKey, privateKey } = await generateKeyPair("RS256", { modulusLength: 2048 });
     const jwk = await exportJWK(publicKey);
-    jwk.kid = "aegis-test-key";
+    jwk.kid = "aegis-test-key-operator-allow";
     jwk.alg = "RS256";
     jwk.use = "sig";
     vi.stubGlobal("fetch", vi.fn(async () => new Response(
@@ -79,7 +79,7 @@ describe("AEGIS Cloud Worker security boundaries", () => {
       { status: 200, headers: { "content-type": "application/json" } },
     )));
     const token = await new SignJWT({ email: "OPERATOR@example.com" })
-      .setProtectedHeader({ alg: "RS256", kid: "aegis-test-key" })
+      .setProtectedHeader({ alg: "RS256", kid: "aegis-test-key-operator-allow" })
       .setIssuer("https://example.cloudflareaccess.com")
       .setAudience("test-audience")
       .setSubject("operator-subject")
@@ -107,7 +107,7 @@ describe("AEGIS Cloud Worker security boundaries", () => {
   it("rejects a validly signed Access JWT for a different operator email", async () => {
     const { publicKey, privateKey } = await generateKeyPair("RS256", { modulusLength: 2048 });
     const jwk = await exportJWK(publicKey);
-    jwk.kid = "aegis-test-key";
+    jwk.kid = "aegis-test-key-operator-deny";
     jwk.alg = "RS256";
     jwk.use = "sig";
     vi.stubGlobal("fetch", vi.fn(async () => new Response(
@@ -115,7 +115,7 @@ describe("AEGIS Cloud Worker security boundaries", () => {
       { status: 200, headers: { "content-type": "application/json" } },
     )));
     const token = await new SignJWT({ email: "other@example.com" })
-      .setProtectedHeader({ alg: "RS256", kid: "aegis-test-key" })
+      .setProtectedHeader({ alg: "RS256", kid: "aegis-test-key-operator-deny" })
       .setIssuer("https://example.cloudflareaccess.com")
       .setAudience("test-audience")
       .setSubject("other-subject")
@@ -147,7 +147,8 @@ describe("AEGIS Cloud Worker security boundaries", () => {
   ])("rejects Access JWT with %s", async (_label, claims) => {
     const { publicKey, privateKey } = await generateKeyPair("RS256", { modulusLength: 2048 });
     const jwk = await exportJWK(publicKey);
-    jwk.kid = "aegis-invalid-claims-key";
+    const invalidClaimsKid = `aegis-invalid-claims-${crypto.randomUUID()}`;
+    jwk.kid = invalidClaimsKid;
     jwk.alg = "RS256";
     jwk.use = "sig";
     vi.stubGlobal("fetch", vi.fn(async () => new Response(
@@ -155,7 +156,7 @@ describe("AEGIS Cloud Worker security boundaries", () => {
       { status: 200, headers: { "content-type": "application/json" } },
     )));
     let builder = new SignJWT(claims.email ? { email: claims.email } : {})
-      .setProtectedHeader({ alg: "RS256", kid: "aegis-invalid-claims-key" })
+      .setProtectedHeader({ alg: "RS256", kid: invalidClaimsKid })
       .setIssuer(claims.issuer)
       .setAudience(claims.audience)
       .setIssuedAt();
@@ -178,7 +179,8 @@ describe("AEGIS Cloud Worker security boundaries", () => {
   it("rejects a correctly signed token that uses an unapproved algorithm", async () => {
     const { publicKey } = await generateKeyPair("RS256", { modulusLength: 2048 });
     const jwk = await exportJWK(publicKey);
-    jwk.kid = "aegis-wrong-algorithm-key";
+    const wrongAlgorithmKid = `aegis-wrong-algorithm-${crypto.randomUUID()}`;
+    jwk.kid = wrongAlgorithmKid;
     jwk.alg = "RS256";
     jwk.use = "sig";
     vi.stubGlobal("fetch", vi.fn(async () => new Response(
@@ -186,7 +188,7 @@ describe("AEGIS Cloud Worker security boundaries", () => {
       { status: 200, headers: { "content-type": "application/json" } },
     )));
     const token = await new SignJWT({ email: "operator@example.com" })
-      .setProtectedHeader({ alg: "HS256", kid: "aegis-wrong-algorithm-key" })
+      .setProtectedHeader({ alg: "HS256", kid: wrongAlgorithmKid })
       .setIssuer("https://example.cloudflareaccess.com")
       .setAudience("test-audience")
       .setSubject("operator-subject")
