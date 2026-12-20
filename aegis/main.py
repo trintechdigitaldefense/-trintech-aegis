@@ -11,7 +11,7 @@ from .audit import record, recent, verify_chain
 from .approvals import create_request, list_requests, review_request
 from .authorization import assess
 from .workspace import add_memory, memories, review_memory, add_task, tasks, set_task_status, add_chat_message, chat_history, delete_conversation
-from .config import MODEL_URL, KNOWLEDGE_DIR, ROOT, API_KEY
+from .config import MODEL_URL, MODEL_NAME, KNOWLEDGE_DIR, ROOT, API_KEY
 from .briefing import build_briefing
 from .evidence import import_evidence, list_evidence, decrypt_evidence, EvidenceError, MAX_EVIDENCE_BYTES
 from .business import create_lead,list_leads,update_lead,create_proposal,list_proposals,update_proposal,create_content,list_content,update_content,summary as business_summary
@@ -444,5 +444,5 @@ def audit_integrity():
 @app.get("/api/v1/system/status")
 def system_status():
     return {"api":"online","model_server":"ready" if model_health_check() else "unavailable",
-      "model_name":__import__("aegis.config",fromlist=["MODEL_NAME"]).MODEL_NAME,
+      "model_name":MODEL_NAME,
       "github_read_only_configured":github_configured(),"execution":"disabled"}
