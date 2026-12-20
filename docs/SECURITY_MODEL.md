@@ -32,7 +32,8 @@
 
 ## API protections
 - API key comparison uses constant-time comparison.
-- API request Content-Length is limited to 1 MB.
+- API request Content-Length is limited to 1 MB for normal routes and 6 MB for encrypted evidence uploads (the file itself is capped at 5 MB).
+- Local assistant requests are limited to eight per minute per client address.
 - Responses set basic browser security headers and no-store caching.
 - Dashboard escapes untrusted text before rendering HTML.
 - No CORS allowlist or external browser origins are configured.
@@ -49,7 +50,7 @@
 - Per-user authentication, MFA, staff roles and tenant isolation.
 - Dedicated read-only Sentinel and Mirage export interfaces.
 - Tool-specific evidence schema parsers and independent provenance verification.
-- API rate limiting and stronger request streaming/body limits.
+- Stronger request streaming/body limits for chunked requests and global API rate limiting.
 - Dependency pinning, SBOM and vulnerability monitoring.
 - Independent threat model, code review and operational drills.
 
