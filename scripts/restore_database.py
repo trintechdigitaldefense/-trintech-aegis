@@ -4,7 +4,7 @@ import os, sys, tempfile
 from getpass import getpass
 from pathlib import Path
 from aegis.config import DATABASE, ROOT
-from aegis.database import connect as db_connect
+from aegis.database import connect as db_connect, DatabaseError
 from aegis.secure_backup import BACKUP_DIR, BackupError, create_backup, decrypt_payload, validate_database_bytes
 
 def main():
@@ -33,7 +33,7 @@ def main():
     try:
         with db_connect(DATABASE) as db:
             db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    except sqlite3.DatabaseError:
+    except DatabaseError:
         pass
     fd,temp_name=tempfile.mkstemp(prefix=".aegis-restore-",dir=DATABASE.parent)
     try:
