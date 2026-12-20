@@ -170,6 +170,13 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     return json({ email: operator.email, role: "operator" });
   }
 
+  if (url.pathname === "/api/v1/audit" && request.method === "GET") {
+    const result = await env.DB.prepare(
+      "SELECT id, action, object_type, object_id, occurred_at FROM audit_events WHERE actor_sub = ? ORDER BY occurred_at DESC LIMIT 100",
+    ).bind(operator.sub).all();
+    return json({ events: result.results ?? [] });
+  }
+
   if (url.pathname === "/api/v1/briefing" && request.method === "GET") {
     const [tasks, leads, approvals, knowledge] = await Promise.all([
       env.DB.prepare("SELECT COUNT(*) AS total FROM tasks WHERE owner_sub = ? AND status = 'open'").bind(operator.sub).first<{ total: number }>(),
@@ -384,13 +391,15 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     }
     const id = approvalMatch[1];
     const now = new Date().toISOString();
-    const result = await env.DB.prepare(
-      "UPDATE approval_requests SET status = ?, decided_at = ?, decided_by = ? WHERE id = ? AND owner_sub = ? AND status = 'pending'",
-    ).bind(body.decision, now, operator.sub, id, operator.sub).run();
-    if (!result.meta.changes) return json({ error: "approval_not_pending_or_not_found" }, 409);
-    await env.DB.prepare(
-      "INSERT INTO audit_events (id, actor_sub, action, object_type, object_id, occurred_at) VALUES (?, ?, ?, 'approval', ?, ?)",
-    ).bind(crypto.randomUUID(), operator.sub, `approval.${body.decision}`, id, now).run();
+    const results = await env.DB.batch([
+      env.DB.prepare(
+        "UPDATE approval_requests SET status = ?, decided_at = ?, decided_by = ? WHERE id = ? AND owner_sub = ? AND status = 'pending'",
+      ).bind(body.decision, now, operator.sub, id, operator.sub),
+      env.DB.prepare(
+        "INSERT INTO audit_events (id, actor_sub, action, object_type, object_id, occurred_at) SELECT ?, ?, ?, 'approval', ?, ? WHERE changes() > 0",
+      ).bind(crypto.randomUUID(), operator.sub, `approval.${body.decision}`, id, now),
+    ]);
+    if (!results[0]?.meta.changes) return json({ error: "approval_not_pending_or_not_found" }, 409);
     return json({ id, status: body.decision, decided_at: now });
   }
 
