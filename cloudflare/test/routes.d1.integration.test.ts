@@ -51,6 +51,15 @@ async function authenticatedRequest(path: string, init: RequestInit = {}) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("authenticated Worker routes against local D1", () => {
+  it("serves the dashboard only after validating the operator Access JWT", async () => {
+    const response = await authenticatedRequest("/");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-security-policy")).toContain("default-src 'self'");
+    expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+    expect(await response.text()).toBe("dashboard");
+  });
+
+
   it("isolates real HTTP reads and blocks cross-operator mutations", async () => {
     const taskA = uid();
     const taskB = uid();
