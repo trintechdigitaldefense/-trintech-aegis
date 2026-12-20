@@ -39,6 +39,7 @@ def update_lead(lid, stage, next_follow_up="", notes=""):
 
 def create_proposal(title, service, amount_ttd, lead_id=None, draft_text=""):
     if amount_ttd < 0 or amount_ttd > 10000000: raise ValueError("Amount is outside the supported range")
+    _reject_contact_details(draft_text)
     pid=str(uuid.uuid4()); stamp=now()
     with connect() as db:
         if lead_id and not db.execute("SELECT 1 FROM business_leads WHERE id=?",(lead_id,)).fetchone():
@@ -59,6 +60,7 @@ def list_proposals(limit=100):
 
 def update_proposal(pid,status,draft_text=None):
     if status not in PROPOSAL_STATES: raise ValueError("Invalid proposal status")
+    if draft_text is not None: _reject_contact_details(draft_text)
     with connect() as db:
         if draft_text is None:
             cur=db.execute("UPDATE business_proposals SET status=?,updated_at=? WHERE id=?",(status,now(),pid))
