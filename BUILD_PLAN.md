@@ -81,14 +81,16 @@ Every phase requires implemented code, automated tests and operational evidence.
 
 ## Immediate engineering order
 
-1. Rebaseline the current repository and record the exact tested state.
-2. Resolve the live database encryption and data-protection architecture; do not carry the prototype's plaintext SQLite assumptions into cloud.
-3. Build cloud deployment and identity/security foundation before exposing the API publicly.
-4. Implement durable task orchestration and deterministic policy/approval enforcement before enabling autonomous writes.
-5. Build read-only GitHub and website intelligence first, then controlled branch/PR automation.
-6. Add repair/resource acquisition in isolated workers with provenance checks, reproducible environments, test evidence and rollback.
-7. Add business and TrinTech tool integrations only after each has a verified contract and least-privilege credentials.
-8. Complete Android access and optional local agent after cloud controls and revocation are proven.
+1. Rebaseline the repository and retain the exact CI-tested commit and current release limitations.
+2. Select the cloud provider/region, identity service, managed PostgreSQL, object storage, queue, KMS/secrets manager and observability stack using current support, privacy and cost evidence.
+3. Build infrastructure-as-code, isolated staging/production environments, container packaging and private networking. Do not expose the current API publicly.
+4. Replace the single static API-key model with OIDC/MFA, secure sessions, RBAC and per-route/object authorization before public ingress.
+5. Migrate persistence from direct SQLite calls to a tested repository layer and managed PostgreSQL; migrate evidence and backups to private object storage.
+6. Implement centralized audit, shared rate limiting, secret rotation, monitoring, backup/restore and incident response.
+7. Add durable task orchestration and deterministic policy/approval enforcement before enabling any autonomous write actions.
+8. Build read-only GitHub and website intelligence, then controlled branch/PR automation in isolated workers.
+9. Add repair/resource acquisition, business workflows and TrinTech tool adapters only after verified contracts, provenance, least-privilege credentials and rollback.
+10. Complete Android access and optional outbound-only local agent after cloud controls, device identity and revocation are proven.
 
 ## Business priority
 
