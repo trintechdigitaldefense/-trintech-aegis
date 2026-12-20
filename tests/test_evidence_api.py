@@ -6,7 +6,8 @@ client=TestClient(app,headers={"Authorization":"Bearer test-key"})
 
 @pytest.mark.skipif(not shutil.which("openssl"),reason="OpenSSL CLI unavailable")
 def test_evidence_api_upload_list_and_decrypt(tmp_path,monkeypatch):
-    monkeypatch.setattr(evidence,"EVIDENCE_DIR",tmp_path/"evidence")
+    monkeypatch.setattr(evidence,"ROOT",tmp_path)
+    monkeypatch.setattr(evidence,"EVIDENCE_DIR",tmp_path/"reports"/"evidence")
     monkeypatch.setattr(secure_backup,"BACKUP_DIR",tmp_path/"backups")
     password="TrinTech-API-Evidence-2026!"
     raw=json.dumps({"assets":[],"findings":[]}).encode()
