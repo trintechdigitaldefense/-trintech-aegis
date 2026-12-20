@@ -40,3 +40,37 @@ def test_retention_disabled_by_default(monkeypatch,tmp_path):
     preview=retention.preview_retention()
     assert preview["eligible"]=={"chat_messages":0,"evidence_records":0,"encrypted_backups":0}
     assert len(preview["disabled"])==3
+
+def test_retention_removes_expired_evidence_and_keeps_three_backups(tmp_path,monkeypatch):
+    import os
+    database=tmp_path/"database.sqlite3"
+    evidence_dir=tmp_path/"reports"/"evidence"
+    backup_dir=tmp_path/"backups"
+    monkeypatch.setattr(workspace,"DATABASE",database)
+    monkeypatch.setattr(retention,"DATABASE",database)
+    monkeypatch.setattr(retention,"ROOT",tmp_path)
+    monkeypatch.setattr(retention,"EVIDENCE_DIR",evidence_dir)
+    monkeypatch.setenv("AEGIS_CHAT_RETENTION_DAYS","0")
+    monkeypatch.setenv("AEGIS_EVIDENCE_RETENTION_DAYS","30")
+    monkeypatch.setenv("AEGIS_BACKUP_RETENTION_DAYS","30")
+    old=(datetime.now(timezone.utc)-timedelta(days=45)).isoformat()
+    evidence_dir.mkdir(parents=True)
+    with workspace.connect() as db:
+        db.execute("INSERT INTO evidence_records(id,imported_at,source_tool,sha256,size_bytes,stored_name) VALUES(?,?,?,?,?,?)",
+            ("evidence-old",old,"CamGuard","a"*64,4,"evidence-old.aegis.enc"))
+    evidence_file=evidence_dir/"evidence-old.aegis.enc"
+    evidence_file.write_bytes(b"test")
+    backup_dir.mkdir()
+    old_stamp=(datetime.now(timezone.utc)-timedelta(days=45)).timestamp()
+    for index in range(5):
+        path=backup_dir/f"backup-{index}.aegis.enc"
+        path.write_bytes(b"encrypted-test")
+        os.utime(path,(old_stamp+index,old_stamp+index))
+    preview=retention.preview_retention()
+    assert preview["eligible"]["evidence_records"]==1
+    assert preview["eligible"]["encrypted_backups"]==2
+    result=retention.apply_retention(confirm=True)
+    assert result["deleted"]["evidence_records"]==1
+    assert result["deleted"]["encrypted_backups"]==2
+    assert not evidence_file.exists()
+    assert len(list(backup_dir.glob("*.aegis.enc")))==3
