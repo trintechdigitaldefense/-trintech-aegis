@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071321">
+  <meta name="description" content="TrinTech AEGIS private operations workspace">
+  <title>AEGIS | TrinTech Digital Defense</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="AEGIS home">
+      <span class="brand-mark">A</span>
+      <span><strong>AEGIS</strong><small>TRINTECH DIGITAL DEFENSE</small></span>
+    </a>
+    <span class="secure-label"><span class="dot"></span> PRIVATE OPERATOR WORKSPACE</span>
+  </header>
+  <main class="layout">
+    <section class="intro">
+      <p class="eyebrow">DEFEND. DETECT. DOMINATE.</p>
+      <h1>Operations, <span>under control.</span></h1>
+      <p class="lede">A central workspace for TrinTech planning, internal tasks and accountable operations.</p>
+    </section>
+    <section id="status-panel" class="panel status-panel" aria-live="polite">
+      <p class="eyebrow">ACCESS STATUS</p>
+      <h2 id="status-title">Checking secure access…</h2>
+      <p id="status-message">Verifying your operator session.</p>
+    </section>
+    <section id="workspace" class="workspace" hidden>
+      <div class="section-heading">
+        <div><p class="eyebrow">OPERATOR CONSOLE</p><h2>My workspace</h2></div>
+        <span id="operator-email" class="operator-email"></span>
+      </div>
+      <div class="panel task-panel">
+        <div class="section-heading compact"><div><h3>Internal tasks</h3><p>Small, trackable pieces of work.</p></div><span id="task-count" class="count">0</span></div>
+        <form id="task-form">
+          <label for="task-title">Task title</label>
+          <input id="task-title" name="title" maxlength="120" required autocomplete="off" placeholder="e.g. Review AEGIS deployment checklist">
+          <label for="task-description">Description <span>(optional)</span></label>
+          <textarea id="task-description" name="description" rows="3" maxlength="2000" placeholder="Add a short internal note. Do not enter client-sensitive information."></textarea>
+          <button type="submit">Create task</button>
+          <p id="form-message" class="form-message" role="status"></p>
+        </form>
+        <div id="task-list" class="task-list"><p class="muted">Loading tasks…</p></div>
+      </div>
+    </section>
+    <footer>
+      <p>AEGIS cloud prototype · Internal use only · No client-sensitive data</p>
+      <p>Not a SOC, scanner, firewall or 24/7 monitoring service.</p>
+    </footer>
+  </main>
+</body>
+</html>
