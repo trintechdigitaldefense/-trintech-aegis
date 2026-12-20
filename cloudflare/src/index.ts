@@ -49,7 +49,9 @@ async function authenticate(request: Request, env: Env): Promise<Operator | null
   if (!token) return null;
 
   try {
-    const issuer = `https://${env.ACCESS_TEAM_DOMAIN}`;
+    const teamDomain = env.ACCESS_TEAM_DOMAIN.trim().toLowerCase();
+    if (!/^[a-z0-9-]+\\.cloudflareaccess\\.com$/.test(teamDomain)) return null;
+    const issuer = `https://${teamDomain}`;
     const jwks = createRemoteJWKSet(new URL(`${issuer}/cdn-cgi/access/certs`));
     const verified = await jwtVerify(token, jwks, {
       issuer,
