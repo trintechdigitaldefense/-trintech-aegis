@@ -56,3 +56,13 @@ def test_approval_review_never_executes():
     reviewed=client.patch("/api/v1/approvals/"+request_id,json={"status":"approved_for_separate_human_execution","note":"Reviewed"})
     assert reviewed.status_code==200
     assert reviewed.json()["execution"]=="disabled"
+
+def test_conversation_can_be_retrieved_and_deleted():
+    from aegis.workspace import add_chat_message
+    import uuid
+    cid=str(uuid.uuid4())
+    add_chat_message(cid,"user","Delete this local test conversation")
+    fetched=client.get("/api/v1/conversations/"+cid)
+    assert fetched.status_code==200 and len(fetched.json()["messages"])==1
+    deleted=client.delete("/api/v1/conversations/"+cid)
+    assert deleted.status_code==200 and deleted.json()["messages_deleted"]==1
