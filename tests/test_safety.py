@@ -57,3 +57,14 @@ def test_github_pull_request_adapter_is_read_only_and_allowlisted(monkeypatch):
         assert False,"non-allowlisted repository should be rejected"
     except ValueError:
         pass
+
+def test_local_assistant_rate_limit(monkeypatch):
+    from aegis import main
+    main.RATE_BUCKETS.clear()
+    monkeypatch.setattr(main,"complete",lambda *args: (_ for _ in ()).throw(main.ModelUnavailable("test unavailable")))
+    for _ in range(8):
+        response=client.post("/api/v1/ask",json={"question":"Check local business policy"})
+        assert response.status_code==503
+    limited=client.post("/api/v1/ask",json={"question":"One more request"})
+    assert limited.status_code==429
+    main.RATE_BUCKETS.clear()
