@@ -16,6 +16,7 @@
 - SQLite stores chat messages, approved/proposed memories, tasks, approval records, audit events and local business drafts.
 - Database path is constrained to the AEGIS repository directory.
 - Database and local data directory permissions are restricted to the owner where the platform supports POSIX permissions.
+- Encrypted database backups use OpenSSL AES-256-CBC with PBKDF2 key derivation and an HMAC-SHA256 encrypt-then-MAC integrity check. Restore is an offline operator command and creates a pre-restore encrypted backup.
 - Business lead records intentionally omit personal contact fields. Do not put personal contact details, credentials, health data, client secrets or sensitive assessment evidence into notes, chat or drafts.
 - Data is not encrypted at rest. Device encryption and a protected Android user profile are recommended, but do not treat them as a substitute for application-level encrypted storage.
 - No automated cloud sync is configured.
@@ -40,7 +41,8 @@
 - Client testing remains blocked until written authorization, NDA, Authority to Access, exact targets/scope, testing window, rate limits and emergency contact are verified by a human.
 
 ## Outstanding security gates
-- Encrypted backup and restore, retention and secure deletion.
+- Retention policy and secure deletion.
+- Application-level encryption for live database files; only backup artifacts are encrypted.
 - At-rest encryption for sensitive business/client data.
 - Per-user authentication, MFA, staff roles and tenant isolation.
 - Dedicated read-only Sentinel and Mirage export interfaces.
