@@ -10,6 +10,10 @@ const leadForm = document.querySelector("#lead-form");
 const leadMessage = document.querySelector("#lead-message");
 const leadList = document.querySelector("#lead-list");
 const leadCount = document.querySelector("#lead-count");
+const approvalForm = document.querySelector("#approval-form");
+const approvalMessage = document.querySelector("#approval-message");
+const approvalList = document.querySelector("#approval-list");
+const approvalCount = document.querySelector("#approval-count");
 
 function showAccessError(title, message) {
   statusTitle.textContent = title;
@@ -61,6 +65,67 @@ async function loadLeads() {
   const data = await api("/api/v1/leads");
   renderCollection(leadList, Array.isArray(data.leads) ? data.leads : [], leadCount, "No business records yet.", "organization", "service_interest", "stage");
 }
+async function loadApprovals() {
+  const data = await api("/api/v1/approvals");
+  const records = Array.isArray(data.approvals) ? data.approvals : [];
+  approvalCount.textContent = String(records.length);
+  approvalList.replaceChildren();
+  if (!records.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = "No approval requests yet.";
+    approvalList.append(empty);
+    return;
+  }
+  for (const record of records) {
+    const card = document.createElement("article");
+    card.className = "task";
+    const title = document.createElement("h4");
+    title.textContent = record.title;
+    const summary = document.createElement("p");
+    summary.textContent = record.action_summary;
+    const risk = document.createElement("p");
+    risk.className = "approval-risk";
+    risk.textContent = record.risk_note ? "Risk note: " + record.risk_note : "No risk note supplied.";
+    const meta = document.createElement("div");
+    meta.className = "task-meta";
+    meta.textContent = record.status + " · " + new Date(record.requested_at).toLocaleString();
+    card.append(title, summary, risk, meta);
+    if (record.status === "pending") {
+      const actions = document.createElement("div");
+      actions.className = "approval-actions";
+      for (const decision of ["approved", "rejected"]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = decision === "rejected" ? "secondary-button" : "";
+        button.textContent = decision === "approved" ? "Approve record" : "Reject record";
+        button.addEventListener("click", async () => {
+          button.disabled = true;
+          try {
+            await api("/api/v1/approvals/" + encodeURIComponent(record.id) + "/decision", {
+              method: "POST",
+              body: JSON.stringify({ decision }),
+            });
+            approvalMessage.textContent = "Request " + decision + ".";
+            await loadApprovals();
+          } catch (error) {
+            approvalMessage.textContent = error.message;
+            approvalMessage.classList.add("error");
+            button.disabled = false;
+          }
+        });
+        actions.append(button);
+      }
+      card.append(actions);
+    } else if (record.decided_at) {
+      const decided = document.createElement("p");
+      decided.className = "muted";
+      decided.textContent = "Decision recorded " + new Date(record.decided_at).toLocaleString() + ".";
+      card.append(decided);
+    }
+    approvalList.append(card);
+  }
+}
 
 async function start() {
   try {
@@ -70,7 +135,7 @@ async function start() {
     statusPanel.hidden = false;
     document.querySelector("#operator-email").textContent = operator.email;
     workspace.hidden = false;
-    await Promise.all([loadTasks(), loadLeads()]);
+    await Promise.all([loadTasks(), loadLeads(), loadApprovals()]);
   } catch (error) {
     showAccessError("Access not available", error.message);
   }
@@ -121,3 +186,29 @@ leadForm.addEventListener("submit", async (event) => {
 });
 
 start();
+
+approvalForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const submit = approvalForm.querySelector("button[type=submit]");
+  const title = document.querySelector("#approval-title").value.trim();
+  const action_summary = document.querySelector("#approval-summary").value.trim();
+  const risk_note = document.querySelector("#approval-risk").value.trim();
+  if (!title || !action_summary) return;
+  submit.disabled = true;
+  approvalMessage.textContent = "Submitting approval request…";
+  approvalMessage.classList.remove("error");
+  try {
+    await api("/api/v1/approvals", {
+      method: "POST",
+      body: JSON.stringify({ title, action_summary, risk_note }),
+    });
+    approvalForm.reset();
+    approvalMessage.textContent = "Approval request recorded for human review.";
+    await loadApprovals();
+  } catch (error) {
+    approvalMessage.textContent = error.message;
+    approvalMessage.classList.add("error");
+  } finally {
+    submit.disabled = false;
+  }
+});
