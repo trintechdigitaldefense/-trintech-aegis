@@ -203,6 +203,8 @@ def dashboard(request: Request):
 def health():
     return {"system":"TrinTech AEGIS","status":"online","version":"0.2.0",
       "mode":"local prototype","model_endpoint":MODEL_URL,"execution":"disabled",
+      "database_encryption":"not_enabled","client_sensitive_data_allowed":False,
+      "data_classification":"non_sensitive_internal_only",
       "integrations":"not connected unless explicitly reported"}
 
 @app.get("/api/v1/tools")
@@ -525,7 +527,9 @@ def audit_integrity():
 @app.get("/api/v1/system/status")
 def system_status():
     return {"api":"online","model_server":"ready" if model_health_check() else "unavailable",
-      "model_name":MODEL_NAME,
+      "model_name":MODEL_NAME,"database_encryption":"not_enabled",
+      "client_sensitive_data_allowed":False,"data_classification":"non_sensitive_internal_only",
+      "retention_mode":"operator_confirmed_manual",
       "github_read_only_configured":github_configured(),"execution":"disabled"}
 
 @app.get("/api/v1/website/status")
