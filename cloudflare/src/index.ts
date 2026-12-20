@@ -226,6 +226,40 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     return json({ id, organization, service_interest: serviceInterest, stage: "new", created_at: now, updated_at: now }, 201);
   }
 
+  if (url.pathname === "/api/v1/knowledge" && request.method === "GET") {
+    const query = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
+    const pattern = `%${query.replace(/[\\\\%_]/g, "\\\\  if (url.pathname === "/api/v1/approvals" && request.method === "GET") {")}%`;
+    const result = await env.DB.prepare(
+      query
+        ? "SELECT id, title, category, substr(body, 1, 500) AS preview, created_at, updated_at FROM knowledge_items WHERE owner_sub = ? AND (title LIKE ? ESCAPE '\\\\' OR category LIKE ? ESCAPE '\\\\' OR body LIKE ? ESCAPE '\\\\') ORDER BY updated_at DESC LIMIT 100"
+        : "SELECT id, title, category, substr(body, 1, 500) AS preview, created_at, updated_at FROM knowledge_items WHERE owner_sub = ? ORDER BY updated_at DESC LIMIT 100",
+    ).bind(...(query ? [operator.sub, pattern, pattern, pattern] : [operator.sub])).all();
+    return json({ items: result.results ?? [] });
+  }
+
+  if (url.pathname === "/api/v1/knowledge" && request.method === "POST") {
+    if (!validMutationOrigin(request, env)) return json({ error: "invalid_origin" }, 403);
+    const body = await readJson(request, 16000);
+    if (!body) return json({ error: "invalid_or_oversized_json" }, 400);
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    const category = typeof body.category === "string" ? body.category.trim() : "general";
+    const content = typeof body.body === "string" ? body.body.trim() : "";
+    if (!title || title.length > 160 || category.length > 80 || !content || content.length > 12000) {
+      return json({ error: "invalid_knowledge_fields" }, 422);
+    }
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO knowledge_items (id, owner_sub, title, category, body, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      ).bind(id, operator.sub, title, category || "general", content, now, now),
+      env.DB.prepare(
+        "INSERT INTO audit_events (id, actor_sub, action, object_type, object_id, occurred_at) VALUES (?, ?, 'knowledge.created', 'knowledge_item', ?, ?)",
+      ).bind(crypto.randomUUID(), operator.sub, id, now),
+    ]);
+    return json({ id, title, category: category || "general", created_at: now, updated_at: now }, 201);
+  }
+
   if (url.pathname === "/api/v1/approvals" && request.method === "GET") {
     const result = await env.DB.prepare(
       "SELECT id, title, action_summary, risk_note, status, requested_at, decided_at, decided_by FROM approval_requests WHERE owner_sub = ? ORDER BY requested_at DESC LIMIT 100",
