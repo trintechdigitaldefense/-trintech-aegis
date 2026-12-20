@@ -25,7 +25,8 @@ Do not deploy until the Access application and Worker variables are correctly co
 ## Endpoints
 
 - `GET /healthz`: non-sensitive service liveness only.
-- `GET /api/v1/me`: verified operator identity.\n- `GET /api/v1/audit`: list up to 100 recent audit events for the authenticated operator.
+- `GET /api/v1/me`: verified operator identity.
+- `GET /api/v1/audit`: list up to 100 recent audit events for the authenticated operator.
 - `GET /api/v1/briefing`: operator-scoped counts and static operational guidance for current tasks, leads, approvals and knowledge notes.
 - `GET /api/v1/tasks`: list up to 100 tasks owned by the authenticated operator.
 - `POST /api/v1/tasks`: create a bounded internal task and audit event.
