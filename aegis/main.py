@@ -1,5 +1,5 @@
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, HTTPException, Request, UploadFile, File, Form
+from fastapi.responses import JSONResponse, Response
 import secrets, uuid
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
@@ -10,7 +10,7 @@ from .approvals import create_request, list_requests, review_request
 from .authorization import assess
 from .workspace import add_memory, memories, review_memory, add_task, tasks, set_task_status, add_chat_message, chat_history, delete_conversation
 from .config import MODEL_URL, KNOWLEDGE_DIR, ROOT, API_KEY
-from .business import create_lead,list_leads,update_lead,create_proposal,list_proposals,update_proposal,create_content,list_content,update_content,summary as business_summary
+from .evidence import import_evidence, list_evidence, decrypt_evidence, EvidenceError, MAX_EVIDENCE_BYTES\nfrom .business import create_lead,list_leads,update_lead,create_proposal,list_proposals,update_proposal,create_content,list_content,update_content,summary as business_summary
 from .github_readonly import configured as github_configured, repository as github_repository, workflow_runs as github_workflow_runs, pull_requests as github_pull_requests, GitHubUnavailable
 
 app=FastAPI(title="TrinTech AEGIS",version="0.2.0",
@@ -357,3 +357,43 @@ def github_pulls(repo_name:str,limit:int=10):
     except GitHubUnavailable as exc:
         record("github_pull_requests_read_failed",{"repository":repo_name})
         raise HTTPException(status_code=503,detail=str(exc))
+
+@app.get("/api/v1/evidence")
+def evidence_list(limit:int=100):
+    return {"evidence":list_evidence(limit)}
+
+@app.post("/api/v1/evidence")
+async def evidence_add(file:UploadFile=File(...),source_tool:str=Form(...),
+    version:str=Form(...),engagement_reference:str=Form(...),
+    authorization_reference:str=Form(...),scope_summary:str=Form(...),
+    password:str=Form(...)):
+    content=await file.read(MAX_EVIDENCE_BYTES+1)
+    if len(content)>MAX_EVIDENCE_BYTES:
+        raise HTTPException(status_code=413,detail="Evidence file exceeds 5 MB.")
+    try:
+        result=import_evidence(source_tool,version,engagement_reference,authorization_reference,
+          scope_summary,file.filename or "evidence",file.content_type or "",content,password)
+    except EvidenceError as exc:
+        raise HTTPException(status_code=422,detail=str(exc))
+    record("evidence_imported",{"evidence_id":result["id"],"source_tool":source_tool,
+      "sha256":result["sha256"],"size_bytes":result["size_bytes"]})
+    return result
+
+class EvidenceDecryptBody(BaseModel):
+    password: str=Field(min_length=14,max_length=1024)
+
+@app.post("/api/v1/evidence/{evidence_id}/decrypt")
+def evidence_decrypt(evidence_id:str,body:EvidenceDecryptBody):
+    try:
+        evidence_id=str(uuid.UUID(evidence_id))
+        result=decrypt_evidence(evidence_id,body.password)
+    except ValueError as exc:
+        raise HTTPException(status_code=422,detail=str(exc))
+    if result is None:
+        raise HTTPException(status_code=404,detail="Evidence record not found.")
+    metadata=result["metadata"]
+    suffix=Path(metadata["filename"]).suffix.lower()
+    filename="aegis-evidence-"+evidence_id+suffix
+    record("evidence_decrypted",{"evidence_id":evidence_id,"source_tool":metadata["source_tool"]})
+    return Response(content=result["content"],media_type=metadata["media_type"],
+      headers={"Content-Disposition":'attachment; filename="'+filename+'"'})
