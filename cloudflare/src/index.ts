@@ -226,6 +226,55 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     return json({ id, organization, service_interest: serviceInterest, stage: "new", created_at: now, updated_at: now }, 201);
   }
 
+  if (url.pathname === "/api/v1/approvals" && request.method === "GET") {
+    const result = await env.DB.prepare(
+      "SELECT id, title, action_summary, risk_note, status, requested_at, decided_at, decided_by FROM approval_requests WHERE owner_sub = ? ORDER BY requested_at DESC LIMIT 100",
+    ).bind(operator.sub).all();
+    return json({ approvals: result.results ?? [] });
+  }
+
+  if (url.pathname === "/api/v1/approvals" && request.method === "POST") {
+    if (!validMutationOrigin(request, env)) return json({ error: "invalid_origin" }, 403);
+    const body = await readJson(request, 8192);
+    if (!body) return json({ error: "invalid_or_oversized_json" }, 400);
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    const actionSummary = typeof body.action_summary === "string" ? body.action_summary.trim() : "";
+    const riskNote = typeof body.risk_note === "string" ? body.risk_note.trim() : "";
+    if (!title || title.length > 120 || !actionSummary || actionSummary.length > 1000 || riskNote.length > 1000) {
+      return json({ error: "invalid_approval_fields" }, 422);
+    }
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO approval_requests (id, owner_sub, title, action_summary, risk_note, status, requested_at) VALUES (?, ?, ?, ?, ?, 'pending', ?)",
+      ).bind(id, operator.sub, title, actionSummary, riskNote, now),
+      env.DB.prepare(
+        "INSERT INTO audit_events (id, actor_sub, action, object_type, object_id, occurred_at) VALUES (?, ?, 'approval.requested', 'approval', ?, ?)",
+      ).bind(crypto.randomUUID(), operator.sub, id, now),
+    ]);
+    return json({ id, title, action_summary: actionSummary, risk_note: riskNote, status: "pending", requested_at: now }, 201);
+  }
+
+  const approvalMatch = url.pathname.match(/^\\/api\\/v1\\/approvals\\/([0-9a-f-]{36})\\/decision$/i);
+  if (approvalMatch && request.method === "POST") {
+    if (!validMutationOrigin(request, env)) return json({ error: "invalid_origin" }, 403);
+    const body = await readJson(request, 8192);
+    if (!body || (body.decision !== "approved" && body.decision !== "rejected")) {
+      return json({ error: "invalid_decision" }, 422);
+    }
+    const id = approvalMatch[1];
+    const now = new Date().toISOString();
+    const result = await env.DB.prepare(
+      "UPDATE approval_requests SET status = ?, decided_at = ?, decided_by = ? WHERE id = ? AND owner_sub = ? AND status = 'pending'",
+    ).bind(body.decision, now, operator.sub, id, operator.sub).run();
+    if (!result.meta.changes) return json({ error: "approval_not_pending_or_not_found" }, 409);
+    await env.DB.prepare(
+      "INSERT INTO audit_events (id, actor_sub, action, object_type, object_id, occurred_at) VALUES (?, ?, ?, 'approval', ?, ?)",
+    ).bind(crypto.randomUUID(), operator.sub, `approval.${body.decision}`, id, now).run();
+    return json({ id, status: body.decision, decided_at: now });
+  }
+
   return json({ error: "not_found" }, 404);
 }
 
