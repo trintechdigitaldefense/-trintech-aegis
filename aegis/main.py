@@ -383,7 +383,7 @@ async def evidence_add(file:UploadFile=File(...),source_tool:str=Form(...),
     version:str=Form(...),engagement_reference:str=Form(...),
     authorization_reference:str=Form(...),scope_summary:str=Form(...),
     password:str=Form(...),password_confirm:str=Form(...)):
-    if not secrets.compare_digest(password,password_confirm):
+    if not secrets.compare_digest(password.encode('utf-8'),password_confirm.encode('utf-8')):
         raise HTTPException(status_code=422,detail="Evidence passphrases do not match.")
     content=await file.read(MAX_EVIDENCE_BYTES+1)
     if len(content)>MAX_EVIDENCE_BYTES:
