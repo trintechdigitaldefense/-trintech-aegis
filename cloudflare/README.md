@@ -9,15 +9,16 @@ It is **not** the completed AEGIS platform. It has no evidence upload, client te
 1. Create a free Cloudflare account. Do not enable Workers Paid or any pay-as-you-go add-on.
 2. Create a D1 database named `trintech-aegis` and copy its database ID.
 3. Replace `REPLACE_WITH_DATABASE_ID` in `wrangler.toml`.
-4. Create a Cloudflare Zero Trust Access application protecting the Worker hostname. Allow only the operator's verified identity.
+4. Deploy the Worker, then open Workers & Pages > trintech-aegis > Settings > Domains & Routes and enable Cloudflare Access for the Worker URL. Set the Access policy to allow only the operator's identity. Cloudflare documents Worker-level Access protection for the workers.dev URL.
 5. Configure Worker variables:
    - `ACCESS_TEAM_DOMAIN`: team domain only, e.g. `example.cloudflareaccess.com`.
    - `ACCESS_AUD`: the Access application's audience tag.
    - `OPERATOR_EMAIL`: the exact verified operator email.
    - `APP_ORIGIN`: exact browser origin, with scheme and hostname.
-6. Apply the migration: `npx wrangler d1 migrations apply trintech-aegis --remote`.
-7. From this directory run `npm install`, `npm run typecheck`, then `npx wrangler deploy`.
-8. Verify unauthenticated API requests return 401, unconfigured service returns 503, the wrong identity returns 401, and the allowlisted operator can use `/api/v1/me` and `/api/v1/tasks`.
+6. Set `APP_ORIGIN` to the exact `https://<worker>.<account-subdomain>.workers.dev` origin shown by Cloudflare.
+7. Apply the migration: `npx wrangler d1 migrations apply trintech-aegis --remote`.
+8. From this directory run `npm install`, `npm run typecheck`, then `npx wrangler deploy`.
+9. Verify unauthenticated API requests return 401, unconfigured service returns 503, the wrong identity returns 401, and the allowlisted operator can use `/api/v1/me` and `/api/v1/tasks`.
 
 Do not deploy until the Access application and Worker variables are correctly configured. Never commit credentials or tokens. Do not put client data or sensitive security findings into this pilot.
 
