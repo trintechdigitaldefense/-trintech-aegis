@@ -58,6 +58,25 @@
           </form>
           <div id="lead-list" class="task-list"><p class="muted">Loading business records…</p></div>
         </section>
+        <section class="panel task-panel knowledge-panel">
+          <div class="section-heading compact"><div><h3>Knowledge base</h3><p>Curated internal procedures and reference notes.</p></div><span id="knowledge-count" class="count">0</span></div>
+          <form id="knowledge-search-form" role="search">
+            <label for="knowledge-search">Search notes</label>
+            <input id="knowledge-search" name="q" maxlength="120" autocomplete="off" placeholder="Search title, category or content">
+            <button type="submit" class="secondary-button">Search knowledge</button>
+          </form>
+          <form id="knowledge-form">
+            <label for="knowledge-title">Note title</label>
+            <input id="knowledge-title" maxlength="160" required autocomplete="off" placeholder="e.g. Internal incident triage checklist">
+            <label for="knowledge-category">Category</label>
+            <input id="knowledge-category" maxlength="80" autocomplete="off" placeholder="e.g. Operations">
+            <label for="knowledge-body">Reference content</label>
+            <textarea id="knowledge-body" rows="5" maxlength="12000" required placeholder="Add approved internal guidance. No credentials, client data or sensitive findings."></textarea>
+            <button type="submit">Save knowledge note</button>
+            <p id="knowledge-message" class="form-message" role="status"></p>
+          </form>
+          <div id="knowledge-list" class="task-list"><p class="muted">Loading knowledge…</p></div>
+        </section>
         <section class="panel task-panel approval-panel">
           <div class="section-heading compact"><div><h3>Approval register</h3><p>Human review and decision tracking. Nothing is executed.</p></div><span id="approval-count" class="count">0</span></div>
           <form id="approval-form">
