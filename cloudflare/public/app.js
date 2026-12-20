@@ -174,10 +174,58 @@ async function loadKnowledge(query = "") {
         view.disabled = false;
       }
     });
-    card.append(title, category, preview, view);
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "secondary-button";
+    edit.textContent = "Edit note";
+    edit.addEventListener("click", async () => {
+      edit.disabled = true;
+      try {
+        const detail = await api("/api/v1/knowledge/" + encodeURIComponent(record.id));
+        document.querySelector("#knowledge-edit-id").value = record.id;
+        document.querySelector("#knowledge-title").value = detail.item.title;
+        document.querySelector("#knowledge-category").value = detail.item.category || "general";
+        document.querySelector("#knowledge-body").value = detail.item.body;
+        document.querySelector("#knowledge-save").textContent = "Update knowledge note";
+        document.querySelector("#knowledge-cancel").hidden = false;
+        document.querySelector("#knowledge-title").focus();
+        knowledgeMessage.textContent = "Editing selected note.";
+      } catch (error) {
+        knowledgeMessage.textContent = error.message;
+        knowledgeMessage.classList.add("error");
+      } finally {
+        edit.disabled = false;
+      }
+    });
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "secondary-button";
+    remove.textContent = "Delete note";
+    remove.addEventListener("click", async () => {
+      if (!window.confirm("Delete this knowledge note? This cannot be undone.")) return;
+      remove.disabled = true;
+      try {
+        await api("/api/v1/knowledge/" + encodeURIComponent(record.id), { method: "DELETE" });
+        knowledgeMessage.textContent = "Knowledge note deleted and audit-recorded.";
+        await loadKnowledge(document.querySelector("#knowledge-search").value.trim());
+      } catch (error) {
+        knowledgeMessage.textContent = error.message;
+        knowledgeMessage.classList.add("error");
+        remove.disabled = false;
+      }
+    });
+    card.append(title, category, preview, view, edit, remove);
     knowledgeList.append(card);
   }
 }
+
+document.querySelector("#knowledge-cancel").addEventListener("click", () => {
+  knowledgeForm.reset();
+  document.querySelector("#knowledge-edit-id").value = "";
+  document.querySelector("#knowledge-save").textContent = "Save knowledge note";
+  document.querySelector("#knowledge-cancel").hidden = true;
+  knowledgeMessage.textContent = "Edit cancelled.";
+});
 
 knowledgeSearchForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -198,17 +246,21 @@ knowledgeForm.addEventListener("submit", async (event) => {
   const title = document.querySelector("#knowledge-title").value.trim();
   const category = document.querySelector("#knowledge-category").value.trim() || "general";
   const body = document.querySelector("#knowledge-body").value.trim();
+  const editId = document.querySelector("#knowledge-edit-id").value;
   if (!title || !body) return;
   submit.disabled = true;
   knowledgeMessage.textContent = "Saving knowledge note…";
   knowledgeMessage.classList.remove("error");
   try {
-    await api("/api/v1/knowledge", {
-      method: "POST",
+    await api(editId ? "/api/v1/knowledge/" + encodeURIComponent(editId) : "/api/v1/knowledge", {
+      method: editId ? "PATCH" : "POST",
       body: JSON.stringify({ title, category, body }),
     });
     knowledgeForm.reset();
-    knowledgeMessage.textContent = "Knowledge note saved and audit-recorded.";
+    document.querySelector("#knowledge-edit-id").value = "";
+    document.querySelector("#knowledge-save").textContent = "Save knowledge note";
+    document.querySelector("#knowledge-cancel").hidden = true;
+    knowledgeMessage.textContent = editId ? "Knowledge note updated and audit-recorded." : "Knowledge note saved and audit-recorded.";
     await loadKnowledge(document.querySelector("#knowledge-search").value.trim());
   } catch (error) {
     knowledgeMessage.textContent = error.message;
