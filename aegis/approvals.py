@@ -1,4 +1,4 @@
-import uuid, os
+import sqlite3, uuid, os
 from .database import connect as open_database
 from datetime import datetime, timezone
 from .config import DATABASE
