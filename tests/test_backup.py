@@ -28,6 +28,6 @@ def test_backup_rejects_short_password():
 def test_backup_and_restore_scripts_compile():
     from pathlib import Path
     root=Path(__file__).parents[1]
-    for name in ("backup_database.py","restore_database.py"):
+    for name in ("backup_database.py","restore_database.py","doctor.py"):
         source=(root/"scripts"/name).read_text(encoding="utf-8")
         compile(source,str(root/"scripts"/name),"exec")
