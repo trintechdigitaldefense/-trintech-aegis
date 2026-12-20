@@ -219,6 +219,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     if (!title || title.length > 120 || description.length > 2000) {
       return json({ error: "invalid_task_fields" }, 422);
     }
+    if (containsSensitiveMaterial(title + "\n" + description)) return json({ error: "sensitive_material_blocked" }, 422);
 
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
@@ -252,6 +253,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     if (!organization || organization.length > 120 || serviceInterest.length > 120) {
       return json({ error: "invalid_lead_fields" }, 422);
     }
+    if (containsSensitiveMaterial(organization + "\n" + serviceInterest)) return json({ error: "sensitive_material_blocked" }, 422);
 
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
@@ -296,7 +298,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     if (!title || title.length > 160 || category.length > 80 || !content || content.length > 12000) {
       return json({ error: "invalid_knowledge_fields" }, 422);
     }
-    if (containsSensitiveMaterial(content)) return json({ error: "sensitive_material_blocked" }, 422);
+    if (containsSensitiveMaterial(title + "\n" + category + "\n" + content)) return json({ error: "sensitive_material_blocked" }, 422);
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
     await env.DB.batch([
@@ -369,6 +371,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     if (!title || title.length > 120 || !actionSummary || actionSummary.length > 1000 || riskNote.length > 1000) {
       return json({ error: "invalid_approval_fields" }, 422);
     }
+    if (containsSensitiveMaterial(title + "\n" + actionSummary + "\n" + riskNote)) return json({ error: "sensitive_material_blocked" }, 422);
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
     await env.DB.batch([
