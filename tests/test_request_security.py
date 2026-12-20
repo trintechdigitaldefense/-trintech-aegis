@@ -23,7 +23,7 @@ def test_api_rejects_oversized_body():
 
 def test_api_request_rate_limit_is_bounded():
     from aegis import main
-    bucket=main.RATE_BUCKETS["api:127.0.0.1"]
+    bucket=main.RATE_BUCKETS["api:testclient"]
     bucket.clear()
     bucket.extend([main.time.monotonic()]*120)
     try:
