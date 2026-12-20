@@ -160,6 +160,29 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     return json({ email: operator.email, role: "operator" });
   }
 
+  if (url.pathname === "/api/v1/briefing" && request.method === "GET") {
+    const [tasks, leads, approvals, knowledge] = await Promise.all([
+      env.DB.prepare("SELECT COUNT(*) AS total FROM tasks WHERE owner_sub = ? AND status = 'open'").bind(operator.sub).first<{ total: number }>(),
+      env.DB.prepare("SELECT COUNT(*) AS total FROM leads WHERE owner_sub = ? AND stage = 'new'").bind(operator.sub).first<{ total: number }>(),
+      env.DB.prepare("SELECT COUNT(*) AS total FROM approval_requests WHERE owner_sub = ? AND status = 'pending'").bind(operator.sub).first<{ total: number }>(),
+      env.DB.prepare("SELECT COUNT(*) AS total FROM knowledge_items WHERE owner_sub = ?").bind(operator.sub).first<{ total: number }>(),
+    ]);
+    return json({
+      generated_at: new Date().toISOString(),
+      summary: {
+        open_tasks: tasks?.total ?? 0,
+        new_business_records: leads?.total ?? 0,
+        pending_approvals: approvals?.total ?? 0,
+        knowledge_notes: knowledge?.total ?? 0,
+      },
+      guidance: [
+        "Review pending approvals before undertaking gated actions.",
+        "Prioritise open internal tasks and verify their current status.",
+        "Keep client-sensitive information out of this workspace until database encryption and production acceptance are complete.",
+      ],
+    });
+  }
+
   if (url.pathname === "/api/v1/tasks" && request.method === "GET") {
     const result = await env.DB.prepare(
       "SELECT id, title, description, status, created_at, updated_at FROM tasks WHERE owner_sub = ? ORDER BY updated_at DESC LIMIT 100",
