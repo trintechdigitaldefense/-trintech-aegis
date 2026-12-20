@@ -1,6 +1,11 @@
 """Strictly read-only GitHub API adapter. Only allowlisted repositories and GET requests."""
 import json, re, urllib.request
+from urllib.request import build_opener, HTTPRedirectHandler
 from .config import GITHUB_TOKEN, GITHUB_OWNER, GITHUB_REPOS
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self,req,fp,code,msg,headers,newurl):
+        return None
 
 class GitHubUnavailable(RuntimeError):
     pass
@@ -19,7 +24,7 @@ def _get(path):
         "User-Agent":"TrinTech-AEGIS-readonly"},
       method="GET")
     try:
-        with urllib.request.urlopen(req,timeout=15) as response:
+        with build_opener(_NoRedirect()).open(req,timeout=15) as response:
             raw=response.read(1_000_001)
         if len(raw)>1_000_000:
             raise ValueError("GitHub response exceeded size limit")
