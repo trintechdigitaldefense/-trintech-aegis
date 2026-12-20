@@ -107,6 +107,47 @@ async function loadLeads() {
   const data = await api("/api/v1/leads");
   renderCollection(leadList, Array.isArray(data.leads) ? data.leads : [], leadCount, "No business records yet.", "organization", "service_interest", "stage");
 }
+async function loadAudit() {
+  const data = await api("/api/v1/audit");
+  const events = Array.isArray(data.events) ? data.events : [];
+  const list = document.querySelector("#audit-list");
+  list.replaceChildren();
+  if (!events.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = "No audit events recorded yet.";
+    list.append(empty);
+    return;
+  }
+  for (const event of events) {
+    const item = document.createElement("article");
+    item.className = "task";
+    const action = document.createElement("h4");
+    action.textContent = event.action.replaceAll(".", " ");
+    const meta = document.createElement("p");
+    meta.textContent = event.object_type + " · " + event.object_id + " · " + new Date(event.occurred_at).toLocaleString();
+    item.append(action, meta);
+    list.append(item);
+  }
+}
+
+document.querySelector("#audit-refresh").addEventListener("click", async () => {
+  const button = document.querySelector("#audit-refresh");
+  button.disabled = true;
+  try {
+    await loadAudit();
+  } catch (error) {
+    const list = document.querySelector("#audit-list");
+    list.replaceChildren();
+    const message = document.createElement("p");
+    message.className = "error";
+    message.textContent = error.message;
+    list.append(message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 async function loadApprovals() {
   const data = await api("/api/v1/approvals");
   const records = Array.isArray(data.approvals) ? data.approvals : [];
@@ -320,7 +361,7 @@ async function start() {
     statusPanel.hidden = false;
     document.querySelector("#operator-email").textContent = operator.email;
     workspace.hidden = false;
-    await Promise.all([loadTasks(), loadLeads(), loadApprovals(), loadKnowledge(), loadBriefing()]);
+    await Promise.all([loadTasks(), loadLeads(), loadApprovals(), loadKnowledge(), loadBriefing(), loadAudit()]);
   } catch (error) {
     showAccessError("Access not available", error.message);
   }
