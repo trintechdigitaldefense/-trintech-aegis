@@ -18,6 +18,7 @@ from .report_parser import parse_report, ReportParseError
 from .business import create_lead,list_leads,update_lead,create_proposal,list_proposals,update_proposal,create_content,list_content,update_content,summary as business_summary
 from .website_readonly import check_website
 from .github_readonly import configured as github_configured, repository as github_repository, workflow_runs as github_workflow_runs, pull_requests as github_pull_requests, GitHubUnavailable
+from .retention import preview_retention, apply_retention
 
 app=FastAPI(title="TrinTech AEGIS",version="0.2.0",
  description="Local-first TrinTech operations assistant. High-impact actions are disabled.")
@@ -538,3 +539,28 @@ def evidence_analyze(evidence_id:str,body:EvidenceDecryptBody):
         raise HTTPException(status_code=422,detail=str(exc))
     except ValueError:
         raise HTTPException(status_code=422,detail="Invalid evidence identifier.")
+
+class RetentionBody(BaseModel):
+    apply: bool=False
+    confirm: bool=False
+
+@app.get("/api/v1/maintenance/retention")
+def retention_preview():
+    try:
+        return {"preview":preview_retention(),"deletion":"not_performed"}
+    except ValueError as exc:
+        raise HTTPException(status_code=422,detail=str(exc))
+
+@app.post("/api/v1/maintenance/retention")
+def retention_run(body:RetentionBody):
+    if not body.apply:
+        try:
+            return {"preview":preview_retention(),"deletion":"not_performed"}
+        except ValueError as exc:
+            raise HTTPException(status_code=422,detail=str(exc))
+    try:
+        result=apply_retention(confirm=body.confirm)
+    except ValueError as exc:
+        raise HTTPException(status_code=422,detail=str(exc))
+    record("retention_applied",result["deleted"])
+    return result
