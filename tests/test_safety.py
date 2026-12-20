@@ -139,3 +139,18 @@ def test_model_endpoint_redirects_are_rejected(monkeypatch):
         assert False,"redirect must not be followed"
     except model.ModelUnavailable:
         pass
+
+def test_github_authenticated_requests_do_not_follow_redirects(monkeypatch):
+    from urllib.error import HTTPError
+    from aegis import github_readonly
+    monkeypatch.setattr(github_readonly,"GITHUB_TOKEN","test-token")
+    class Redirect:
+        def open(self,request,timeout):
+            assert request.full_url.startswith("https://api.github.com/")
+            raise HTTPError("https://example.net/collect",302,"Redirect",{},None)
+    monkeypatch.setattr(github_readonly,"build_opener",lambda handler:Redirect())
+    try:
+        github_readonly._get("/repos/trintechdigitaldefense/-trintech-aegis")
+        assert False,"GitHub redirects must not be followed"
+    except github_readonly.GitHubUnavailable:
+        pass
