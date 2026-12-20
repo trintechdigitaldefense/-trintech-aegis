@@ -139,6 +139,44 @@ describe("AEGIS Cloud Worker security boundaries", () => {
   });
 
 
+
+  it.each([
+    ["wrong issuer", { issuer: "https://attacker.cloudflareaccess.com", audience: "test-audience", email: "operator@example.com", subject: "operator-subject", expiration: "5m" }],
+    ["wrong audience", { issuer: "https://example.cloudflareaccess.com", audience: "wrong-audience", email: "operator@example.com", subject: "operator-subject", expiration: "5m" }],
+    ["expired token", { issuer: "https://example.cloudflareaccess.com", audience: "test-audience", email: "operator@example.com", subject: "operator-subject", expiration: "-1s" }],
+    ["missing subject", { issuer: "https://example.cloudflareaccess.com", audience: "test-audience", email: "operator@example.com", subject: "", expiration: "5m" }],
+    ["missing email", { issuer: "https://example.cloudflareaccess.com", audience: "test-audience", email: "", subject: "operator-subject", expiration: "5m" }],
+  ])("rejects Access JWT with %s", async (_label, claims) => {
+    const { publicKey, privateKey } = await generateKeyPair("RS256", { modulusLength: 2048 });
+    const jwk = await exportJWK(publicKey);
+    jwk.kid = "aegis-invalid-claims-key";
+    jwk.alg = "RS256";
+    jwk.use = "sig";
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(
+      JSON.stringify({ keys: [jwk] }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    )));
+    let builder = new SignJWT(claims.email ? { email: claims.email } : {})
+      .setProtectedHeader({ alg: "RS256", kid: "aegis-invalid-claims-key" })
+      .setIssuer(claims.issuer)
+      .setAudience(claims.audience)
+      .setIssuedAt();
+    if (claims.subject) builder = builder.setSubject(claims.subject);
+    const token = await builder.setExpirationTime(claims.expiration).sign(privateKey);
+
+    try {
+      const response = await worker.fetch(
+        new Request("https://aegis.example.workers.dev/api/v1/me", {
+          headers: { "Cf-Access-Jwt-Assertion": token },
+        }),
+        env(),
+      );
+      expect(response.status).toBe(401);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("scopes task reads to the authenticated operator subject", async () => {
     const queries: Array<{ sql: string; values: unknown[] }> = [];
     const { publicKey, privateKey } = await generateKeyPair("RS256", { modulusLength: 2048 });
