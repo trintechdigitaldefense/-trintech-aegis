@@ -18,7 +18,7 @@ Ask about company knowledge, tool capabilities, policy and planning. The model u
 The pipeline deliberately has no person name, phone or email fields. Do not put client personal data or secrets in free-text notes.
 
 ### Tasks and approvals
-Tasks are internal proposals. Approval records document review only. Marking an item reviewed does not execute the requested action.
+Use the chat panel's “Prepare answer as internal task” control to prefill a task. Review and save it yourself. Tasks are internal proposals. Approval records document review only. Marking an item reviewed does not execute the requested action.
 
 ### Authorization readiness
 The checklist checks for required fields only. It does not validate documents, signatures, ownership or legal authority. Human review remains mandatory.
