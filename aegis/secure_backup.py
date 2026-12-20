@@ -109,7 +109,7 @@ def create_backup(password):
         output.write(encrypted)
         output.flush()
         os.fsync(output.fileno())
-    return {"file":str(path.relative_to(ROOT)),"size_bytes":len(encrypted),"format":"AEGISBK1"}
+    return {"file":str(path.relative_to(ROOT)),"size_bytes":len(encrypted),"format":"AEGISBK2"}
 
 def validate_database_bytes(payload):
     if not payload or len(payload)>MAX_BACKUP_BYTES:
