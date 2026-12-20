@@ -1,6 +1,8 @@
+import os
+os.environ['AEGIS_API_KEY']='test-key'
 from fastapi.testclient import TestClient
 from aegis.main import app
-client=TestClient(app)
+client=TestClient(app,headers={'Authorization':'Bearer test-key'})
 
 def test_health_is_read_only():
     r=client.get("/health")
