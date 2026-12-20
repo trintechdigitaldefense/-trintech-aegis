@@ -1,0 +1,33 @@
+# Android / Termux installation (4 GB RAM)
+
+Install Termux from one official source. In Termux run:
+
+    pkg update && pkg upgrade -y
+    pkg install -y git python clang cmake make
+    uname -m
+    getprop ro.soc.model
+    grep MemTotal /proc/meminfo
+
+Clone:
+
+    git clone https://github.com/trintechdigitaldefense/-trintech-aegis.git
+    cd -trintech-aegis
+    bash scripts/install_termux.sh
+
+Check for a llama.cpp Termux package with: pkg search llama. If available, install its exact package name. Otherwise use the official upstream Android instructions at https://github.com/ggml-org/llama.cpp.
+
+Download a small Qwen 0.8B GGUF Q4_0 model from https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF. Verify the exact filename on the model card. Keep it outside this repository:
+
+    mkdir -p "$HOME/models"
+
+Start llama-server in a separate Termux session, replacing the filename:
+
+    llama-server -m "$HOME/models/REPLACE_WITH_MODEL.gguf" --host 127.0.0.1 --port 8080 --ctx-size 2048 --threads 2
+
+In another session:
+
+    cd -trintech-aegis
+    source .venv/bin/activate
+    uvicorn aegis.main:app --host 127.0.0.1 --port 8787
+
+Open http://127.0.0.1:8787/docs locally. This small model is a lightweight assistant, not a high-end autonomous reasoner. Android may kill background services. Do not expose either port publicly.
