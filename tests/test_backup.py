@@ -3,7 +3,8 @@ from aegis import secure_backup
 
 @pytest.mark.skipif(not shutil.which("openssl"),reason="OpenSSL CLI unavailable")
 def test_encrypted_backup_roundtrip_and_authentication(tmp_path,monkeypatch):
-    monkeypatch.setattr(secure_backup,"BACKUP_DIR",tmp_path)
+    monkeypatch.setattr(secure_backup,"ROOT",tmp_path)
+    monkeypatch.setattr(secure_backup,"BACKUP_DIR",tmp_path/"backups")
     memory=sqlite3.connect(":memory:")
     memory.executescript("CREATE TABLE chat_messages(id INTEGER); CREATE TABLE tasks(id INTEGER); CREATE TABLE memories(id INTEGER);")
     payload=memory.serialize()
