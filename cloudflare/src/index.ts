@@ -77,6 +77,16 @@ async function authenticate(request: Request, env: Env): Promise<Operator | null
   }
 }
 
+function containsSensitiveMaterial(value: string): boolean {
+  return (
+    /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(value) ||
+    /\b(?:\+?\d[\d ()-]{7,}\d)\b/.test(value) ||
+    /\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b/.test(value) ||
+    /\b(?:password|passwd|secret|api[_-]?key|access[_-]?token)\s*[:=]\s*["']?[^ "'\n]{6,}/i.test(value) ||
+    /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/.test(value)
+  );
+}
+
 function validMutationOrigin(request: Request, env: Env): boolean {
   return request.headers.get("Origin") === env.APP_ORIGIN;
 }
@@ -279,6 +289,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     if (!title || title.length > 160 || category.length > 80 || !content || content.length > 12000) {
       return json({ error: "invalid_knowledge_fields" }, 422);
     }
+    if (containsSensitiveMaterial(content)) return json({ error: "sensitive_material_blocked" }, 422);
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
     await env.DB.batch([
@@ -303,6 +314,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     if (!title || title.length > 160 || category.length > 80 || !content || content.length > 12000) {
       return json({ error: "invalid_knowledge_fields" }, 422);
     }
+    if (containsSensitiveMaterial(content)) return json({ error: "sensitive_material_blocked" }, 422);
     const id = knowledgeItemMatch[1];
     const now = new Date().toISOString();
     const results = await env.DB.batch([
