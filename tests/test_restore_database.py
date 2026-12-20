@@ -75,3 +75,63 @@ def test_invalid_restore_payload_leaves_current_database_untouched(tmp_path, mon
 
     with database.connect(target) as unchanged:
         assert unchanged.execute("SELECT value FROM existing").fetchone()[0] == "keep-this-canary"
+
+
+def test_busy_checkpoint_prevents_restore_and_preserves_current_database(tmp_path, monkeypatch):
+    _, target = _prepare_restore(
+        tmp_path, monkeypatch, _database_bytes("replacement", "must-not-apply")
+    )
+    with database.connect(target) as current:
+        current.execute("CREATE TABLE existing(value TEXT)")
+        current.execute("INSERT INTO existing VALUES('preserve-this-canary')")
+
+    monkeypatch.setattr(
+        restore,
+        "create_backup",
+        lambda password: {"file": "pre-restore.enc"},
+    )
+
+    class BusyConnection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, traceback):
+            return False
+
+        def execute(self, statement):
+            assert statement == "PRAGMA wal_checkpoint(TRUNCATE)"
+            return self
+
+        def fetchone(self):
+            return (1, 0, 0)
+
+    monkeypatch.setattr(restore, "db_connect", lambda path: BusyConnection())
+
+    with pytest.raises(SystemExit, match="checkpoint is busy"):
+        restore.main()
+
+    with database.connect(target) as unchanged:
+        assert unchanged.execute("SELECT value FROM existing").fetchone()[0] == "preserve-this-canary"
+        with pytest.raises(database.DatabaseError):
+            unchanged.execute("SELECT value FROM replacement")
+
+
+def test_pre_restore_backup_failure_leaves_current_database_untouched(tmp_path, monkeypatch):
+    _, target = _prepare_restore(
+        tmp_path, monkeypatch, _database_bytes("replacement", "must-not-apply")
+    )
+    with database.connect(target) as current:
+        current.execute("CREATE TABLE existing(value TEXT)")
+        current.execute("INSERT INTO existing VALUES('preserve-this-canary')")
+
+    monkeypatch.setattr(
+        restore,
+        "create_backup",
+        lambda password: (_ for _ in ()).throw(BackupError("synthetic backup failure")),
+    )
+
+    with pytest.raises(SystemExit, match="Pre-restore backup failed"):
+        restore.main()
+
+    with database.connect(target) as unchanged:
+        assert unchanged.execute("SELECT value FROM existing").fetchone()[0] == "preserve-this-canary"
