@@ -104,4 +104,8 @@ Render's free web service sleeps after 15 minutes idle and has an ephemeral file
 
 Free-tier services can sleep, throttle, change limits, suspend usage, or provide no uptime SLA. The result can be a useful private development/operator tool, not a guaranteed 24/7 production platform. Never sell monitoring availability or client data handling based on this free-tier design.
 
-**Current status:** This document defines the free-only design. It does not claim that the Cloudflare account is configured, the Worker is deployed, the database is provisioned, or the existing FastAPI features have been migrated.
+## Initial source scaffold status
+
+A first Cloudflare Worker source slice now exists in `cloudflare/`: Access JWT signature/issuer/audience validation, exact single-operator email allowlist, fail-closed configuration, same-origin mutation checks, streamed 8 KB JSON body cap, per-operator request throttling, D1 task records and audit metadata. The D1 schema and Wrangler configuration are included. This is a source-code scaffold only. It has not yet passed its new TypeScript CI check, been deployed, or been tested against a real Cloudflare Access application. It has no frontend, no task editing, no CRM migration and no evidence vault.
+
+**Current status:** The free-only architecture and initial API source scaffold are committed. No Cloudflare account is configured, no Worker is deployed, no database is provisioned, and the existing FastAPI features have not been migrated.
