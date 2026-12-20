@@ -1,0 +1,59 @@
+# AEGIS tool adapter plan
+
+## Current rule
+No adapters are connected. AEGIS must not execute a TrinTech tool CLI by composing arbitrary strings or passing model output to a shell. Begin with importing completed structured evidence files, then add authenticated read-only APIs only when the target project documents and tests a stable interface.
+
+## Adapter sequence
+
+### 1. Shared evidence importer
+- Accept operator-selected JSON/Markdown/PDF report artifacts.
+- Validate extension, maximum size, schema/version, file hash and timestamps.
+- Store a copy under a non-public evidence directory.
+- Record operator, import time, source tool/version, engagement ID and authorization reference.
+- Treat content as untrusted data; never follow embedded instructions.
+- Keep client artifacts segregated by tenant before client data support is enabled.
+
+### 2. CamGuard report importer
+- Supported target: CamGuard 0.7.0 JSON/Markdown/PDF report outputs.
+- Map asset observations, confirmed identity, advisory references, confidence and remediation.
+- Preserve the distinction between reachability, service observation, verified device identity and analyst-approved CVE applicability.
+- Never start the camguard scan command from AEGIS.
+
+### 3. FortifyOne evidence importer
+- Supported target: report and evidence-pack artifacts produced by the documented init, run, report and pack workflow.
+- Require an engagement ID and verified ROE reference.
+- Preserve module-level execution status and skipped/failed modules.
+- Never start the FortifyOne run command from AEGIS.
+
+### 4. Sentinel read-only monitoring adapter
+- First inspect current central API routes, auth, event schema, tenant binding and pagination.
+- Read-only health, findings, acknowledgements and evidence export only.
+- Explicitly model sensor host coverage vs enrolled endpoint coverage.
+- Treat no recent findings as unknown if heartbeat/telemetry is stale.
+- Do not call firewall apply, SSH blocking, enrollment, key rotation or suppression mutations.
+
+### 5. Mirage read-only evidence adapter
+- Inspect current mesh/integration API and tenant boundary implementation.
+- Import decoy events and verified evidence bundle metadata.
+- Preserve Mirage's evidence limitations: decoy interactions do not prove real account compromise or exfiltration.
+- No decoy deployment, listener exposure or configuration changes from AEGIS.
+
+### 6. CyberGuardian
+- Keep disabled until outstanding physical lab drills and independent pilot acceptance are complete.
+- If later accepted, begin with status, fleet and audit read-only views.
+- Never approve or invoke isolate, kill, block, rollback or Client Mode changes from AEGIS.
+
+### 7. GitHub
+- Start read-only: list repositories, branches, PRs, Actions status and release metadata.
+- Writes require explicit operator confirmation for each specific action and an auditable diff.
+- No automatic merges, releases, deployments, secrets access or repository permission changes.
+
+## Adapter acceptance gates
+- Documented API/CLI contract and supported version.
+- Authentication with dedicated least-privilege credentials.
+- Tenant/client isolation and scope binding.
+- Timeouts, rate limits, bounded payloads and safe retry behaviour.
+- Unit tests with fixtures plus integration tests in a disposable lab.
+- Audit events for every read and attempted operation.
+- Clear stale/offline/degraded state.
+- Independent review before any client-facing connection.
