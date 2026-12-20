@@ -133,4 +133,51 @@ describe("authenticated Worker routes against local D1", () => {
     expect(body.summary.open_tasks).toBe(expectedTasks?.total ?? 0);
     expect(body.summary.new_business_records).toBe(expectedLeads?.total ?? 0);
   });
+
+  it("persists authenticated writes with audit events and enforces input guards", async () => {
+    const taskResponse = await authenticatedRequest("/api/v1/tasks", { method: "POST", body: JSON.stringify({ title: "Internal follow-up", description: "Synthetic test task" }) });
+    expect(taskResponse.status).toBe(201);
+    const task = await taskResponse.json() as { id: string; status: string };
+    expect(task.status).toBe("open");
+    const taskAudit = await env.DB.prepare("SELECT action FROM audit_events WHERE actor_sub = ? AND object_id = ?").bind(OPERATOR, task.id).first<{ action: string }>();
+    expect(taskAudit?.action).toBe("task.created");
+
+    const leadResponse = await authenticatedRequest("/api/v1/leads", { method: "POST", body: JSON.stringify({ organization: "Synthetic Test Company", service_interest: "Internal audit" }) });
+    expect(leadResponse.status).toBe(201);
+    const lead = await leadResponse.json() as { id: string };
+    const leadAudit = await env.DB.prepare("SELECT action FROM audit_events WHERE actor_sub = ? AND object_id = ?").bind(OPERATOR, lead.id).first<{ action: string }>();
+    expect(leadAudit?.action).toBe("lead.created");
+
+    const knowledgeResponse = await authenticatedRequest("/api/v1/knowledge", { method: "POST", body: JSON.stringify({ title: "Synthetic procedure", category: "testing", body: "Non-sensitive test content" }) });
+    expect(knowledgeResponse.status).toBe(201);
+    const note = await knowledgeResponse.json() as { id: string };
+    const patchResponse = await authenticatedRequest(`/api/v1/knowledge/${note.id}`, { method: "PATCH", body: JSON.stringify({ title: "Updated synthetic procedure", category: "testing", body: "Updated non-sensitive content" }) });
+    expect(patchResponse.status).toBe(200);
+    const updated = await env.DB.prepare("SELECT title, body FROM knowledge_items WHERE id = ? AND owner_sub = ?").bind(note.id, OPERATOR).first<{ title: string; body: string }>();
+    expect(updated).toEqual({ title: "Updated synthetic procedure", body: "Updated non-sensitive content" });
+
+    const approvalResponse = await authenticatedRequest("/api/v1/approvals", { method: "POST", body: JSON.stringify({ title: "Review synthetic change", action_summary: "Record a test decision only", risk_note: "No external action" }) });
+    expect(approvalResponse.status).toBe(201);
+    const approval = await approvalResponse.json() as { id: string; status: string };
+    expect(approval.status).toBe("pending");
+    const decisionResponse = await authenticatedRequest(`/api/v1/approvals/${approval.id}/decision`, { method: "POST", body: JSON.stringify({ decision: "approved" }) });
+    expect(decisionResponse.status).toBe(200);
+    const decision = await env.DB.prepare("SELECT status, decided_by FROM approval_requests WHERE id = ? AND owner_sub = ?").bind(approval.id, OPERATOR).first<{ status: string; decided_by: string }>();
+    expect(decision).toEqual({ status: "approved", decided_by: OPERATOR });
+    const approvalAudit = await env.DB.prepare("SELECT action FROM audit_events WHERE actor_sub = ? AND object_id = ? ORDER BY occurred_at").bind(OPERATOR, approval.id).all<{ action: string }>();
+    expect(approvalAudit.results.map((row) => row.action)).toEqual(["approval.requested", "approval.approved"]);
+
+    const blocked = await authenticatedRequest("/api/v1/tasks", { method: "POST", body: JSON.stringify({ title: "Contains secret", description: "password=not-a-real-secret-value" }) });
+    expect(blocked.status).toBe(422);
+    const wrongOrigin = await authenticatedRequest("/api/v1/tasks", { method: "POST", headers: { Origin: "https://attacker.example" }, body: JSON.stringify({ title: "Wrong origin", description: "" }) });
+    expect(wrongOrigin.status).toBe(403);
+
+    const deleteResponse = await authenticatedRequest(`/api/v1/knowledge/${note.id}`, { method: "DELETE" });
+    expect(deleteResponse.status).toBe(200);
+    const deleted = await env.DB.prepare("SELECT id FROM knowledge_items WHERE id = ? AND owner_sub = ?").bind(note.id, OPERATOR).first();
+    expect(deleted).toBeNull();
+    const noteAudit = await env.DB.prepare("SELECT action FROM audit_events WHERE actor_sub = ? AND object_id = ? ORDER BY occurred_at").bind(OPERATOR, note.id).all<{ action: string }>();
+    expect(noteAudit.results.map((row) => row.action)).toEqual(["knowledge.created", "knowledge.updated", "knowledge.deleted"]);
+  });
+
 });
