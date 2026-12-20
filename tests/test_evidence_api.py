@@ -1,6 +1,8 @@
 import json, shutil, pytest
 from aegis import evidence, secure_backup
-from tests.test_workspace import client
+from fastapi.testclient import TestClient
+from aegis.main import app
+client=TestClient(app,headers={"Authorization":"Bearer test-key"})
 
 @pytest.mark.skipif(not shutil.which("openssl"),reason="OpenSSL CLI unavailable")
 def test_evidence_api_upload_list_and_decrypt(tmp_path,monkeypatch):
