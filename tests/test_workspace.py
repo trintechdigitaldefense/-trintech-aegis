@@ -126,3 +126,11 @@ def test_local_database_uses_private_permissions(tmp_path,monkeypatch):
         db.execute("SELECT 1")
     assert stat.S_IMODE((dbdir/"agent.sqlite3").stat().st_mode)==0o600
     assert stat.S_IMODE(dbdir.stat().st_mode)==0o700
+
+def test_local_operational_briefing_is_record_based():
+    r=client.get("/api/v1/briefing")
+    assert r.status_code==200
+    data=r.json()
+    assert data["tasks"]["total"]>=0
+    assert data["approvals_pending"]>=0
+    assert "does not" in data["note"]
