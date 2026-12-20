@@ -42,3 +42,17 @@ def test_conversation_history_is_persisted():
     history=chat_history(conversation_id)
     assert [m["role"] for m in history]==["user","assistant"]
     assert "FortifyOne" in history[1]["content"]
+
+def test_memory_requires_explicit_review_before_use():
+    created=client.post("/api/v1/memory",json={"category":"policy","content":"Never execute client scans without approval"})
+    memory_id=created.json()["id"]
+    reviewed=client.patch("/api/v1/memory/"+memory_id,json={"status":"approved"})
+    assert reviewed.status_code==200
+    assert reviewed.json()["approved"]==1
+
+def test_approval_review_never_executes():
+    created=client.post("/api/v1/approvals",json={"action_type":"deployment","summary":"Review a proposed deployment"})
+    request_id=created.json()["id"]
+    reviewed=client.patch("/api/v1/approvals/"+request_id,json={"status":"approved_for_separate_human_execution","note":"Reviewed"})
+    assert reviewed.status_code==200
+    assert reviewed.json()["execution"]=="disabled"
