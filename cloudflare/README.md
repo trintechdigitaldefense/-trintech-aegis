@@ -25,7 +25,7 @@ Do not deploy until the Access application and Worker variables are correctly co
 ## Endpoints
 
 - `GET /healthz`: non-sensitive service liveness only.
-- `GET /api/v1/me`: verified operator identity.
+- `GET /api/v1/me`: verified operator identity.\n- `GET /api/v1/audit`: list up to 100 recent audit events for the authenticated operator.
 - `GET /api/v1/briefing`: operator-scoped counts and static operational guidance for current tasks, leads, approvals and knowledge notes.
 - `GET /api/v1/tasks`: list up to 100 tasks owned by the authenticated operator.
 - `POST /api/v1/tasks`: create a bounded internal task and audit event.
@@ -52,4 +52,4 @@ The Free plan has daily request, CPU, database read/write and storage quotas. Th
 
 ## Knowledge-base handling
 
-The knowledge base is limited to non-sensitive internal procedures and reference notes. A best-effort input guard blocks common email, phone, private IPv4, secret-assignment and private-key patterns. This is not comprehensive DLP and is not a substitute for encryption or operator review. Do not store client personal information, credentials, private network ranges, diagrams, raw logs or sensitive security findings. Records are isolated by the authenticated Access subject and writes are paired with application audit events. The current search is bounded SQL `LIKE` search, not semantic/AI retrieval. Operators can edit or delete their own notes; those mutations generate audit events. D1 application audit events are not cryptographically immutable.
+The knowledge base is limited to non-sensitive internal procedures and reference notes. A best-effort input guard blocks common email, phone, private IPv4, secret-assignment and private-key patterns. This is not comprehensive DLP and is not a substitute for encryption or operator review. Do not store client personal information, credentials, private network ranges, diagrams, raw logs or sensitive security findings. Records are isolated by the authenticated Access subject and writes are paired with application audit events. The current search is bounded SQL `LIKE` search, not semantic/AI retrieval. Operators can edit or delete their own notes; those mutations generate audit events. Approval decision state changes and their audit events are committed together in a D1 batch. D1 application audit events are not cryptographically immutable and this history is not an independently tamper-proof ledger.
