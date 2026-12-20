@@ -20,6 +20,9 @@ interface Operator {
   email: string;
 }
 
+// Reuse jose's remote JWKS cache across requests within a Worker isolate.
+const jwksByIssuer = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
+
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), {
     status,
@@ -53,7 +56,11 @@ async function authenticate(request: Request, env: Env): Promise<Operator | null
     const teamDomain = env.ACCESS_TEAM_DOMAIN.trim().toLowerCase();
     if (!/^[a-z0-9-]+\.cloudflareaccess\.com$/.test(teamDomain)) return null;
     const issuer = `https://${teamDomain}`;
-    const jwks = createRemoteJWKSet(new URL(`${issuer}/cdn-cgi/access/certs`));
+    let jwks = jwksByIssuer.get(issuer);
+    if (!jwks) {
+      jwks = createRemoteJWKSet(new URL(`${issuer}/cdn-cgi/access/certs`));
+      jwksByIssuer.set(issuer, jwks);
+    }
     const verified = await jwtVerify(token, jwks, {
       issuer,
       audience: env.ACCESS_AUD,
