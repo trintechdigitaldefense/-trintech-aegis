@@ -17,7 +17,7 @@ import pathlib,sys
 p=pathlib.Path(".env")
 lines=[line for line in p.read_text().splitlines() if not line.startswith("AEGIS_API_KEY=")]
 lines.append("AEGIS_API_KEY="+sys.argv[1])
-p.write_text("\\n".join(lines)+"\\n")
+p.write_text("\n".join(lines)+"\n")
 PY
   printf '%s' "$KEY" > database/aegis-api-key.txt
   chmod 600 .env database/aegis-api-key.txt
