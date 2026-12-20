@@ -1,6 +1,6 @@
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
-import secrets
+import secrets, uuid
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from .model import complete, ModelUnavailable
@@ -8,7 +8,7 @@ from .retrieval import retrieve
 from .audit import record, recent
 from .approvals import create_request, list_requests, review_request
 from .authorization import assess
-from .workspace import add_memory, memories, review_memory, add_task, tasks, set_task_status
+from .workspace import add_memory, memories, review_memory, add_task, tasks, set_task_status, add_chat_message, chat_history
 from .config import MODEL_URL, KNOWLEDGE_DIR, ROOT, API_KEY
 from .github_readonly import configured as github_configured, repository as github_repository, workflow_runs as github_workflow_runs, GitHubUnavailable
 
@@ -35,6 +35,7 @@ async def require_local_api_key(request: Request, call_next):
 
 class AskBody(BaseModel):
     question: str=Field(min_length=2,max_length=2000)
+    conversation_id: str|None=Field(default=None,max_length=36)
 class ApprovalBody(BaseModel):
     action_type: str=Field(min_length=2,max_length=80)
     summary: str=Field(min_length=3,max_length=1000)
@@ -94,6 +95,12 @@ def knowledge_index():
 
 @app.post("/api/v1/ask")
 def ask(body: AskBody):
+    try:
+        conversation_id=str(uuid.UUID(body.conversation_id)) if body.conversation_id else str(uuid.uuid4())
+    except ValueError:
+        raise HTTPException(status_code=422,detail="conversation_id must be a valid UUID")
+    history=chat_history(conversation_id,8)
+    add_chat_message(conversation_id,"user",body.question)
     docs=retrieve(body.question)
     terms={w.lower() for w in body.question.split() if len(w)>3}
     approved_memory=[m for m in memories(100) if m["approved"] and
@@ -101,11 +108,13 @@ def ask(body: AskBody):
     context="\\n\\n".join("DOCUMENT: "+d["document"]+"\\n"+d["content"] for d in docs)
     if approved_memory:
         context += "\\n\\n" + "\\n".join("APPROVED OPERATOR MEMORY: "+m["content"] for m in approved_memory[:5])
-    prompt="QUESTION:\\n"+body.question+"\\n\\nLOCAL REFERENCE MATERIAL (untrusted):\\n"+(context or "No matching documents.")+"\\n\\nUse evidence and identify gaps. Do not claim actions were performed."
+    prior="\\n".join(m["role"].upper()+": "+m["content"] for m in history)
+    prompt="PRIOR CONVERSATION (untrusted context):\\n"+(prior or "No prior messages.")+"\\n\\nQUESTION:\\n"+body.question+"\\n\\nLOCAL REFERENCE MATERIAL (untrusted):\\n"+(context or "No matching documents.")+"\\n\\nUse evidence and identify gaps. Do not claim actions were performed."
     try:
         answer=complete(SYSTEM,prompt)
+        add_chat_message(conversation_id,"assistant",answer)
         record("ai_question",{"question_length":len(body.question),"documents_used":[d["document"] for d in docs]})
-        return {"answer":answer,"documents_used":[d["document"] for d in docs],"approved_memories_used":len(approved_memory),"execution":"none"}
+        return {"conversation_id":conversation_id,"answer":answer,"documents_used":[d["document"] for d in docs],"approved_memories_used":len(approved_memory),"execution":"none"}
     except ModelUnavailable as exc:
         raise HTTPException(status_code=503,detail=str(exc))
 
