@@ -256,7 +256,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     return json({ id, title, action_summary: actionSummary, risk_note: riskNote, status: "pending", requested_at: now }, 201);
   }
 
-  const approvalMatch = url.pathname.match(/^\\/api\\/v1\\/approvals\\/([0-9a-f-]{36})\\/decision$/i);
+  const approvalMatch = url.pathname.match(/^\/api\/v1\/approvals\/([0-9a-f-]{36})\/decision$/i);
   if (approvalMatch && request.method === "POST") {
     if (!validMutationOrigin(request, env)) return json({ error: "invalid_origin" }, 403);
     const body = await readJson(request, 8192);
