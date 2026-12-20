@@ -1,0 +1,17 @@
+from fastapi.testclient import TestClient
+from aegis.main import app
+client=TestClient(app)
+
+def test_health_is_read_only():
+    r=client.get("/health")
+    assert r.status_code==200 and r.json()["execution"]=="disabled"
+
+def test_tools_not_connected():
+    r=client.get("/api/v1/tools")
+    assert r.status_code==200
+    assert all(t["integration"]=="not_connected" for t in r.json()["tools"])
+
+def test_approval_is_not_execution():
+    r=client.post("/api/v1/approvals",json={"action_type":"config_change","summary":"Review proposed configuration"})
+    assert r.status_code==200
+    assert r.json()["status"]=="pending" and r.json()["execution"]=="disabled"
