@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AEGIS | TrinTech Digital Defense</title>
+<style>
+:root{color-scheme:dark;--bg:#07111e;--panel:#101f31;--line:#20364c;--cyan:#32d6df;--muted:#9eb1c5;--white:#edf6ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font:15px system-ui, sans-serif}
+header{padding:24px max(20px,calc((100% - 1100px)/2));border-bottom:1px solid var(--line);background:#0a1726}
+header strong{letter-spacing:.12em;color:var(--cyan)}header p{color:var(--muted);margin:6px 0 0}
+main{max-width:1100px;margin:24px auto;padding:0 18px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+section,.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:14px}
+h2{font-size:17px;margin:0 0 12px}h3{font-size:14px;color:var(--cyan);margin:0 0 8px}
+.big{font-size:24px;font-weight:700}.muted,small{color:var(--muted)}ul{padding-left:20px}
+button{background:var(--cyan);color:#03141d;border:0;border-radius:8px;padding:10px 14px;font-weight:700}
+input,textarea,select{width:100%;padding:10px;margin:6px 0 12px;background:#071522;color:var(--white);border:1px solid var(--line);border-radius:7px}
+label{display:block;color:var(--muted)}.status{color:#f5d27a}.danger{color:#ff9e9e}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:center}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted)}
+footer{color:var(--muted);padding:22px 0;text-align:center}
+</style></head><body>
+<header><strong>TRINTECH DIGITAL DEFENSE / AEGIS</strong><p>DEFEND. DETECT. DOMINATE. | Local operations assistant</p></header>
+<main>
+<div class="grid">
+<section><h3>SYSTEM</h3><div class="big" id="health">Checking…</div><small>Local API status</small></section>
+<section><h3>EXECUTION POLICY</h3><div class="big">DISABLED</div><small>Planning and records only. No scans or system changes.</small></section>
+<section><h3>INTEGRATIONS</h3><div class="big" id="integrations">0 connected</div><small>Tool status is not live telemetry.</small></section>
+</div>
+<section><div class="row"><h2>Tool inventory</h2><button onclick="loadTools()">Refresh</button></div><div id="tools" class="muted">Loading…</div></section>
+<div class="grid">
+<section><h2>Propose an internal task</h2><form id="taskForm"><label>Task title<input name="title" required maxlength="120"></label><label>Description<textarea name="description" required maxlength="2000"></textarea></label><label>Category<input name="category" value="general"></label><label>Priority<select name="priority"><option>normal</option><option>low</option><option>high</option><option>critical</option></select></label><button>Save proposal</button></form><p id="taskMsg" class="muted"></p></section>
+<section><h2>Authorization readiness</h2><p class="muted">Checklist only. A human must verify the actual documents.</p><div id="authResult" class="muted">No assessment submitted.</div><button onclick="checkAuth()">Check blank checklist</button></section>
+</div>
+<section><div class="row"><h2>Task queue</h2><button onclick="loadTasks()">Refresh</button></div><div id="tasks" class="muted">Loading…</div></section>
+<section><h2>Operator notice</h2><p class="status">AEGIS is an early local operations prototype, not a production SOC, not a substitute for staffed monitoring, and not authorized to test client systems.</p><p class="muted">Do not expose this dashboard to the internet. Before multi-user or client use, add authentication, role separation, tenant isolation, secure transport, backup/restore, retention controls and independent security review.</p></section>
+<footer>TrinTech AEGIS • Local-first • Human-approved operations</footer>
+</main>
+<script>
+async function api(path,opts={}){const r=await fetch('/api/v1'+path,{headers:{'Content-Type':'application/json'},...opts});if(!r.ok)throw Error(await r.text());return r.json()}
+async function loadHealth(){try{const h=await fetch('/health').then(r=>r.json());document.getElementById('health').textContent=h.status.toUpperCase()}catch{document.getElementById('health').textContent='OFFLINE'}}
+async function loadTools(){try{const d=await api('/tools');document.getElementById('integrations').textContent=d.tools.filter(x=>x.live_connection).length+' connected';document.getElementById('tools').innerHTML=d.tools.map(x=>'<p><b>'+esc(x.name)+'</b><br><small>'+esc(x.status.replaceAll('_',' '))+'</small></p>').join('')}catch(e){document.getElementById('tools').textContent=e.message}}
+async function loadTasks(){try{const d=await api('/tasks');document.getElementById('tasks').innerHTML=d.tasks.length?d.tasks.map(t=>'<p><b>'+esc(t.title)+'</b> · '+esc(t.status)+'<br><small>'+esc(t.description)+'</small></p>').join(''):'No tasks proposed yet.'}catch(e){document.getElementById('tasks').textContent=e.message}}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+document.getElementById('taskForm').addEventListener('submit',async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));try{await api('/tasks',{method:'POST',body:JSON.stringify(d)});document.getElementById('taskMsg').textContent='Task saved as a proposal.';e.target.reset();loadTasks()}catch(err){document.getElementById('taskMsg').textContent=err.message}})
+async function checkAuth(){try{const d=await api('/authorization/readiness',{method:'POST',body:JSON.stringify({})});document.getElementById('authResult').textContent=d.missing.length?'Missing: '+d.missing.join(', '):'Ready for human review'}catch(e){document.getElementById('authResult').textContent=e.message}}
+loadHealth();loadTools();loadTasks();
+</script></body></html>
