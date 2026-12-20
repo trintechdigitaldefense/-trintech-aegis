@@ -25,3 +25,10 @@ def test_dashboard_is_served():
     r=client.get("/")
     assert r.status_code==200
     assert "TrinTech Digital Defense" in r.text
+
+def test_github_integration_is_optional_and_read_only():
+    from aegis.github_readonly import configured
+    assert configured() is False
+    r=client.get("/api/v1/github/status")
+    assert r.status_code==200
+    assert r.json()["writes_enabled"] is False
