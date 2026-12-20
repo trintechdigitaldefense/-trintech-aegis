@@ -1,5 +1,6 @@
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
+import secrets
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from .model import complete, ModelUnavailable
@@ -27,7 +28,7 @@ async def require_local_api_key(request: Request, call_next):
     if request.url.path.startswith("/api/"):
         if not API_KEY:
             return JSONResponse(status_code=503,content={"detail":"AEGIS_API_KEY is not configured. Run the installer again or configure .env."})
-        if request.headers.get("authorization") != "Bearer " + API_KEY:
+        if not secrets.compare_digest(request.headers.get("authorization") or "", "Bearer " + API_KEY):
             return JSONResponse(status_code=401,content={"detail":"A valid local AEGIS API key is required."})
     return await call_next(request)
 
