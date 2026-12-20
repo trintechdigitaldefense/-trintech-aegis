@@ -5,7 +5,7 @@ from collections import defaultdict, deque
 from pathlib import Path
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
-from .model import complete, ModelUnavailable
+from .model import complete, ModelUnavailable, health_check as model_health_check
 from .retrieval import retrieve
 from .audit import record, recent, verify_chain
 from .approvals import create_request, list_requests, review_request
@@ -440,3 +440,9 @@ def operational_briefing():
 @app.get("/api/v1/audit/integrity")
 def audit_integrity():
     return verify_chain()
+
+@app.get("/api/v1/system/status")
+def system_status():
+    return {"api":"online","model_server":"ready" if model_health_check() else "unavailable",
+      "model_name":__import__("aegis.config",fromlist=["MODEL_NAME"]).MODEL_NAME,
+      "github_read_only_configured":github_configured(),"execution":"disabled"}
