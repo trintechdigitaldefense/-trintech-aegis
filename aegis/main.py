@@ -7,7 +7,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from .model import complete, ModelUnavailable
 from .retrieval import retrieve
-from .audit import record, recent
+from .audit import record, recent, verify_chain
 from .approvals import create_request, list_requests, review_request
 from .authorization import assess
 from .workspace import add_memory, memories, review_memory, add_task, tasks, set_task_status, add_chat_message, chat_history, delete_conversation
@@ -421,3 +421,7 @@ def evidence_decrypt(evidence_id:str,body:EvidenceDecryptBody):
 @app.get("/api/v1/briefing")
 def operational_briefing():
     return build_briefing()
+
+@app.get("/api/v1/audit/integrity")
+def audit_integrity():
+    return verify_chain()
