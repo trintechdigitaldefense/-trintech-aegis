@@ -9,7 +9,7 @@ import os
 import sqlite3
 from pathlib import Path
 
-from .config import DATABASE, ROOT
+from .config import DATABASE
 
 DatabaseError = sqlite3.DatabaseError
 
