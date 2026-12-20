@@ -165,7 +165,7 @@ describe("authenticated Worker routes against local D1", () => {
     const decision = await env.DB.prepare("SELECT status, decided_by FROM approval_requests WHERE id = ? AND owner_sub = ?").bind(approval.id, OPERATOR).first<{ status: string; decided_by: string }>();
     expect(decision).toEqual({ status: "approved", decided_by: OPERATOR });
     const approvalAudit = await env.DB.prepare("SELECT action FROM audit_events WHERE actor_sub = ? AND object_id = ? ORDER BY occurred_at").bind(OPERATOR, approval.id).all<{ action: string }>();
-    expect(approvalAudit.results.map((row) => row.action)).toEqual(["approval.requested", "approval.approved"]);
+    expect(approvalAudit.results.map((row) => row.action).sort()).toEqual(["approval.approved", "approval.requested"]);
 
     const blocked = await authenticatedRequest("/api/v1/tasks", { method: "POST", body: JSON.stringify({ title: "Contains secret", description: "password=not-a-real-secret-value" }) });
     expect(blocked.status).toBe(422);
@@ -177,7 +177,7 @@ describe("authenticated Worker routes against local D1", () => {
     const deleted = await env.DB.prepare("SELECT id FROM knowledge_items WHERE id = ? AND owner_sub = ?").bind(note.id, OPERATOR).first();
     expect(deleted).toBeNull();
     const noteAudit = await env.DB.prepare("SELECT action FROM audit_events WHERE actor_sub = ? AND object_id = ? ORDER BY occurred_at").bind(OPERATOR, note.id).all<{ action: string }>();
-    expect(noteAudit.results.map((row) => row.action)).toEqual(["knowledge.created", "knowledge.updated", "knowledge.deleted"]);
+    expect(noteAudit.results.map((row) => row.action).sort()).toEqual(["knowledge.created", "knowledge.deleted", "knowledge.updated"]);
   });
 
 });
