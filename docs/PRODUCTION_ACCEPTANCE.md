@@ -4,14 +4,34 @@
 **Target:** Cloud-hosted autonomous operations platform with Android operator access and optional paired local capabilities  
 **Release posture:** Not production-approved. This document is the release control checklist, not a certification.
 
+## Cloud-first architecture baseline
+
+The target architecture is documented in [CLOUD_AUTONOMOUS_ARCHITECTURE.md](CLOUD_AUTONOMOUS_ARCHITECTURE.md) and the implementation/security sequence in [CLOUD_FIRST_ARCHITECTURE.md](CLOUD_FIRST_ARCHITECTURE.md). These documents define the intended design; neither is evidence of deployment or acceptance.
+
+The current application is a local FastAPI + SQLite prototype. It must remain private and limited to synthetic/non-sensitive internal data. Do not expose it publicly until OIDC/MFA, session security, authorization, managed persistence, secrets management, network controls, monitoring and recovery are implemented and tested.
+
 ## Release classes
 
 - **Internal development:** May use synthetic data and controlled lab fixtures only.
-- **Operator pilot:** Requires all local-device gates below, documented limitations, encrypted backup/restore drills and a named operator.
+- **Cloud operator pilot:** Requires cloud identity, authorization, managed data services, monitoring, backup/restore, incident response and independent review gates; Android client validation is separate.
 - **Client-sensitive data:** Blocked until live database encryption, retention/deletion controls, privacy review, access control and independent security review are complete.
-- **Managed or multi-user service:** Blocked until OIDC/MFA, staff RBAC, tenant isolation, TLS, central monitoring, incident response and disaster recovery are independently tested.
+- **Client multi-tenant service:** Blocked until OIDC/MFA, staff/client RBAC, tenant isolation, TLS, central monitoring, incident response, privacy review and disaster recovery are independently tested.
 
-## Gate A: source and supply chain
+## Gate A: cloud platform and identity
+
+- [ ] Hosting provider, region, data flows, contractual terms and privacy assessment approved.
+- [ ] Infrastructure-as-code and isolated development/staging/production environments.
+- [ ] OIDC, MFA, secure session lifecycle, logout/revocation and per-route/object authorization.
+- [ ] Managed PostgreSQL with private networking, TLS, migrations and tested point-in-time recovery.
+- [ ] Private encrypted object storage for evidence, exports and backups.
+- [ ] Secrets manager/KMS, service identities, credential rotation and emergency revocation.
+- [ ] WAF/edge protections, ingress/egress controls and shared distributed rate limiting.
+- [ ] Central monitoring, alerting, incident response and append-only audit export.
+- [ ] Private model gateway and approved model-provider data/retention policy.
+- [ ] Durable queue/workers with isolation, idempotency, cancellation and dead-letter handling before autonomous task execution.
+- [ ] Android access and optional outbound-only local connector threat-tested and revocable.
+
+## Gate B: source and supply chain
 
 - [x] Automated Python and dashboard checks run in GitHub Actions.
 - [x] Bandit medium-and-higher severity scan.
@@ -23,7 +43,7 @@
 - [ ] Enable GitHub repository-level secret scanning, branch protection/rulesets and required status checks. The current GitHub connection cannot read or change the required administration settings.
 - [ ] Independent source review covering API authorization, filesystem boundaries, SQLite concurrency, prompt injection and supply-chain risks.
 
-## Gate B: local application security
+## Gate C: prototype application security
 
 - [x] Local API key authentication and loopback-only service/model endpoint.
 - [x] Bounded model context, retrieval filtering and no arbitrary command execution.
@@ -35,20 +55,20 @@
 - [ ] Verify filesystem permissions and symlink/path handling on real Android shared/private storage.
 - [ ] Add an explicit operator lock/logout flow and safe API-key rotation/recovery procedure.
 
-## Gate C: data protection and lifecycle
+## Gate D: data protection and lifecycle
 
-See [docs/DATABASE_ENCRYPTION_PLAN.md](DATABASE_ENCRYPTION_PLAN.md) for the required SQLCipher architecture, migration, rollback, Android validation and release gates. This plan is not evidence that encryption has been implemented.
+The local SQLite/SQLCipher plan in [DATABASE_ENCRYPTION_PLAN.md](DATABASE_ENCRYPTION_PLAN.md) applies only if SQLite is retained for a local companion. The cloud system of record is expected to use managed PostgreSQL with encryption, private networking, managed keys, migrations and tested recovery. Neither path is implemented as a production cloud service yet.
 
 - [x] Encrypted evidence artifacts and password-encrypted offline database backups.
 - [x] Evidence integrity verification and provenance labels.
-- [ ] Select and implement supported live SQLite encryption (for example, a maintained SQLCipher build) or formally restrict data classification to non-sensitive internal data. Do not treat Android device encryption as equivalent.
+- [ ] Decide whether the local companion retains SQLCipher; do not allow it to become a second ungoverned system of record.
 - [ ] Approve retention periods for all record classes and implement complete export/deletion workflows. Operator-confirmed logical expiry now covers chat history, encrypted evidence and backups only; it is disabled by default.
 - [x] Document the limits of flash-storage secure deletion; do not promise physical erasure on Android flash media.
 - [ ] Ensure deletion covers database rows, evidence blobs, WAL/SHM files, backup copies and exported copies according to the approved retention policy.
 - [ ] Add key rotation, lost-passphrase recovery policy and backup inventory/expiry controls.
 - [ ] Complete restore drills on a clean Termux environment, including interrupted restore and disk-full scenarios.
 
-## Gate D: tool integrations and evidence
+## Gate E: tool integrations and evidence
 
 - [x] Bounded CamGuard 0.7.x and documented FortifyOne JSON summary parsers.
 - [ ] Add versioned sanitized fixtures from actual controlled runs and negative/adversarial fixtures for both parsers.
@@ -58,7 +78,7 @@ See [docs/DATABASE_ENCRYPTION_PLAN.md](DATABASE_ENCRYPTION_PLAN.md) for the requ
 - [ ] Keep CyberGuardian excluded from client deployment and unattended 24-hour use until its outstanding physical lab drills are independently evidenced.
 - [ ] Do not connect CLI scanners or permit AEGIS to launch scans, exploit checks, containment or configuration changes.
 
-## Gate E: operations and business workflows
+## Gate F: operations and business workflows
 
 - [ ] Add controlled lead-stage editing, service catalogue lifecycle, reminders and export/reporting with validation and audit coverage.
 - [x] Document operator onboarding, lost-device response, incident handling, update/rollback and support procedures in the local operations runbook.
@@ -66,7 +86,7 @@ See [docs/DATABASE_ENCRYPTION_PLAN.md](DATABASE_ENCRYPTION_PLAN.md) for the requ
 - [ ] Document model compatibility, checksum verification, memory budget and safe model update/rollback.
 - [ ] Demonstrate that no external message, publication, invoice, client acceptance or payment can occur without explicit human action.
 
-## Gate F: independent acceptance
+## Gate G: independent acceptance
 
 - [ ] Threat model and independent code/security review completed.
 - [ ] All automated tests, static analysis, dependency audit and SBOM checks pass on the exact release commit.
@@ -80,4 +100,4 @@ AEGIS is not a substitute for a staffed SOC or incident-response team, and it is
 
 ## Current decision
 
-**Development may continue. Cloud deployment, operator use, autonomous write actions, client-sensitive data and multi-user service each remain gated on their own security, recovery, operational and independent-review evidence.**
+**Development may continue. The cloud service is not deployed or production-approved. Public exposure, client-sensitive data, autonomous write actions, client tenancy and 24/7 service remain blocked until their specific security, recovery, operational and independent-review evidence is complete.**
