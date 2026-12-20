@@ -411,6 +411,11 @@ export default {
     if (request.method !== "GET" && request.method !== "HEAD") {
       return json({ error: "method_not_allowed" }, 405);
     }
+    // The dashboard is private too. API authentication alone would still expose
+    // the application shell and its operational metadata to unauthenticated visitors.
+    if (!requiredConfig(env)) return json({ error: "service_not_configured" }, 503);
+    const operator = await authenticate(request, env);
+    if (!operator) return json({ error: "unauthorized" }, 401);
     const asset = await env.ASSETS.fetch(request);
     const headers = new Headers(asset.headers);
     headers.set("content-security-policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
