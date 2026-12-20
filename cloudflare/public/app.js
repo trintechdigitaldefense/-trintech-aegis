@@ -56,6 +56,48 @@ async function api(path, options = {}) {
   return response.json();
 }
 
+async function loadBriefing() {
+  const data = await api("/api/v1/briefing");
+  const summary = document.querySelector("#briefing-summary");
+  summary.replaceChildren();
+  const labels = [
+    ["Open tasks", data.summary.open_tasks],
+    ["New business records", data.summary.new_business_records],
+    ["Pending approvals", data.summary.pending_approvals],
+    ["Knowledge notes", data.summary.knowledge_notes],
+  ];
+  for (const [label, value] of labels) {
+    const item = document.createElement("div");
+    item.className = "briefing-metric";
+    const number = document.createElement("strong");
+    number.textContent = String(value);
+    const caption = document.createElement("span");
+    caption.textContent = label;
+    item.append(number, caption);
+    summary.append(item);
+  }
+  document.querySelector("#briefing-generated").textContent = "Generated " + new Date(data.generated_at).toLocaleString();
+  const guidance = document.querySelector("#briefing-guidance");
+  guidance.replaceChildren();
+  for (const message of data.guidance || []) {
+    const item = document.createElement("li");
+    item.textContent = message;
+    guidance.append(item);
+  }
+}
+
+document.querySelector("#briefing-refresh").addEventListener("click", async () => {
+  const button = document.querySelector("#briefing-refresh");
+  button.disabled = true;
+  try {
+    await loadBriefing();
+  } catch (error) {
+    document.querySelector("#briefing-generated").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
 async function loadTasks() {
   const data = await api("/api/v1/tasks");
   renderCollection(taskList, Array.isArray(data.tasks) ? data.tasks : [], taskCount, "No tasks yet. Add the first internal task above.", "title", "description", "status");
@@ -278,7 +320,7 @@ async function start() {
     statusPanel.hidden = false;
     document.querySelector("#operator-email").textContent = operator.email;
     workspace.hidden = false;
-    await Promise.all([loadTasks(), loadLeads(), loadApprovals(), loadKnowledge()]);
+    await Promise.all([loadTasks(), loadLeads(), loadApprovals(), loadKnowledge(), loadBriefing()]);
   } catch (error) {
     showAccessError("Access not available", error.message);
   }
