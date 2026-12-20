@@ -44,6 +44,7 @@
 - Contextual conversation persistence.
 - Knowledge retrieval and operator-reviewed memory.
 - Task queue and approval request/review records.
+- Local business pipeline: organization-level leads, TT-dollar proposal drafts and marketing-content drafts; no client contact fields or outbound send/publish actions.
 - Authorization readiness checklist.
 - Read-only allowlisted GitHub adapter (optional token; not connected until configured).
 - Tool inventory and source-based integration plan.
