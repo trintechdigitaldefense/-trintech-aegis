@@ -21,3 +21,10 @@ def test_audit_chain_migrates_legacy_events(tmp_path,monkeypatch):
     monkeypatch.setattr(audit,"DATABASE",db_path)
     assert audit.verify_chain()["verified"] is True
     assert audit.verify_chain()["events_checked"]==1
+
+def test_large_audit_details_remain_valid_json(tmp_path,monkeypatch):
+    monkeypatch.setattr(audit,"DATABASE",tmp_path/"large.sqlite3")
+    audit.record("large_event",{"payload":"x"*10000})
+    rows=audit.recent(1)
+    assert rows[0]["details"]["truncated"] is True
+    assert audit.verify_chain()["verified"] is True
