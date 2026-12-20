@@ -10,7 +10,7 @@ from .approvals import create_request, list_requests, review_request
 from .authorization import assess
 from .workspace import add_memory, memories, review_memory, add_task, tasks, set_task_status, add_chat_message, chat_history, delete_conversation
 from .config import MODEL_URL, KNOWLEDGE_DIR, ROOT, API_KEY
-from .business import create_lead,list_leads,update_lead,create_proposal,list_proposals,update_proposal,create_content,list_content,update_content
+from .business import create_lead,list_leads,update_lead,create_proposal,list_proposals,update_proposal,create_content,list_content,update_content,summary as business_summary
 from .github_readonly import configured as github_configured, repository as github_repository, workflow_runs as github_workflow_runs, GitHubUnavailable
 
 app=FastAPI(title="TrinTech AEGIS",version="0.2.0",
@@ -314,3 +314,7 @@ def business_content_update(content_id:str,body:ContentUpdateBody):
     if result is None: raise HTTPException(status_code=404,detail="Content draft not found")
     record("business_content_updated",{"content_id":content_id,"status":body.status})
     return result
+
+@app.get("/api/v1/business/summary")
+def business_summary_view():
+    return business_summary()
