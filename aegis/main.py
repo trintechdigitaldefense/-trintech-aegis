@@ -15,7 +15,8 @@ from .config import MODEL_URL, MODEL_NAME, KNOWLEDGE_DIR, ROOT, API_KEY
 from .briefing import build_briefing
 from .evidence import import_evidence, list_evidence, decrypt_evidence, EvidenceError, MAX_EVIDENCE_BYTES
 from .business import create_lead,list_leads,update_lead,create_proposal,list_proposals,update_proposal,create_content,list_content,update_content,summary as business_summary
-from .website_readonly import check_website\nfrom .github_readonly import configured as github_configured, repository as github_repository, workflow_runs as github_workflow_runs, pull_requests as github_pull_requests, GitHubUnavailable
+from .website_readonly import check_website
+from .github_readonly import configured as github_configured, repository as github_repository, workflow_runs as github_workflow_runs, pull_requests as github_pull_requests, GitHubUnavailable
 
 app=FastAPI(title="TrinTech AEGIS",version="0.2.0",
  description="Local-first TrinTech operations assistant. High-impact actions are disabled.")
