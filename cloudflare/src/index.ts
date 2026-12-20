@@ -141,6 +141,17 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
   const operator = await authenticate(request, env);
   if (!operator) return json({ error: "unauthorized" }, 401);
 
+  const minuteWindow = Math.floor(Date.now() / 60000);
+  await env.DB.prepare(
+    "INSERT INTO rate_limits (actor_sub, window_start, request_count) VALUES (?, ?, 1) ON CONFLICT(actor_sub) DO UPDATE SET request_count = CASE WHEN window_start < ? THEN 1 ELSE request_count + 1 END, window_start = CASE WHEN window_start < ? THEN excluded.window_start ELSE window_start END",
+  ).bind(operator.sub, minuteWindow, minuteWindow, minuteWindow).run();
+  const rate = await env.DB.prepare(
+    "SELECT request_count FROM rate_limits WHERE actor_sub = ?",
+  ).bind(operator.sub).first<{ request_count: number }>();
+  if ((rate?.request_count ?? 0) > 60) {
+    return json({ error: "rate_limit_exceeded" }, 429);
+  }
+
   const url = new URL(request.url);
   if (url.pathname === "/api/v1/me" && request.method === "GET") {
     return json({ email: operator.email, role: "operator" });
