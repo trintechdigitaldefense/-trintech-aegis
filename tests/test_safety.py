@@ -102,3 +102,11 @@ def test_knowledge_index_hides_private_and_symlinked_paths(tmp_path,monkeypatch)
     monkeypatch.setattr(main,"KNOWLEDGE_DIR",knowledge)
     result=client.get("/api/v1/knowledge").json()["documents"]
     assert result==["public.md"]
+
+def test_system_status_reports_model_and_execution_state(monkeypatch):
+    from aegis import main
+    monkeypatch.setattr(main,"model_health_check",lambda:True)
+    result=client.get("/api/v1/system/status")
+    assert result.status_code==200
+    assert result.json()["model_server"]=="ready"
+    assert result.json()["execution"]=="disabled"
