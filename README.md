@@ -21,6 +21,7 @@ AEGIS is a controlled internal assistant for TrinTech company knowledge, context
 - Encrypted evidence vault for completed JSON, Markdown, text and PDF artifacts, with provenance labels and SHA-256 integrity checks.
 - Authorization readiness checklist that fails closed and requires human document verification.
 - Local API key authentication, browser security headers, request-size limits and local assistant rate limiting.
+- Read-only Termux environment diagnostics that verify local prerequisites and key-file consistency without displaying secrets.
 - Tool inventory with source repositories, release labels, integration state and explicit readiness limits.
 
 See [docs/LOCAL_OPERATOR_GUIDE.md](docs/LOCAL_OPERATOR_GUIDE.md), [BUILD_PLAN.md](BUILD_PLAN.md), [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md), [docs/EVIDENCE_VAULT.md](docs/EVIDENCE_VAULT.md), [knowledge/tools/verified_inventory.md](knowledge/tools/verified_inventory.md), [knowledge/company/brand_guidelines.md](knowledge/company/brand_guidelines.md) [knowledge/company/service_catalogue_draft.md](knowledge/company/service_catalogue_draft.md) and [integrations/TOOL_ADAPTER_PLAN.md](integrations/TOOL_ADAPTER_PLAN.md) and evidence-led templates in [knowledge/templates/](knowledge/templates/).
