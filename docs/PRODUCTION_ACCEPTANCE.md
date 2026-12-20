@@ -37,6 +37,8 @@
 
 ## Gate C: data protection and lifecycle
 
+See [docs/DATABASE_ENCRYPTION_PLAN.md](DATABASE_ENCRYPTION_PLAN.md) for the required SQLCipher architecture, migration, rollback, Android validation and release gates. This plan is not evidence that encryption has been implemented.
+
 - [x] Encrypted evidence artifacts and password-encrypted offline database backups.
 - [x] Evidence integrity verification and provenance labels.
 - [ ] Select and implement supported live SQLite encryption (for example, a maintained SQLCipher build) or formally restrict data classification to non-sensitive internal data. Do not treat Android device encryption as equivalent.
