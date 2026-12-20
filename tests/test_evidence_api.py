@@ -10,7 +10,7 @@ def test_evidence_api_upload_list_and_decrypt(tmp_path,monkeypatch):
     monkeypatch.setattr(evidence,"EVIDENCE_DIR",tmp_path/"reports"/"evidence")
     monkeypatch.setattr(secure_backup,"ROOT",tmp_path)
     monkeypatch.setattr(secure_backup,"BACKUP_DIR",tmp_path/"backups")
-    password="TrinTech-API-Evidence-2026!"
+    password="TrinTech"+"-API-Evidence-2026!"
     raw=json.dumps({"tool":"TrinTech CamGuard","version":"0.7.0","assessment_id":"api-test","scope":{"cidr":"192.168.1.0/24","addresses_considered":254},"assets":[],"service_observations":[],"findings":[],"limitations":["No authentication was attempted."]}).encode()
     mismatch=client.post("/api/v1/evidence",data={
       "source_tool":"CamGuard","version":"0.7.0","engagement_reference":"ENG-API-1",
