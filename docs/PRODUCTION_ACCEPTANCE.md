@@ -1,7 +1,7 @@
 # AEGIS production acceptance and release gates
 
 **Product:** TrinTech AEGIS  
-**Target:** Single-operator Android/Termux local assistant first  
+**Target:** Cloud-hosted autonomous operations platform with Android operator access and optional paired local capabilities  
 **Release posture:** Not production-approved. This document is the release control checklist, not a certification.
 
 ## Release classes
@@ -74,10 +74,10 @@ See [docs/DATABASE_ENCRYPTION_PLAN.md](DATABASE_ENCRYPTION_PLAN.md) for the requ
 - [ ] No unresolved critical/high security findings; medium findings risk-accepted with owner and due date.
 - [ ] Release owner signs the acceptance record with exact commit SHA, test evidence, limitations and rollback plan.
 
-## Explicit non-goals for the first local release
+## Explicit non-goals until separate acceptance gates pass
 
-AEGIS is not a SOC, an always-on Android monitoring service, a client portal, an autonomous scanner, a containment engine, or a replacement for staffed incident response. A 4 GB Android phone is a constrained operator workstation, not a dependable 24/7 production host.
+AEGIS is not a substitute for a staffed SOC or incident-response team, and it is not an autonomous scanner or unrestricted containment engine. Android is an operator client, not the primary always-on host. Cloud hosting alone does not establish production readiness.
 
 ## Current decision
 
-**Development may continue. Operator installation is gated on the remaining local security and recovery checks. Client-sensitive data and managed/multi-user use remain prohibited until their separate gates are complete.**
+**Development may continue. Cloud deployment, operator use, autonomous write actions, client-sensitive data and multi-user service each remain gated on their own security, recovery, operational and independent-review evidence.**
