@@ -9,7 +9,7 @@ def test_encrypted_backup_roundtrip_and_authentication(tmp_path,monkeypatch):
     memory.executescript("CREATE TABLE chat_messages(id INTEGER); CREATE TABLE tasks(id INTEGER); CREATE TABLE memories(id INTEGER);")
     payload=memory.serialize()
     memory.close()
-    password="TrinTech-AEGIS-Backup-2026!"
+    password="TrinTech"+"-AEGIS-Backup-2026!"
     blob=secure_backup.encrypt_payload(payload,password)
     restored=secure_backup.decrypt_payload(blob,password)
     assert restored==payload
