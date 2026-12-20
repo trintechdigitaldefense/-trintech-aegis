@@ -22,3 +22,12 @@ def test_website_probe_blocks_external_redirect(monkeypatch):
     monkeypatch.setattr(website_readonly,"urlopen",lambda request,timeout:FakeResponse("https://example.com/"))
     result=website_readonly.check_website()
     assert result["status"]=="blocked_redirect"
+
+def test_website_status_api_uses_fixed_health_probe(monkeypatch):
+    from fastapi.testclient import TestClient
+    from aegis import main
+    client=TestClient(main.app,headers={"Authorization":"Bearer test-key"})
+    monkeypatch.setattr(main,"check_website",lambda:{"status":"online","http_status":200,"response_ms":12})
+    result=client.get("/api/v1/website/status")
+    assert result.status_code==200
+    assert result.json()["status"]=="online"
