@@ -24,3 +24,9 @@ CREATE TABLE IF NOT EXISTS audit_events (
 
 CREATE INDEX IF NOT EXISTS idx_audit_actor_time
     ON audit_events(actor_sub, occurred_at DESC);
+
+CREATE TABLE IF NOT EXISTS rate_limits (
+    actor_sub TEXT PRIMARY KEY,
+    window_start INTEGER NOT NULL,
+    request_count INTEGER NOT NULL CHECK(request_count >= 0)
+);
