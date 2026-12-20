@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "jose": "6.3.1"
@@ -14,6 +15,7 @@
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261217.1",
     "typescript": "5.9.3",
-    "wrangler": "4.176.0"
+    "wrangler": "4.176.0",
+    "vitest": "4.0.16"
   }
 }
