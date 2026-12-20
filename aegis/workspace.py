@@ -58,3 +58,10 @@ def set_task_status(task_id,status):
         if not cur.rowcount: return None
         row=db.execute("SELECT * FROM tasks WHERE id=?",(task_id,)).fetchone()
     return dict(row)
+
+def review_memory(memory_id, approved):
+    with connect() as db:
+        cur=db.execute("UPDATE memories SET approved=? WHERE id=?",(int(bool(approved)),memory_id))
+        if not cur.rowcount: return None
+        row=db.execute("SELECT id,created_at,category,content,source,approved FROM memories WHERE id=?",(memory_id,)).fetchone()
+    return dict(row)
