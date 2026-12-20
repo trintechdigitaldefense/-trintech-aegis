@@ -31,7 +31,7 @@ def complete(system_prompt: str, user_prompt: str) -> str:
 
 def health_check() -> bool:
     parsed=urlsplit(MODEL_URL)
-    if parsed.scheme!="http" or parsed.hostname not in {"127.0.0.1","localhost","::1"}:
+    if parsed.scheme!="http" or parsed.hostname not in {"127.0.0.1","localhost","::1"} or parsed.username or parsed.password:
         return False
     url=f"{parsed.scheme}://{parsed.netloc}/health"
     try:
