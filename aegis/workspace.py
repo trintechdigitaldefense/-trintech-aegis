@@ -82,3 +82,8 @@ def chat_history(conversation_id, limit=8):
         rows=db.execute("SELECT role,content FROM chat_messages WHERE conversation_id=? ORDER BY id DESC LIMIT ?",
           (conversation_id,max(1,min(limit,20)))).fetchall()
     return [dict(row) for row in reversed(rows)]
+
+def delete_conversation(conversation_id):
+    with connect() as db:
+        cur=db.execute("DELETE FROM chat_messages WHERE conversation_id=?",(conversation_id,))
+        return cur.rowcount
