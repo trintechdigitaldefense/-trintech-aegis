@@ -26,14 +26,14 @@ No adapters are connected. AEGIS must not execute a TrinTech tool CLI by composi
 - Never start the FortifyOne run command from AEGIS.
 
 ### 4. Sentinel read-only monitoring adapter
-- First inspect current central API routes, auth, event schema, tenant binding and pagination.
+- The central API has GET /v1/events, /v1/clients and /v1/audit. However, the master key also permits admin enrollment/revocation and there is no documented read-only role. Do not use the master key as an AEGIS read credential. First implement a scoped read-only role or export bridge, then verify event schema, tenant binding and pagination.
 - Read-only health, findings, acknowledgements and evidence export only.
 - Explicitly model sensor host coverage vs enrolled endpoint coverage.
 - Treat no recent findings as unknown if heartbeat/telemetry is stale.
 - Do not call firewall apply, SSH blocking, enrollment, key rotation or suppression mutations.
 
 ### 5. Mirage read-only evidence adapter
-- Inspect current mesh/integration API and tenant boundary implementation.
+- Mirage's current dashboard is authenticated and GET-only, while health reporting refreshes local heartbeat/mesh state and is not a pure read. Do not call health_report as a read adapter. First define a stable, read-only export contract and verify tenant isolation. The README version (2.5.x) and heartbeat.py metadata (2.2.0) disagree and must be reconciled.
 - Import decoy events and verified evidence bundle metadata.
 - Preserve Mirage's evidence limitations: decoy interactions do not prove real account compromise or exfiltration.
 - No decoy deployment, listener exposure or configuration changes from AEGIS.
