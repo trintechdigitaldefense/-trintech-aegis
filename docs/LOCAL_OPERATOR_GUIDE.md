@@ -8,6 +8,7 @@ This guide describes the current prototype. It is not an instruction to install 
 Ask about company knowledge, tool capabilities, policy and planning. The model uses a small bounded context suitable for low-memory local inference. Chat history is stored in SQLite and can be deleted from the dashboard.
 
 ### Business pipeline
+- Use the chat panel's “Prepare answer as marketing draft” control to copy an AEGIS response into the marketing draft form. It does not save or publish automatically.
 - Add an organization and service interest.
 - Set the lead stage and follow-up date.
 - Create TT-dollar proposal drafts and link them to a lead by its ID.
