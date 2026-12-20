@@ -1,9 +1,23 @@
 import { describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
+import { exportJWK, generateKeyPair, SignJWT } from "jose";
+
+const database = () => ({
+  prepare: (query: string) => ({
+    bind: (..._values: unknown[]) => ({
+      run: async () => ({ success: true }),
+      first: async () => query.includes("SELECT request_count")
+        ? { request_count: 1 }
+        : null,
+      all: async () => ({ results: [] }),
+    }),
+  }),
+  batch: async () => [],
+});
 
 const env = (overrides: Record<string, unknown> = {}) =>
   ({
-    DB: {},
+    DB: database(),
     ASSETS: { fetch: vi.fn(async () => new Response("dashboard")) },
     ACCESS_TEAM_DOMAIN: "example.cloudflareaccess.com",
     ACCESS_AUD: "test-audience",
@@ -50,6 +64,75 @@ describe("AEGIS Cloud Worker security boundaries", () => {
     expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
     expect(response.headers.get("x-frame-options")).toBe("DENY");
     expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+
+  it("accepts a correctly signed Access JWT for the exact allowlisted operator", async () => {
+    const { publicKey, privateKey } = await generateKeyPair("RS256", { modulusLength: 2048 });
+    const jwk = await exportJWK(publicKey);
+    jwk.kid = "aegis-test-key";
+    jwk.alg = "RS256";
+    jwk.use = "sig";
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(
+      JSON.stringify({ keys: [jwk] }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    )));
+    const token = await new SignJWT({ email: "OPERATOR@example.com" })
+      .setProtectedHeader({ alg: "RS256", kid: "aegis-test-key" })
+      .setIssuer("https://example.cloudflareaccess.com")
+      .setAudience("test-audience")
+      .setSubject("operator-subject")
+      .setIssuedAt()
+      .setExpirationTime("5m")
+      .sign(privateKey);
+
+    try {
+      const response = await worker.fetch(
+        new Request("https://aegis.example.workers.dev/api/v1/me", {
+          headers: { "Cf-Access-Jwt-Assertion": token },
+        }),
+        env(),
+      );
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        email: "operator@example.com",
+        role: "operator",
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("rejects a validly signed Access JWT for a different operator email", async () => {
+    const { publicKey, privateKey } = await generateKeyPair("RS256", { modulusLength: 2048 });
+    const jwk = await exportJWK(publicKey);
+    jwk.kid = "aegis-test-key";
+    jwk.alg = "RS256";
+    jwk.use = "sig";
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(
+      JSON.stringify({ keys: [jwk] }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    )));
+    const token = await new SignJWT({ email: "other@example.com" })
+      .setProtectedHeader({ alg: "RS256", kid: "aegis-test-key" })
+      .setIssuer("https://example.cloudflareaccess.com")
+      .setAudience("test-audience")
+      .setSubject("other-subject")
+      .setIssuedAt()
+      .setExpirationTime("5m")
+      .sign(privateKey);
+
+    try {
+      const response = await worker.fetch(
+        new Request("https://aegis.example.workers.dev/api/v1/me", {
+          headers: { "Cf-Access-Jwt-Assertion": token },
+        }),
+        env(),
+      );
+      expect(response.status).toBe(401);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("does not permit non-read methods to reach the static asset handler", async () => {
