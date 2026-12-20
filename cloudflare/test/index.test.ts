@@ -234,7 +234,7 @@ describe("AEGIS Cloud Worker security boundaries", () => {
         new Request("https://aegis.example.workers.dev/api/v1/tasks", {
           headers: { "Cf-Access-Jwt-Assertion": token },
         }),
-        env({ DB: database(queries) }),
+        env({ DB: database(queries), ACCESS_TEAM_DOMAIN: "owner-aegis.cloudflareaccess.com" }),
       );
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ tasks: [] });
