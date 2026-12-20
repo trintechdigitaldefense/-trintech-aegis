@@ -1,8 +1,9 @@
 """Password-encrypted SQLite backups using OpenSSL AES-256-CBC + encrypt-then-MAC."""
-import hashlib, hmac, os, sqlite3, subprocess, tempfile
+import hashlib, hmac, os, subprocess, tempfile
 from contextlib import contextmanager
 from pathlib import Path
 from .config import DATABASE, ROOT
+from .database import connect as db_connect, backup as db_backup, serialize as db_serialize, deserialize as db_deserialize, integrity_check, DatabaseError
 
 MAGIC=b"AEGISBK2"
 ITERATIONS=600_000
@@ -79,11 +80,11 @@ def decrypt_payload(blob,password):
 def database_snapshot():
     if not DATABASE.exists():
         raise BackupError("No AEGIS database exists yet.")
-    source=sqlite3.connect(DATABASE)
-    target=sqlite3.connect(":memory:")
+    source=db_connect(DATABASE)
+    target=db_connect(":memory:")
     try:
-        source.backup(target)
-        payload=target.serialize()
+        db_backup(source,target)
+        payload=db_serialize(target)
     finally:
         target.close()
         source.close()
@@ -114,16 +115,16 @@ def create_backup(password):
 def validate_database_bytes(payload):
     if not payload or len(payload)>MAX_BACKUP_BYTES:
         raise BackupError("Restored database is empty or too large.")
-    db=sqlite3.connect(":memory:")
+    db=db_connect(":memory:")
     try:
-        db.deserialize(payload)
-        result=db.execute("PRAGMA integrity_check").fetchone()[0]
+        db_deserialize(db,payload)
+        result=integrity_check(db)
         if result!="ok":
             raise BackupError("SQLite integrity check failed.")
         tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if not tables.intersection({"audit_events","approval_requests","chat_messages","tasks","memories","business_leads","evidence_records"}):
             raise BackupError("Backup does not contain an AEGIS application table.")
-    except sqlite3.DatabaseError as exc:
+    except DatabaseError as exc:
         raise BackupError("Backup is not a valid SQLite database.") from exc
     finally:
         db.close()
