@@ -76,13 +76,13 @@ def health():
 @app.get("/api/v1/tools")
 def tools_status():
     tools=[
-      {"name":"Sentinel","status":"operator_reported_pilot_ready_supervised","integration":"not_connected","live_connection":False},
-      {"name":"Mirage","status":"operator_reported_ready_for_proposed_pilot","integration":"not_connected","live_connection":False},
-      {"name":"CyberGuardian","status":"not_approved_for_client_or_unattended_24h_use","integration":"not_connected","live_connection":False},
-      {"name":"CamGuard","status":"tool_exists_capabilities_require_versioned_verification","integration":"not_connected","live_connection":False},
-      {"name":"FortifyOne","status":"verified_capabilities_required_before_use","integration":"not_connected","live_connection":False},
-      {"name":"Apex Recon","status":"verified_capabilities_required_before_use","integration":"not_connected","live_connection":False},
-      {"name":"GitHub","status":"connector_not_configured_inside_local_agent","integration":"not_connected","live_connection":False}]
+      {"name":"Sentinel","version":"3.16.21","role":"supervised_host_monitoring","status":"operator_reported_pilot_ready_supervised","integration":"not_connected","live_connection":False,"source_repo":"trintechdigitaldefense/Sentinel"},
+      {"name":"Mirage","version":"2.5.x","role":"active_deception","status":"integration_multi_tenant_hardening_and_soak_tests_incomplete","integration":"not_connected","live_connection":False,"source_repo":"trintechdigitaldefense/Mirage"},
+      {"name":"CyberGuardian","version":"1.4.0-tier3","role":"supervised_control_plane","status":"not_approved_for_client_or_unattended_24h_use","integration":"not_connected","live_connection":False,"source_repo":"trintechdigitaldefense/cyberguardian"},
+      {"name":"CamGuard","version":"0.7.0","role":"CCTV_assessment","status":"stable_release_documented","integration":"not_connected","live_connection":False,"source_repo":"trintechdigitaldefense/CamGuard"},
+      {"name":"FortifyOne","version":"unknown","role":"primary_network_audit_engine","status":"documented_cli_workflow_not_api_verified","integration":"not_connected","live_connection":False,"source_repo":"trintechdigitaldefense/fortifyone"},
+      {"name":"Apex Recon","version":"2.1.0","role":"secondary_cli_audit_framework","status":"cli_workflow_no_api_contract_verified","integration":"not_connected","live_connection":False,"source_repo":"trintechdigitaldefense/Apex-Recon-"},
+      {"name":"GitHub","version":"connected_outside_local_agent","role":"repository_management","status":"local_adapter_not_configured","integration":"not_connected","live_connection":False,"source_repo":"github.com"}]
     return {"tools":tools,"note":"Statuses are not live telemetry. No tool adapters are connected."}
 
 @app.get("/api/v1/knowledge")
