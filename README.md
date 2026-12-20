@@ -18,7 +18,7 @@ AEGIS is a controlled internal assistant for TrinTech company knowledge, context
 - Password-encrypted SQLite backups and offline integrity-checked restore:
   - `python scripts/backup_database.py`
   - `python scripts/restore_database.py backups/FILE.aegis.enc`
-- Encrypted evidence vault for completed JSON, Markdown, text and PDF artifacts, with provenance labels and SHA-256 integrity checks.
+- Encrypted evidence vault for completed JSON, Markdown, text and PDF artifacts, with provenance labels and SHA-256 integrity checks. Operator-triggered CamGuard 0.7.x and FortifyOne JSON summaries are read-only and never auto-fed to the model.
 - Authorization readiness checklist that fails closed and requires human document verification.
 - Local API key authentication, browser security headers, request-size limits and local assistant rate limiting.
 - Read-only Termux environment diagnostics that verify local prerequisites and key-file consistency without displaying secrets.
@@ -36,7 +36,7 @@ Retrieved documents, tool outputs and previous chat messages are untrusted refer
 - Mirage 2.5.x: deception platform; integrations and multi-tenant hardening remain incomplete. Repository README and runtime version metadata conflict and require reconciliation.
 - CyberGuardian 1.4.0-tier3: excluded from client deployment and unattended 24-hour use until outstanding physical lab validation and drills are independently evidenced.
 - CamGuard 0.7.0: stable CCTV assessment release; AEGIS can store completed reports in the encrypted vault but does not launch scans or parse tool-specific findings yet.
-- FortifyOne: documented as the primary point-in-time network audit engine; AEGIS can store completed evidence but does not launch the CLI or parse findings yet.
+- FortifyOne: documented as the primary point-in-time network audit engine; AEGIS can store and summarize documented JSON reports but does not launch the CLI.
 - Apex Recon 2.1.0: separate CLI audit framework; no supported API contract verified.
 - TrinTech Mobile: development prototype only; its backend is not ready for production client records or tenant-separated operations.
 
