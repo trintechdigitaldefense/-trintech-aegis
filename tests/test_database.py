@@ -93,3 +93,14 @@ def test_production_database_connections_use_shared_boundary():
                 if direct_module_call or imported_function_call:
                     violations.append(f"{source_path.relative_to(root)}:{node.lineno}")
     assert violations == [], "Direct sqlite3 connections bypass aegis/database.py: " + ", ".join(violations)
+
+
+def test_context_managed_connection_is_closed_after_block(tmp_path):
+    db_path = tmp_path / "closed.sqlite3"
+    with database.connect(db_path) as db:
+        db.execute("CREATE TABLE sample(value TEXT)")
+        db.execute("INSERT INTO sample VALUES('saved')")
+    with pytest.raises(database.DatabaseError, match="closed database"):
+        db.execute("SELECT 1")
+    with database.connect(db_path) as reopened:
+        assert reopened.execute("SELECT value FROM sample").fetchone()[0] == "saved"
