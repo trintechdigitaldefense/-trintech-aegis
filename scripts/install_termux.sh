@@ -20,8 +20,15 @@ lines.append("AEGIS_API_KEY="+sys.argv[1])
 p.write_text("\n".join(lines)+"\n")
 PY
   printf '%s' "$KEY" > database/aegis-api-key.txt
+  echo "Generated local API key."
+fi
+KEY="$(sed -n 's/^AEGIS_API_KEY=//p' .env | head -n 1)"
+if [ -n "$KEY" ]; then
+  printf '%s' "$KEY" > database/aegis-api-key.txt
   chmod 600 .env database/aegis-api-key.txt
-  echo "Generated local API key (also saved in database/aegis-api-key.txt):"
-  echo "$KEY"
+  echo "Local API key saved in database/aegis-api-key.txt. Keep it private."
+else
+  echo "ERROR: AEGIS_API_KEY could not be configured."
+  exit 1
 fi
 echo "Install complete. Start llama-server separately, then run scripts/run_api.sh"
