@@ -23,3 +23,10 @@ def test_encrypted_backup_roundtrip_and_authentication(tmp_path,monkeypatch):
 def test_backup_rejects_short_password():
     with pytest.raises(secure_backup.BackupError):
         secure_backup.encrypt_payload(b"test","short")
+
+def test_backup_and_restore_scripts_compile():
+    from pathlib import Path
+    root=Path(__file__).parents[1]
+    for name in ("backup_database.py","restore_database.py"):
+        source=(root/"scripts"/name).read_text(encoding="utf-8")
+        compile(source,str(root/"scripts"/name),"exec")
