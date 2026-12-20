@@ -58,7 +58,7 @@
 ### Remaining before the first operator installation
 1. Finish and verify CI against the latest commit.
 2. Add retention, secure deletion and a decision on live SQLite at-rest encryption.
-3. Add tool-specific CamGuard/FortifyOne report parsers and independent provenance validation on top of the encrypted evidence vault.
+3. Validate CamGuard/FortifyOne parsers against representative versioned output fixtures and independently verify report provenance; add other parsers only after stable schemas exist.
 4. Build the Sentinel read-only export path. Current central API master credentials also grant enrollment/revocation, so AEGIS must not use them as read-only credentials.
 5. Build the Mirage read-only export path. Its health-report routine refreshes local heartbeat/mesh state and is not a pure read; reconcile the README/runtime version mismatch.
 6. Extend business workflows with lead-stage editing, follow-up reminders, service catalogue controls and reporting.
