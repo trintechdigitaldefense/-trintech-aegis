@@ -13,9 +13,9 @@ def main():
     root=BACKUP_DIR.resolve()
     if not source.is_relative_to(root) or not source.is_file() or source.suffix!=".enc":
         raise SystemExit("Choose an existing .aegis.enc file inside the backups directory.")
-    blob=source.read_bytes()
-    if len(blob)>100*1024*1024+128:
+    if source.stat().st_size>100*1024*1024+128:
         raise SystemExit("Backup exceeds the 100 MB limit.")
+    blob=source.read_bytes()
     password=getpass("AEGIS backup password: ")
     try:
         payload=decrypt_payload(blob,password)
