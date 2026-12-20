@@ -55,7 +55,7 @@
 - Dedicated read-only Sentinel and Mirage export interfaces.
 - Tool-specific evidence schema parsers and independent provenance verification.
 - Stronger request streaming/body limits for chunked requests and global API rate limiting.
-- Dependency pinning, SBOM and vulnerability monitoring.
+- CI now runs pip-audit against runtime and development dependencies and generates a CycloneDX SBOM summary. Exact reproducible lockfiles and automated dependency update/review policy remain outstanding.
 - Independent threat model, code review and operational drills.
 
 **Status:** Early local prototype. Do not use for sensitive client data or production security operations.
