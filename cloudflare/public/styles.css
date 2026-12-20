@@ -3,3 +3,5 @@
 .knowledge-panel{grid-column:1/-1}.knowledge-panel form[role=search]{grid-template-columns:1fr auto;align-items:end}.knowledge-panel form[role=search] label{grid-column:1/-1}.knowledge-panel form[role=search] input{min-width:0}.knowledge-panel form[role=search] button{grid-column:2;grid-row:2}@media(max-width:560px){.knowledge-panel form[role=search]{grid-template-columns:1fr}.knowledge-panel form[role=search] button{grid-column:1;grid-row:auto;justify-self:start}}
 
 .knowledge-full{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px!important;padding-top:10px;border-top:1px solid var(--line);color:var(--text)!important}
+
+.knowledge-form-actions{display:flex;gap:10px;flex-wrap:wrap}.knowledge-panel .task button{margin:6px 8px 0 0}.knowledge-panel .task button:last-child{margin-right:0}
