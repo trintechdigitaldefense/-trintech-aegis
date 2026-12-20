@@ -121,8 +121,8 @@ def validate_database_bytes(payload):
         if result!="ok":
             raise BackupError("SQLite integrity check failed.")
         tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        if not {"chat_messages","tasks","memories"}.issubset(tables):
-            raise BackupError("Backup does not contain the required AEGIS tables.")
+        if not tables.intersection({"audit_events","chat_messages","tasks","memories","business_leads","evidence_records"}):
+            raise BackupError("Backup does not contain an AEGIS application table.")
     except sqlite3.DatabaseError as exc:
         raise BackupError("Backup is not a valid SQLite database.") from exc
     finally:
