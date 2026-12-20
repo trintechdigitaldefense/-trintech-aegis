@@ -46,7 +46,11 @@ def import_evidence(source_tool,version,engagement_reference,authorization_refer
         encrypted=encrypt_payload(json.dumps(envelope,ensure_ascii=False).encode("utf-8"),password)
     except BackupError as exc:
         raise EvidenceError(str(exc)) from exc
+    if EVIDENCE_DIR.is_symlink():
+        raise EvidenceError("Evidence directory must not be a symlink.")
     EVIDENCE_DIR.mkdir(parents=True,exist_ok=True,mode=0o700)
+    if not EVIDENCE_DIR.resolve().is_relative_to(ROOT):
+        raise EvidenceError("Evidence directory must remain inside the AEGIS repository.")
     try: os.chmod(EVIDENCE_DIR,0o700)
     except OSError: pass
     path=EVIDENCE_DIR/(evidence_id+".aegis.enc")
@@ -78,6 +82,8 @@ def decrypt_evidence(evidence_id,password):
     try:
         if path.is_symlink():
             raise EvidenceError("Evidence path failed validation.")
+        if EVIDENCE_DIR.is_symlink() or not EVIDENCE_DIR.resolve().is_relative_to(ROOT):
+            raise EvidenceError("Evidence directory failed validation.")
         resolved=path.resolve(strict=True)
         if not resolved.is_relative_to(EVIDENCE_DIR.resolve()):
             raise EvidenceError("Evidence path failed validation.")
