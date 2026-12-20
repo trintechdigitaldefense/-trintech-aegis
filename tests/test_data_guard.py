@@ -6,6 +6,9 @@ from aegis.data_guard import validate_plaintext, SensitiveDataError
     "Call client at 868-555-1234",
     "Router address is 192.168.1.1",
     "Scope is 10.10.0.0/16",
+    "Router address is fc00::1",
+    "ULA range is fd12:3456::/48",
+    "Link-local gateway is fe80::1",
     "api_key=example-secret-value",
     "-"*5+"BEGIN "+"PRIVATE KEY"+"-"*5,
 ])
