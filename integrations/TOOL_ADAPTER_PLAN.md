@@ -1,7 +1,7 @@
 # AEGIS tool adapter plan
 
 ## Current rule
-No live TrinTech tool adapters are connected. AEGIS has an encrypted evidence vault for completed JSON, Markdown, text and PDF artifacts. It preserves provenance metadata and hashes but does not parse tool-specific findings or automatically pass evidence to the model. AEGIS must never compose arbitrary CLI strings or pass model output to a shell.
+No live TrinTech tool adapters are connected. AEGIS has an encrypted evidence vault for completed JSON, Markdown, text and PDF artifacts. It preserves provenance metadata and hashes. Operator-triggered bounded JSON parsers now support CamGuard 0.7.x and the documented FortifyOne structure; they do not automatically pass evidence to the model. AEGIS must never compose arbitrary CLI strings or pass model output to a shell.
 
 ## Implemented: encrypted evidence vault
 - Operator-selected JSON/Markdown/text/PDF artifacts, maximum 5 MB.
@@ -13,13 +13,13 @@ No live TrinTech tool adapters are connected. AEGIS has an encrypted evidence va
 
 ## Future adapter sequence
 
-### 1. CamGuard report parser
+### 1. CamGuard report parser (implemented for JSON 0.7.x)
 - Parse CamGuard 0.7.0 report formats only after current JSON schema and fixtures are verified.
 - Map asset observations, confirmed identity, advisory references, confidence and remediation.
 - Preserve distinctions between reachability, service observation, verified identity and analyst-approved CVE applicability.
 - Never start a CamGuard scan from AEGIS.
 
-### 2. FortifyOne evidence parser
+### 2. FortifyOne evidence parser (implemented for documented JSON structure)
 - Parse report/evidence-pack outputs from the documented init, run, report and pack workflow.
 - Require engagement ID and verified ROE reference.
 - Preserve module-level execution status and skipped/failed modules.
