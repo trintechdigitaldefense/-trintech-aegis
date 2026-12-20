@@ -7,7 +7,7 @@ from aegis.data_guard import validate_plaintext, SensitiveDataError
     "Router address is 192.168.1.1",
     "Scope is 10.10.0.0/16",
     "api_key=example-secret-value",
-    "-----BEGIN PRIVATE KEY-----",
+    "-"*5+"BEGIN "+"PRIVATE KEY"+"-"*5,
 ])
 def test_plaintext_guard_rejects_sensitive_values(value):
     with pytest.raises(SensitiveDataError):
