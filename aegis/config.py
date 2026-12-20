@@ -9,7 +9,10 @@ PORT = int(os.getenv("AEGIS_PORT", "8787"))
 MODEL_URL = os.getenv("AEGIS_MODEL_URL", "http://127.0.0.1:8080/v1/chat/completions")
 MODEL_NAME = os.getenv("AEGIS_MODEL_NAME", "local-model")
 API_KEY = os.getenv("AEGIS_API_KEY", "")
-DATABASE = ROOT / os.getenv("AEGIS_DATABASE", "database/aegis.sqlite3")
+_database_setting = Path(os.getenv("AEGIS_DATABASE", "database/aegis.sqlite3"))
+DATABASE = (_database_setting if _database_setting.is_absolute() else ROOT / _database_setting).resolve()
+if not DATABASE.is_relative_to(ROOT):
+    raise RuntimeError("AEGIS_DATABASE must remain inside the local AEGIS repository directory")
 KNOWLEDGE_DIR = ROOT / "knowledge"
 GITHUB_TOKEN = os.getenv("AEGIS_GITHUB_TOKEN", "")
 GITHUB_OWNER = os.getenv("AEGIS_GITHUB_OWNER", "trintechdigitaldefense")
