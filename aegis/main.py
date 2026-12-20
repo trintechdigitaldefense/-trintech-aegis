@@ -11,7 +11,7 @@ from .authorization import assess
 from .workspace import add_memory, memories, review_memory, add_task, tasks, set_task_status, add_chat_message, chat_history, delete_conversation
 from .config import MODEL_URL, KNOWLEDGE_DIR, ROOT, API_KEY
 from .business import create_lead,list_leads,update_lead,create_proposal,list_proposals,update_proposal,create_content,list_content,update_content,summary as business_summary
-from .github_readonly import configured as github_configured, repository as github_repository, workflow_runs as github_workflow_runs, GitHubUnavailable
+from .github_readonly import configured as github_configured, repository as github_repository, workflow_runs as github_workflow_runs, pull_requests as github_pull_requests, GitHubUnavailable
 
 app=FastAPI(title="TrinTech AEGIS",version="0.2.0",
  description="Local-first TrinTech operations assistant. High-impact actions are disabled.")
@@ -336,3 +336,12 @@ def business_content_update(content_id:str,body:ContentUpdateBody):
 @app.get("/api/v1/business/summary")
 def business_summary_view():
     return business_summary()
+
+@app.get("/api/v1/github/repos/{repo_name}/pulls")
+def github_pulls(repo_name:str,limit:int=10):
+    try:
+        return {"pull_requests":github_pull_requests(repo_name,limit)}
+    except ValueError as exc:
+        raise HTTPException(status_code=403,detail=str(exc))
+    except GitHubUnavailable as exc:
+        raise HTTPException(status_code=503,detail=str(exc))
