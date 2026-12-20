@@ -1,4 +1,4 @@
-import sqlite3, uuid
+import sqlite3, uuid, os
 from datetime import datetime, timezone
 from .config import DATABASE
 
@@ -8,9 +8,13 @@ def _init(db):
       summary TEXT NOT NULL, status TEXT NOT NULL, reviewer_note TEXT DEFAULT '')""")
 
 def create_request(action_type, summary):
-    DATABASE.parent.mkdir(parents=True, exist_ok=True)
+    DATABASE.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try: os.chmod(DATABASE.parent,0o700)
+    except OSError: pass
     request_id=str(uuid.uuid4())
     with sqlite3.connect(DATABASE) as db:
+        try: os.chmod(DATABASE,0o600)
+        except OSError: pass
         _init(db)
         db.execute("INSERT INTO approval_requests(id,created_at,action_type,summary,status) VALUES(?,?,?,?,?)",
           (request_id,datetime.now(timezone.utc).isoformat(),action_type[:80],summary[:1000],"pending"))
@@ -18,6 +22,8 @@ def create_request(action_type, summary):
 
 def list_requests(limit=50):
     with sqlite3.connect(DATABASE) as db:
+        try: os.chmod(DATABASE,0o600)
+        except OSError: pass
         db.row_factory=sqlite3.Row
         _init(db)
         rows=db.execute("SELECT * FROM approval_requests ORDER BY created_at DESC LIMIT ?",(max(1,min(int(limit),100)),)).fetchall()
@@ -27,6 +33,8 @@ def review_request(request_id,status,note=""):
     if status not in {"approved_for_separate_human_execution","rejected"}:
         raise ValueError("Invalid review status")
     with sqlite3.connect(DATABASE) as db:
+        try: os.chmod(DATABASE,0o600)
+        except OSError: pass
         _init(db)
         cur=db.execute("UPDATE approval_requests SET status=?,reviewer_note=? WHERE id=? AND status='pending'",
           (status,note[:1000],request_id))
