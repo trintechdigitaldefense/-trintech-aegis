@@ -110,3 +110,15 @@ def test_system_status_reports_model_and_execution_state(monkeypatch):
     assert result.status_code==200
     assert result.json()["model_server"]=="ready"
     assert result.json()["execution"]=="disabled"
+
+def test_model_health_probe_is_loopback_only(monkeypatch):
+    from aegis import model
+    monkeypatch.setattr(model,"MODEL_URL","https://example.net/v1/chat/completions")
+    assert model.health_check() is False
+    monkeypatch.setattr(model,"MODEL_URL","http://127.0.0.1:8080/v1/chat/completions")
+    class Healthy:
+        status=200
+        def __enter__(self): return self
+        def __exit__(self,*args): return False
+    monkeypatch.setattr(model.urllib.request,"urlopen",lambda request,timeout:Healthy())
+    assert model.health_check() is True
