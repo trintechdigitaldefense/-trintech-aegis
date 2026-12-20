@@ -24,6 +24,9 @@ def test_shared_memory_database_supports_backup_and_integrity():
     try:
         source.execute("CREATE TABLE sample(value TEXT)")
         source.execute("INSERT INTO sample VALUES('canary')")
+        # sqlite3.Connection.backup() can wait indefinitely while the source
+        # connection holds an uncommitted write transaction.
+        source.commit()
         database.backup(source, target)
         payload = database.serialize(target)
 
