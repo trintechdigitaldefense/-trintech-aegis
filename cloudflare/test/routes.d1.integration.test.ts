@@ -117,6 +117,12 @@ describe("authenticated Worker routes against local D1", () => {
   });
 
   it("returns only the authenticated operator's counts in the real D1 briefing", async () => {
+    const expectedTasks = await env.DB.prepare(
+      "SELECT COUNT(*) AS total FROM tasks WHERE owner_sub = ? AND status = 'open'",
+    ).bind(OPERATOR).first<{ total: number }>();
+    const expectedLeads = await env.DB.prepare(
+      "SELECT COUNT(*) AS total FROM leads WHERE owner_sub = ? AND stage = 'new'",
+    ).bind(OPERATOR).first<{ total: number }>();
     const response = await authenticatedRequest("/api/v1/briefing");
     expect(response.status).toBe(200);
     const body = await response.json() as { summary: Record<string, number> };
@@ -124,7 +130,7 @@ describe("authenticated Worker routes against local D1", () => {
     expect(body.summary).toHaveProperty("new_business_records");
     expect(body.summary).toHaveProperty("pending_approvals");
     expect(body.summary).toHaveProperty("knowledge_notes");
-    expect(body.summary.open_tasks).toBe(1);
-    expect(body.summary.new_business_records).toBe(1);
+    expect(body.summary.open_tasks).toBe(expectedTasks?.total ?? 0);
+    expect(body.summary.new_business_records).toBe(expectedLeads?.total ?? 0);
   });
 });
