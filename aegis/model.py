@@ -28,3 +28,15 @@ def complete(system_prompt: str, user_prompt: str) -> str:
         return content
     except Exception as exc:
         raise ModelUnavailable("Local model server unavailable or invalid response") from exc
+
+def health_check() -> bool:
+    parsed=urlsplit(MODEL_URL)
+    if parsed.scheme!="http" or parsed.hostname not in {"127.0.0.1","localhost","::1"}:
+        return False
+    url=f"{parsed.scheme}://{parsed.netloc}/health"
+    try:
+        req=urllib.request.Request(url,headers={"Accept":"application/json"},method="GET")
+        with urllib.request.urlopen(req,timeout=2) as response:
+            return response.status==200
+    except Exception:
+        return False
