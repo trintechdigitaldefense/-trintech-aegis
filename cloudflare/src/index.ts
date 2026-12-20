@@ -269,6 +269,43 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     return json({ id, title, category: category || "general", created_at: now, updated_at: now }, 201);
   }
 
+  const knowledgeItemMatch = url.pathname.match(/^\/api\/v1\/knowledge\/([0-9a-f-]{36})$/i);
+  if (knowledgeItemMatch && request.method === "PATCH") {
+    if (!validMutationOrigin(request, env)) return json({ error: "invalid_origin" }, 403);
+    const body = await readJson(request, 16000);
+    if (!body) return json({ error: "invalid_or_oversized_json" }, 400);
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    const category = typeof body.category === "string" ? body.category.trim() : "general";
+    const content = typeof body.body === "string" ? body.body.trim() : "";
+    if (!title || title.length > 160 || category.length > 80 || !content || content.length > 12000) {
+      return json({ error: "invalid_knowledge_fields" }, 422);
+    }
+    const id = knowledgeItemMatch[1];
+    const now = new Date().toISOString();
+    const result = await env.DB.prepare(
+      "UPDATE knowledge_items SET title = ?, category = ?, body = ?, updated_at = ? WHERE id = ? AND owner_sub = ?",
+    ).bind(title, category || "general", content, now, id, operator.sub).run();
+    if (!result.meta.changes) return json({ error: "knowledge_item_not_found" }, 404);
+    await env.DB.prepare(
+      "INSERT INTO audit_events (id, actor_sub, action, object_type, object_id, occurred_at) VALUES (?, ?, 'knowledge.updated', 'knowledge_item', ?, ?)",
+    ).bind(crypto.randomUUID(), operator.sub, id, now).run();
+    return json({ id, title, category: category || "general", updated_at: now });
+  }
+
+  if (knowledgeItemMatch && request.method === "DELETE") {
+    if (!validMutationOrigin(request, env)) return json({ error: "invalid_origin" }, 403);
+    const id = knowledgeItemMatch[1];
+    const now = new Date().toISOString();
+    const result = await env.DB.prepare(
+      "DELETE FROM knowledge_items WHERE id = ? AND owner_sub = ?",
+    ).bind(id, operator.sub).run();
+    if (!result.meta.changes) return json({ error: "knowledge_item_not_found" }, 404);
+    await env.DB.prepare(
+      "INSERT INTO audit_events (id, actor_sub, action, object_type, object_id, occurred_at) VALUES (?, ?, 'knowledge.deleted', 'knowledge_item', ?, ?)",
+    ).bind(crypto.randomUUID(), operator.sub, id, now).run();
+    return json({ id, deleted: true });
+  }
+
   if (url.pathname === "/api/v1/approvals" && request.method === "GET") {
     const result = await env.DB.prepare(
       "SELECT id, title, action_summary, risk_note, status, requested_at, decided_at, decided_by FROM approval_requests WHERE owner_sub = ? ORDER BY requested_at DESC LIMIT 100",
