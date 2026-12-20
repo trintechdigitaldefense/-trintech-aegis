@@ -156,8 +156,23 @@ def tools_status():
 
 @app.get("/api/v1/knowledge")
 def knowledge_index():
-    return {"documents":[str(p.relative_to(KNOWLEDGE_DIR)) for p in KNOWLEDGE_DIR.rglob("*")
-      if p.is_file() and p.suffix.lower() in {".md",".txt"} and "clients" not in p.parts]}
+    documents=[]
+    if not KNOWLEDGE_DIR.exists():
+        return {"documents":documents}
+    root=KNOWLEDGE_DIR.resolve()
+    for path in KNOWLEDGE_DIR.rglob("*"):
+        if path.is_symlink() or not path.is_file() or path.suffix.lower() not in {".md",".txt"}:
+            continue
+        relative=path.relative_to(KNOWLEDGE_DIR)
+        if any(part.startswith(".") or part.lower() in {"clients","private","secrets","uploads"} for part in relative.parts):
+            continue
+        try:
+            if not path.resolve(strict=True).is_relative_to(root):
+                continue
+        except OSError:
+            continue
+        documents.append(str(relative))
+    return {"documents":sorted(documents)}
 
 @app.post("/api/v1/ask")
 def ask(body: AskBody):
