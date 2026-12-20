@@ -68,3 +68,21 @@ def test_local_assistant_rate_limit(monkeypatch):
     limited=client.post("/api/v1/ask",json={"question":"One more request"})
     assert limited.status_code==429
     main.RATE_BUCKETS.clear()
+
+def test_local_model_context_is_bounded(monkeypatch):
+    import uuid
+    from aegis import main
+    main.RATE_BUCKETS.clear()
+    captured={}
+    monkeypatch.setattr(main,"retrieve",lambda q:[{"document":f"doc-{i}","content":"policy "+"x"*3000} for i in range(5)])
+    monkeypatch.setattr(main,"memories",lambda limit:[{"approved":1,"content":"policy "+"m"*4000} for _ in range(10)])
+    def fake_complete(system,prompt):
+        captured["prompt"]=prompt
+        return "Bounded test response"
+    monkeypatch.setattr(main,"complete",fake_complete)
+    response=client.post("/api/v1/ask",json={"question":"policy review","conversation_id":str(uuid.uuid4())})
+    assert response.status_code==200
+    assert response.json()["documents_used"]==["doc-0","doc-1"]
+    assert response.json()["approved_memories_used"]==2
+    assert len(captured["prompt"])<7000
+    main.RATE_BUCKETS.clear()
