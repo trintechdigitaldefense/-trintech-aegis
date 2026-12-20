@@ -5,6 +5,7 @@ from typing import Any
 class ReportParseError(ValueError):
     pass
 
+_RFC1918=tuple(ipaddress.ip_network(x) for x in ("10.0.0.0/8","172.16.0.0/12","192.168.0.0/16"))
 _ALLOWED_SEVERITIES={"critical","high","medium","low","info","informational","unscored"}
 
 def _text(value,limit=500):
@@ -21,8 +22,8 @@ def parse_camguard(data:dict[str,Any],expected_version:str):
     if data.get("tool")!="TrinTech CamGuard":
         raise ReportParseError("JSON does not identify itself as a TrinTech CamGuard report.")
     version=_text(data.get("version"),40)
-    if not version or version.split(".")[0]!="0":
-        raise ReportParseError("CamGuard report version is missing or unsupported.")
+    if not version or version.split(".")[:2]!=["0","7"]:
+        raise ReportParseError("Only CamGuard 0.7.x report files are supported.")
     if expected_version and version!=expected_version:
         raise ReportParseError("Supplied CamGuard version does not match the report.")
     scope=data.get("scope") if isinstance(data.get("scope"),dict) else {}
@@ -30,7 +31,7 @@ def parse_camguard(data:dict[str,Any],expected_version:str):
     if cidr:
         try:
             network=ipaddress.ip_network(cidr,strict=False)
-            if network.version!=4 or not network.is_private:
+            if network.version!=4 or not any(network.subnet_of(allowed) for allowed in _RFC1918):
                 raise ValueError()
         except ValueError as exc:
             raise ReportParseError("CamGuard scope is not a valid private IPv4 network.") from exc
