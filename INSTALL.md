@@ -1,6 +1,6 @@
 # Android / Termux installation (4 GB RAM)
 
-Install Termux from one official source. In Termux run:
+AEGIS requires Python 3.10 or newer. The Termux installer installs only runtime dependencies; development and test tools stay out of the Android environment. Install Termux from one official source. In Termux run:
 
     pkg update && pkg upgrade -y
     pkg install -y git python clang cmake make
@@ -28,6 +28,7 @@ In another session:
 
     cd ./-trintech-aegis
     source .venv/bin/activate
-    uvicorn aegis.main:app --host 127.0.0.1 --port 8787
+    python scripts/doctor.py
+    bash scripts/run_api.sh
 
 Open http://127.0.0.1:8787/ for the dashboard. The generated API key is stored in database/aegis-api-key.txt. The installer does not print it. Keep it private. The interactive API documentation is at http://127.0.0.1:8787/docs. Create an encrypted database backup with `python scripts/backup_database.py`. Restore offline only after stopping the API: `python scripts/restore_database.py backups/FILE.aegis.enc`. Backups use OpenSSL AES-256-CBC with PBKDF2 and an HMAC integrity check; keep the password separately. The restore script creates an encrypted pre-restore backup before replacing the database. This small model is a lightweight assistant, not a high-end autonomous reasoner. Android may kill background services. Do not expose either port publicly.
