@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Offline restore. Stop the AEGIS API before running this script."""
-import os, sqlite3, sys, tempfile
+import os, sys, tempfile
 from getpass import getpass
 from pathlib import Path
 from aegis.config import DATABASE, ROOT
+from aegis.database import connect as db_connect
 from aegis.secure_backup import BACKUP_DIR, BackupError, create_backup, decrypt_payload, validate_database_bytes
 
 def main():
@@ -30,7 +31,7 @@ def main():
             raise SystemExit("Pre-restore backup failed: "+str(exc))
     DATABASE.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
     try:
-        with sqlite3.connect(DATABASE) as db:
+        with db_connect(DATABASE) as db:
             db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     except sqlite3.DatabaseError:
         pass
