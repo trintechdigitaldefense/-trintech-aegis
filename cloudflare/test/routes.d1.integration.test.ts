@@ -14,7 +14,8 @@ const uid = () => crypto.randomUUID();
 async function authenticatedRequest(path: string, init: RequestInit = {}) {
   const { publicKey, privateKey } = await generateKeyPair("RS256", { modulusLength: 2048 });
   const jwk = await exportJWK(publicKey);
-  jwk.kid = "aegis-d1-route-test";
+  const routeTestKid = `aegis-d1-route-${crypto.randomUUID()}`;
+  jwk.kid = routeTestKid;
   jwk.alg = "RS256";
   jwk.use = "sig";
   vi.stubGlobal("fetch", vi.fn(async () => new Response(
@@ -22,7 +23,7 @@ async function authenticatedRequest(path: string, init: RequestInit = {}) {
     { status: 200, headers: { "content-type": "application/json" } },
   )));
   const token = await new SignJWT({ email: "operator@example.com" })
-    .setProtectedHeader({ alg: "RS256", kid: "aegis-d1-route-test" })
+    .setProtectedHeader({ alg: "RS256", kid: routeTestKid })
     .setIssuer(`https://${TEAM}`)
     .setAudience(AUDIENCE)
     .setSubject(OPERATOR)
