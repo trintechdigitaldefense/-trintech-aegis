@@ -1,7 +1,13 @@
 import json
 import urllib.request
 from urllib.parse import urlsplit
+from urllib.error import HTTPError
+from urllib.request import build_opener, HTTPRedirectHandler
 from .config import MODEL_URL, MODEL_NAME
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self,req,fp,code,msg,headers,newurl):
+        return None
 
 class ModelUnavailable(RuntimeError):
     pass
@@ -17,7 +23,7 @@ def complete(system_prompt: str, user_prompt: str) -> str:
     req = urllib.request.Request(MODEL_URL, data=json.dumps(payload).encode(),
         headers={"Content-Type": "application/json"}, method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=180) as response:
+        with build_opener(_NoRedirect()).open(req, timeout=180) as response:
             raw=response.read(2_000_001)
         if len(raw)>2_000_000:
             raise ValueError("Model response exceeded size limit")
@@ -36,7 +42,7 @@ def health_check() -> bool:
     url=f"{parsed.scheme}://{parsed.netloc}/health"
     try:
         req=urllib.request.Request(url,headers={"Accept":"application/json"},method="GET")
-        with urllib.request.urlopen(req,timeout=2) as response:
+        with build_opener(_NoRedirect()).open(req,timeout=2) as response:
             return response.status==200
     except Exception:
         return False
