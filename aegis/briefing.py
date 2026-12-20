@@ -4,6 +4,7 @@ from .business import summary as business_summary
 from .workspace import tasks, memories
 from .approvals import list_requests
 from .evidence import list_evidence
+from .audit import verify_chain
 
 def build_briefing():
     task_rows=tasks(200)
@@ -20,5 +21,6 @@ def build_briefing():
       "approvals_pending":sum(x["status"]=="pending" for x in approval_rows),
       "memories_pending":sum(not x["approved"] for x in memory_rows),
       "encrypted_evidence_items":len(evidence_rows),
+      "audit_integrity":verify_chain(),
       "note":"Local records only. No external tool telemetry or client protection status is inferred."
     }
