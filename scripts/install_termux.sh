@@ -1,5 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -euo pipefail
+umask 077
 if [ -z "${PREFIX:-}" ] || [ ! -d "$PREFIX" ]; then echo "Run inside Termux."; exit 1; fi
 pkg update -y
 pkg install -y python git openssl-tool
