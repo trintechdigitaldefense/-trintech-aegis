@@ -10,6 +10,7 @@ from .approvals import create_request, list_requests, review_request
 from .authorization import assess
 from .workspace import add_memory, memories, review_memory, add_task, tasks, set_task_status
 from .config import MODEL_URL, KNOWLEDGE_DIR, ROOT, API_KEY
+from .github_readonly import configured as github_configured, repository as github_repository, workflow_runs as github_workflow_runs, GitHubUnavailable
 
 app=FastAPI(title="TrinTech AEGIS",version="0.2.0",
  description="Local-first TrinTech operations assistant. High-impact actions are disabled.")
@@ -176,3 +177,26 @@ def authorization_readiness(body:AuthorizationBody):
     result=assess(body.model_dump())
     record("authorization_readiness_checked",{"ready_for_human_review":result["ready_for_human_review"],"missing":result["missing"]})
     return result
+
+@app.get("/api/v1/github/status")
+def github_status():
+    return {"configured":github_configured(),"mode":"read_only","writes_enabled":False,
+      "note":"Optional local GitHub token is required. Only configured allowlisted repositories are readable."}
+
+@app.get("/api/v1/github/repos/{repo_name}")
+def github_repo(repo_name:str):
+    try:
+        return github_repository(repo_name)
+    except ValueError as exc:
+        raise HTTPException(status_code=403,detail=str(exc))
+    except GitHubUnavailable as exc:
+        raise HTTPException(status_code=503,detail=str(exc))
+
+@app.get("/api/v1/github/repos/{repo_name}/runs")
+def github_runs(repo_name:str,limit:int=5):
+    try:
+        return {"runs":github_workflow_runs(repo_name,limit)}
+    except ValueError as exc:
+        raise HTTPException(status_code=403,detail=str(exc))
+    except GitHubUnavailable as exc:
+        raise HTTPException(status_code=503,detail=str(exc))
