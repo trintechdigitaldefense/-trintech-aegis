@@ -32,8 +32,8 @@ async function authenticatedRequest(path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
   headers.set("Cf-Access-Jwt-Assertion", token);
   if (init.method && init.method !== "GET") {
-    headers.set("Origin", APP_ORIGIN);
-    headers.set("Content-Type", "application/json");
+    if (!headers.has("Origin")) headers.set("Origin", APP_ORIGIN);
+    if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   }
   return worker.fetch(
     new Request(`${APP_ORIGIN}${path}`, { ...init, headers }),
