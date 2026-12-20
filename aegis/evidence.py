@@ -87,6 +87,8 @@ def decrypt_evidence(evidence_id,password):
         resolved=path.resolve(strict=True)
         if not resolved.is_relative_to(EVIDENCE_DIR.resolve()):
             raise EvidenceError("Evidence path failed validation.")
+        if resolved.stat().st_size>12*1024*1024:
+            raise EvidenceError("Encrypted evidence file exceeds the storage limit.")
         blob=resolved.read_bytes()
         raw=decrypt_payload(blob,password)
         envelope=json.loads(raw.decode("utf-8"))
