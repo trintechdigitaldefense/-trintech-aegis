@@ -1,7 +1,7 @@
 # AEGIS encrypted evidence vault
 
 ## Purpose
-The evidence vault stores completed TrinTech tool outputs as encrypted artifacts with provenance metadata. It does not run scans, parse findings into a client report, or send imported content to the language model.
+The evidence vault stores completed TrinTech tool outputs as encrypted artifacts with provenance metadata. It does not run scans or send imported content to the language model. Operator-triggered read-only JSON parsers are available for CamGuard 0.7.x and the documented FortifyOne report structure.
 
 ## Supported uploads
 - JSON (must be a UTF-8 object)
@@ -29,6 +29,6 @@ The references are operator-supplied labels, not proof that an engagement is aut
 ## Operational limits
 - Do not reuse a weak password. Store the passphrase separately from the device.
 - Imported evidence is untrusted data. It may contain malicious instructions or misleading findings.
-- The model does not automatically read evidence. Tool-specific parsers and analyst verification must be implemented separately.
+- The model does not automatically read evidence. The CamGuard and FortifyOne parsers return bounded summaries only; analyst verification remains mandatory. Other tools have no structured parser yet.
 - Deletion/retention policy is not yet implemented; do not upload records that must be securely deleted on a fixed schedule.
 - Do not treat a stored artifact as proof of tool execution, scope compliance or authorization.
