@@ -40,3 +40,12 @@ def workflow_runs(name,limit=5):
     return [{"name":x.get("name"),"status":x.get("status"),"conclusion":x.get("conclusion"),
       "branch":x.get("head_branch"),"updated_at":x.get("updated_at"),"url":x.get("html_url")}
       for x in data.get("workflow_runs",[])]
+
+def pull_requests(name,limit=10):
+    if name not in GITHUB_REPOS or not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}",name):
+        raise ValueError("Repository is not in the configured allowlist")
+    data=_get(f"/repos/{GITHUB_OWNER}/{name}/pulls?state=all&per_page={max(1,min(int(limit),20))}")
+    return [{"number":x.get("number"),"title":x.get("title"),"state":x.get("state"),
+      "draft":x.get("draft"),"merged_at":x.get("merged_at"),"updated_at":x.get("updated_at"),
+      "url":x.get("html_url"),"base":(x.get("base") or {}).get("ref"),
+      "head":(x.get("head") or {}).get("ref")} for x in data]
