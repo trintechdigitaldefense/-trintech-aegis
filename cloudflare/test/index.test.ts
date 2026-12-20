@@ -176,6 +176,60 @@ describe("AEGIS Cloud Worker security boundaries", () => {
     }
   });
 
+
+  it("scopes every operator-owned read endpoint to the authenticated subject", async () => {
+    const queries: Array<{ sql: string; values: unknown[] }> = [];
+    const { publicKey, privateKey } = await generateKeyPair("RS256", { modulusLength: 2048 });
+    const jwk = await exportJWK(publicKey);
+    jwk.kid = "aegis-all-reads-test-key";
+    jwk.alg = "RS256";
+    jwk.use = "sig";
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(
+      JSON.stringify({ keys: [jwk] }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    )));
+    const token = await new SignJWT({ email: "operator@example.com" })
+      .setProtectedHeader({ alg: "RS256", kid: "aegis-all-reads-test-key" })
+      .setIssuer("https://example.cloudflareaccess.com")
+      .setAudience("test-audience")
+      .setSubject("operator-subject")
+      .setIssuedAt()
+      .setExpirationTime("5m")
+      .sign(privateKey);
+
+    const routes = [
+      "/api/v1/leads",
+      "/api/v1/approvals",
+      "/api/v1/knowledge",
+      "/api/v1/audit",
+      "/api/v1/briefing",
+      "/api/v1/knowledge/123e4567-e89b-12d3-a456-426614174000",
+    ];
+
+    try {
+      for (const route of routes) {
+        const response = await worker.fetch(
+          new Request(`https://aegis.example.workers.dev${route}`, {
+            headers: { "Cf-Access-Jwt-Assertion": token },
+          }),
+          env({ DB: database(queries) }),
+        );
+        expect([200, 404]).toContain(response.status);
+      }
+
+      const scopedReads = queries.filter(({ sql }) =>
+        /FROM (?:leads|approval_requests|knowledge_items|audit_events|tasks)/i.test(sql),
+      );
+      expect(scopedReads.length).toBeGreaterThanOrEqual(9);
+      for (const query of scopedReads) {
+        expect(query.sql).toMatch(/(?:owner_sub|actor_sub) = \?/);
+        expect(query.values).toContain("operator-subject");
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("does not permit non-read methods to reach the static asset handler", async () => {
     const response = await worker.fetch(
       new Request("https://aegis.example.workers.dev/", { method: "POST" }),
