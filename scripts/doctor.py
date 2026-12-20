@@ -45,7 +45,7 @@ def main():
     print("Project:",ROOT)
     for name,ok,detail in checks:
         print(("PASS" if ok else "CHECK"),"-",name,"-",detail)
-    critical=[name for name,ok,_ in checks if name in {"Python >= 3.10","OpenSSL CLI","Local .env exists","Local API key file","Database path contained in project"} and not ok]
+    critical=[name for name,ok,_ in checks if name in {"Python >= 3.10","OpenSSL CLI","Local .env exists","Local API key file","API key file matches .env","Database path contained in project"} and not ok]
     return 1 if critical else 0
 
 if __name__=="__main__":
