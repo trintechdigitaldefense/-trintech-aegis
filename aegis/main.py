@@ -10,7 +10,8 @@ from .approvals import create_request, list_requests, review_request
 from .authorization import assess
 from .workspace import add_memory, memories, review_memory, add_task, tasks, set_task_status, add_chat_message, chat_history, delete_conversation
 from .config import MODEL_URL, KNOWLEDGE_DIR, ROOT, API_KEY
-from .business import create_lead,list_leads,update_lead,create_proposal,list_proposals,update_proposal,create_content,list_content,update_content\nfrom .github_readonly import configured as github_configured, repository as github_repository, workflow_runs as github_workflow_runs, GitHubUnavailable
+from .business import create_lead,list_leads,update_lead,create_proposal,list_proposals,update_proposal,create_content,list_content,update_content
+from .github_readonly import configured as github_configured, repository as github_repository, workflow_runs as github_workflow_runs, GitHubUnavailable
 
 app=FastAPI(title="TrinTech AEGIS",version="0.2.0",
  description="Local-first TrinTech operations assistant. High-impact actions are disabled.")
@@ -82,7 +83,8 @@ class ContentBody(BaseModel):
 class ContentUpdateBody(BaseModel):
     status: str
     content: str|None=Field(default=None,max_length=8000)
-\nclass AuthorizationBody(BaseModel):
+
+class AuthorizationBody(BaseModel):
     written_authorization: bool=False
     nda: bool=False
     authority_to_access: bool=False
