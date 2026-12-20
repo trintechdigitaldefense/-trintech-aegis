@@ -37,6 +37,7 @@ Retrieved documents, tool outputs and previous chat messages are untrusted refer
 - CamGuard 0.7.0: stable CCTV assessment release; AEGIS can store completed reports in the encrypted vault but does not launch scans or parse tool-specific findings yet.
 - FortifyOne: documented as the primary point-in-time network audit engine; AEGIS can store completed evidence but does not launch the CLI or parse findings yet.
 - Apex Recon 2.1.0: separate CLI audit framework; no supported API contract verified.
+- TrinTech Mobile: development prototype only; its backend is not ready for production client records or tenant-separated operations.
 
 No TrinTech tool is live-connected to AEGIS at this stage.
 
