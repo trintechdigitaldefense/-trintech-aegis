@@ -57,16 +57,14 @@ describe("AEGIS Cloud Worker security boundaries", () => {
     expect(await response.json()).toEqual({ error: "unauthorized" });
   });
 
-  it("adds a restrictive CSP to static dashboard responses", async () => {
+  it("does not serve dashboard assets without an authenticated Access identity", async () => {
+    const environment = env();
     const response = await worker.fetch(
       new Request("https://aegis.example.workers.dev/"),
-      env(),
+      environment,
     );
-    expect(response.status).toBe(200);
-    expect(response.headers.get("content-security-policy")).toContain("default-src 'self'");
-    expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
-    expect(response.headers.get("x-frame-options")).toBe("DENY");
-    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.status).toBe(401);
+    expect((environment as { ASSETS: { fetch: ReturnType<typeof vi.fn> } }).ASSETS.fetch).not.toHaveBeenCalled();
   });
 
 
