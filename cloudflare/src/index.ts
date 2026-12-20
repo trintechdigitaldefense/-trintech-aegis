@@ -63,8 +63,7 @@ async function authenticate(request: Request, env: Env): Promise<Operator | null
     if (
       !claims.sub ||
       !email ||
-      email !== allowedEmail ||
-      claims.email_verified !== true
+      email !== allowedEmail
     ) {
       return null;
     }
@@ -80,14 +79,41 @@ function validMutationOrigin(request: Request, env: Env): boolean {
 }
 
 async function readJson(request: Request, maximumBytes: number): Promise<Record<string, unknown> | null> {
+  const contentType = request.headers.get("Content-Type")?.toLowerCase() ?? "";
+  if (!contentType.startsWith("application/json")) return null;
+
   const declaredLength = Number(request.headers.get("Content-Length") ?? "0");
   if (Number.isFinite(declaredLength) && declaredLength > maximumBytes) return null;
 
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > maximumBytes) return null;
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maximumBytes) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return null;
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
 
   try {
-    const value: unknown = JSON.parse(raw);
+    const value: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
     if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
     return value as Record<string, unknown>;
   } catch {
