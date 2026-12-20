@@ -1,10 +1,14 @@
-import json, sqlite3
+import json, sqlite3, os
 from datetime import datetime, timezone
 from .config import DATABASE
 
 def record(event_type, details):
-    DATABASE.parent.mkdir(parents=True, exist_ok=True)
+    DATABASE.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try: os.chmod(DATABASE.parent,0o700)
+    except OSError: pass
     with sqlite3.connect(DATABASE) as db:
+        try: os.chmod(DATABASE,0o600)
+        except OSError: pass
         db.execute("""CREATE TABLE IF NOT EXISTS audit_events (
             id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL,
             event_type TEXT NOT NULL, details_json TEXT NOT NULL)""")
