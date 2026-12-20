@@ -66,3 +66,37 @@ def test_conversation_can_be_retrieved_and_deleted():
     assert fetched.status_code==200 and len(fetched.json()["messages"])==1
     deleted=client.delete("/api/v1/conversations/"+cid)
     assert deleted.status_code==200 and deleted.json()["messages_deleted"]==1
+
+def test_business_lead_proposal_and_content_are_draft_only():
+    lead=client.post("/api/v1/business/leads",json={
+      "organization":"Example SMB Ltd","service_interest":"Client network audit",
+      "stage":"qualified","next_follow_up":"2026-12-22","notes":"Discuss authorized audit scope"
+    })
+    assert lead.status_code==200
+    lead_id=lead.json()["id"]
+    assert lead.json()["stage"]=="qualified"
+    proposal=client.post("/api/v1/business/proposals",json={
+      "title":"Network audit proposal","service":"Client network audit",
+      "amount_ttd":750,"lead_id":lead_id,"draft_text":"Draft only"
+    })
+    assert proposal.status_code==200
+    assert proposal.json()["status"]=="draft"
+    content=client.post("/api/v1/business/content",json={
+      "platform":"LinkedIn","campaign":"SMB awareness",
+      "title":"Cyber hygiene tips","content":"Draft social content"
+    })
+    assert content.status_code==200
+    assert content.json()["status"]=="draft"
+
+def test_business_proposal_rejects_unknown_lead():
+    proposal=client.post("/api/v1/business/proposals",json={
+      "title":"Bad link","service":"Audit","amount_ttd":100,"lead_id":"missing"
+    })
+    assert proposal.status_code==422
+
+def test_business_records_do_not_accept_contact_fields():
+    lead=client.post("/api/v1/business/leads",json={
+      "organization":"Privacy Test Ltd","service_interest":"Audit","email":"person@example.com"
+    })
+    assert lead.status_code==200
+    assert "email" not in lead.json()
