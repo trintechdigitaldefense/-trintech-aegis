@@ -14,7 +14,7 @@ class ModelUnavailable(RuntimeError):
 
 def complete(system_prompt: str, user_prompt: str) -> str:
     parsed=urlsplit(MODEL_URL)
-    if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1","localhost","::1"}:
+    if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1","localhost","::1"} or parsed.username or parsed.password:
         raise ModelUnavailable("Local model endpoint must use HTTP on loopback only")
     payload = {"model": MODEL_NAME, "messages": [
         {"role": "system", "content": system_prompt},
