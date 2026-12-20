@@ -9,5 +9,7 @@ __pycache__/
 models/
 *.gguf
 backups/
+database/
+
 reports/private/
 knowledge/clients/
