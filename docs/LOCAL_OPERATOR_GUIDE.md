@@ -1,0 +1,53 @@
+# AEGIS local operator guide
+
+This guide describes the current prototype. It is not an instruction to install or test AEGIS before the build is accepted.
+
+## Main dashboard
+
+### Ask AEGIS
+Ask about company knowledge, tool capabilities, policy and planning. The model uses a small bounded context suitable for low-memory local inference. Chat history is stored in SQLite and can be deleted from the dashboard.
+
+### Business pipeline
+- Add an organization and service interest.
+- Set the lead stage and follow-up date.
+- Create TT-dollar proposal drafts and link them to a lead by its ID.
+- Prepare marketing drafts.
+- Update lead, proposal and content statuses.
+
+The pipeline deliberately has no person name, phone or email fields. Do not put client personal data or secrets in free-text notes.
+
+### Tasks and approvals
+Tasks are internal proposals. Approval records document review only. Marking an item reviewed does not execute the requested action.
+
+### Authorization readiness
+The checklist checks for required fields only. It does not validate documents, signatures, ownership or legal authority. Human review remains mandatory.
+
+### GitHub visibility
+The optional local integration requires a fine-grained token. Restrict it to the selected TrinTech repositories and read-only Metadata, Contents and Actions permissions. The adapter performs GET requests only. It cannot merge PRs, change files or deploy.
+
+### Encrypted evidence vault
+Upload completed JSON, Markdown, text or PDF artifacts up to 5 MB. Provide source tool/version, engagement and authorization references, scope summary and a passphrase. The full evidence envelope is encrypted before storage. Decryption requires the same passphrase. The AI model does not automatically receive evidence content.
+
+The reference fields are labels, not proof of authorization. Verify the source engagement documents before importing client evidence. Do not upload evidence that must be securely deleted on a schedule until retention/deletion controls are implemented.
+
+## Database backups
+
+Create a password-protected backup:
+
+    python scripts/backup_database.py
+
+Restore only after stopping the AEGIS API:
+
+    python scripts/restore_database.py backups/FILE.aegis.enc
+
+The restore script validates the encrypted file and SQLite integrity, then creates an encrypted pre-restore backup of the current database before replacing it. Keep the password separately. If it is lost, AEGIS cannot recover the backup.
+
+## Operational restrictions
+
+- Keep both API and model server on loopback.
+- Do not port-forward or reverse-proxy AEGIS.
+- Do not use it for sensitive client data until live database encryption, retention, tenant isolation and staff RBAC are implemented and reviewed.
+- Do not rely on an Android phone for unattended 24-hour monitoring.
+- No AEGIS action launches Sentinel, Mirage, CyberGuardian, CamGuard, FortifyOne or Apex Recon.
+- Sentinel and Mirage remain disconnected until safe read-only interfaces are available.
+- CyberGuardian remains excluded from client deployment and unattended 24-hour operation until its outstanding drills and independent acceptance are complete.
