@@ -1,5 +1,6 @@
 """Local TrinTech business workspace. Deliberately excludes personal contact details."""
 import uuid
+from datetime import date
 from .workspace import connect, now
 
 LEAD_STAGES={"new","contacted","qualified","proposal_in_progress","won","lost"}
@@ -8,6 +9,7 @@ CONTENT_STATES={"draft","needs_review","approved_for_manual_publishing","publish
 
 def create_lead(organization, service_interest, stage="new", next_follow_up="", notes="", source="operator"):
     if stage not in LEAD_STAGES: raise ValueError("Invalid lead stage")
+    _validate_follow_up(next_follow_up)
     lid=str(uuid.uuid4()); stamp=now()
     with connect() as db:
         db.execute("INSERT INTO business_leads(id,created_at,updated_at,organization,service_interest,stage,next_follow_up,notes,source) VALUES(?,?,?,?,?,?,?,?,?)",
@@ -26,6 +28,7 @@ def list_leads(limit=100):
 
 def update_lead(lid, stage, next_follow_up="", notes=""):
     if stage not in LEAD_STAGES: raise ValueError("Invalid lead stage")
+    _validate_follow_up(next_follow_up)
     with connect() as db:
         cur=db.execute("UPDATE business_leads SET stage=?,next_follow_up=?,notes=?,updated_at=? WHERE id=?",
           (stage,next_follow_up[:40],notes[:2000],now(),lid))
@@ -85,3 +88,19 @@ def update_content(cid,status,content=None):
         else:
             cur=db.execute("UPDATE content_drafts SET status=?,content=?,updated_at=? WHERE id=?",(status,content[:8000],now(),cid))
     return get_content(cid) if cur.rowcount else None
+
+def _validate_follow_up(value):
+    if value:
+        try: date.fromisoformat(value)
+        except ValueError: raise ValueError("Follow-up date must use YYYY-MM-DD")
+
+def summary():
+    today=date.today().isoformat()
+    with connect() as db:
+        lead_count=db.execute("SELECT COUNT(*) FROM business_leads").fetchone()[0]
+        open_leads=db.execute("SELECT COUNT(*) FROM business_leads WHERE stage NOT IN ('won','lost')").fetchone()[0]
+        due=db.execute("SELECT COUNT(*) FROM business_leads WHERE next_follow_up<>'' AND next_follow_up<=? AND stage NOT IN ('won','lost')",(today,)).fetchone()[0]
+        proposal_count=db.execute("SELECT COUNT(*) FROM business_proposals").fetchone()[0]
+        draft_count=db.execute("SELECT COUNT(*) FROM content_drafts WHERE status IN ('draft','needs_review')").fetchone()[0]
+    return {"leads_total":lead_count,"leads_open":open_leads,"follow_ups_due":due,
+      "proposals_total":proposal_count,"content_drafts_pending":draft_count,"as_of":today}
