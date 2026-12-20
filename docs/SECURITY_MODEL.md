@@ -1,0 +1,52 @@
+# AEGIS security model and data handling
+
+## Deployment boundary
+- Intended initial deployment is a single-user Android/Termux local service.
+- API server binds to 127.0.0.1 only. The model endpoint must also be HTTP loopback.
+- Do not reverse-proxy or port-forward the dashboard/API.
+- This is not a multi-user or client-data platform.
+
+## Authentication
+- API routes require a random local bearer key generated during installation.
+- Key is stored in the ignored local .env file and database/aegis-api-key.txt.
+- Installer sets the .env, key file and local data directories to owner-only permissions.
+- This is single shared local authentication, not user identity, MFA, staff RBAC or tenant isolation.
+
+## Data
+- SQLite stores chat messages, approved/proposed memories, tasks, approval records, audit events and local business drafts.
+- Database path is constrained to the AEGIS repository directory.
+- Database and local data directory permissions are restricted to the owner where the platform supports POSIX permissions.
+- Business lead records intentionally omit personal contact fields. Do not put personal contact details, credentials, health data, client secrets or sensitive assessment evidence into notes, chat or drafts.
+- Data is not encrypted at rest. Device encryption and a protected Android user profile are recommended, but do not treat them as a substitute for application-level encrypted storage.
+- No automated cloud sync is configured.
+
+## Model and prompt safety
+- Model traffic is sent only to a loopback endpoint.
+- Model output is untrusted and never interpreted as shell commands or tool instructions.
+- Retrieved files, previous conversation messages, user text and imported reports are untrusted context.
+- Retrieved knowledge excludes symlinks, hidden/private/client directories and files above the configured size ceiling.
+- The model can draft and explain only. It cannot perform scans, containment, file deletion, deployment, merge, messaging, publishing or payment actions.
+
+## API protections
+- API key comparison uses constant-time comparison.
+- API request Content-Length is limited to 1 MB.
+- Responses set basic browser security headers and no-store caching.
+- Dashboard escapes untrusted text before rendering HTML.
+- No CORS allowlist or external browser origins are configured.
+
+## Approval semantics
+- An approval record is a review log, not an execution capability.
+- Marking an item approved does not run it. Any later real integration requires a separate action-specific confirmation, independent permission check, scope validation and audit trail.
+- Client testing remains blocked until written authorization, NDA, Authority to Access, exact targets/scope, testing window, rate limits and emergency contact are verified by a human.
+
+## Outstanding security gates
+- Encrypted backup and restore, retention and secure deletion.
+- At-rest encryption for sensitive business/client data.
+- Per-user authentication, MFA, staff roles and tenant isolation.
+- Dedicated read-only Sentinel and Mirage export interfaces.
+- Strict evidence importer and provenance verification.
+- API rate limiting and stronger request streaming/body limits.
+- Dependency pinning, SBOM and vulnerability monitoring.
+- Independent threat model, code review and operational drills.
+
+**Status:** Early local prototype. Do not use for sensitive client data or production security operations.
