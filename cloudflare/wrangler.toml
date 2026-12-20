@@ -1,0 +1,20 @@
+name = "trintech-aegis"
+main = "src/index.ts"
+compatibility_date = "2026-12-20"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "trintech-aegis"
+database_id = "REPLACE_WITH_DATABASE_ID"
+migrations_dir = "migrations"
+
+[vars]
+# Configure these in the Cloudflare dashboard as Worker variables.
+# ACCESS_TEAM_DOMAIN = "your-team.cloudflareaccess.com"
+# ACCESS_AUD = "Cloudflare Access application audience tag"
+# OPERATOR_EMAIL = "operator@example.com"
+# APP_ORIGIN = "https://your-worker-subdomain.workers.dev"
+
+[observability]
+enabled = true
