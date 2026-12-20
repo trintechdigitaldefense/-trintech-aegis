@@ -66,10 +66,30 @@ def test_production_database_connections_use_shared_boundary():
             if source_path == root / "aegis" / "database.py":
                 continue
             tree = ast.parse(source_path.read_text(encoding="utf-8"), filename=str(source_path))
+            sqlite_modules = {"sqlite3"}
+            sqlite_connect_names = {"connect"}
             for node in ast.walk(tree):
-                if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        if alias.name == "sqlite3":
+                            sqlite_modules.add(alias.asname or alias.name)
+                elif isinstance(node, ast.ImportFrom) and node.module == "sqlite3":
+                    for alias in node.names:
+                        if alias.name == "connect":
+                            sqlite_connect_names.add(alias.asname or alias.name)
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
                     continue
-                owner = node.func.value
-                if node.func.attr == "connect" and isinstance(owner, ast.Name) and owner.id == "sqlite3":
+                func = node.func
+                direct_module_call = (
+                    isinstance(func, ast.Attribute)
+                    and func.attr == "connect"
+                    and isinstance(func.value, ast.Name)
+                    and func.value.id in sqlite_modules
+                )
+                imported_function_call = (
+                    isinstance(func, ast.Name) and func.id in sqlite_connect_names
+                )
+                if direct_module_call or imported_function_call:
                     violations.append(f"{source_path.relative_to(root)}:{node.lineno}")
     assert violations == [], "Direct sqlite3 connections bypass aegis/database.py: " + ", ".join(violations)
