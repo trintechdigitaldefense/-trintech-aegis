@@ -10,7 +10,8 @@ AEGIS is a controlled internal assistant for TrinTech company knowledge, context
 - Local OpenAI-compatible inference endpoint restricted to loopback HTTP, with bounded context for small models.
 - Contextual chat sessions persisted in SQLite, with local conversation deletion.
 - Markdown knowledge retrieval and operator-reviewed memory.
-- SQLite audit events, proposed tasks and human-reviewed approval records. Approval never executes an action.
+- SQLite audit events with a SHA-256 hash chain, proposed tasks and human-reviewed approval records. Approval never executes an action.
+- Local operations briefing summarizing leads, tasks, approvals, evidence and audit-chain status.
 - Business workspace for organization-level leads, follow-up dates, TT-dollar proposal drafts and marketing drafts. It intentionally has no contact-person fields.
 - Optional allowlisted read-only GitHub visibility for repository metadata, Actions runs and pull requests.
 - Password-encrypted SQLite backups and offline integrity-checked restore:
