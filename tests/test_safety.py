@@ -120,5 +120,22 @@ def test_model_health_probe_is_loopback_only(monkeypatch):
         status=200
         def __enter__(self): return self
         def __exit__(self,*args): return False
-    monkeypatch.setattr(model.urllib.request,"urlopen",lambda request,timeout:Healthy())
+    class Opener:
+        def open(self,request,timeout): return Healthy()
+    monkeypatch.setattr(model,"build_opener",lambda handler:Opener())
     assert model.health_check() is True
+
+def test_model_endpoint_redirects_are_rejected(monkeypatch):
+    from urllib.error import HTTPError
+    from aegis import model
+    monkeypatch.setattr(model,"MODEL_URL","http://127.0.0.1:8080/v1/chat/completions")
+    class Redirect:
+        def open(self,request,timeout):
+            raise HTTPError("https://example.net/steal",307,"Redirect",{},None)
+    monkeypatch.setattr(model,"build_opener",lambda handler:Redirect())
+    assert model.health_check() is False
+    try:
+        model.complete("system","private prompt")
+        assert False,"redirect must not be followed"
+    except model.ModelUnavailable:
+        pass
