@@ -9,6 +9,7 @@ source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 mkdir -p database logs reports backups
+chmod 700 database logs reports backups
 [ -f .env ] || cp .env.example .env
 if ! grep -q '^AEGIS_API_KEY=.' .env; then
   KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
