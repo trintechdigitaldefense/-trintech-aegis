@@ -6,14 +6,18 @@ from .database import connect as open_database
 
 ZERO_HASH="0"*64
 
-# Serialize schema creation and legacy migration during cold starts.
-# SQLite's busy timeout remains responsible for cross-process contention.
+# Serialize schema creation and legacy migration during in-process cold starts.
+# BEGIN IMMEDIATE also serializes initialization across separate processes.
 _SCHEMA_LOCK = threading.Lock()
 
 def _connect():
     with _SCHEMA_LOCK:
         db = open_database(DATABASE)
         try:
+            # Acquire the SQLite write reservation before inspecting or changing
+            # schema metadata. Without this, simultaneous cold starts can both
+            # observe a missing marker and race to insert the unique key.
+            db.execute("BEGIN IMMEDIATE")
             db.execute("""CREATE TABLE IF NOT EXISTS audit_events(
               id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL,
               event_type TEXT NOT NULL, details_json TEXT NOT NULL,
@@ -32,8 +36,10 @@ def _connect():
                 if migrated:
                     _backfill_if_needed(db)
                 db.execute("INSERT INTO audit_meta(key,value) VALUES('hash_chain_version','1')")
+            db.commit()
             return db
         except Exception:
+            db.rollback()
             db.close()
             raise
 
