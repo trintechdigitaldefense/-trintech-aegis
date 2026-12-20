@@ -27,10 +27,17 @@ Do not deploy until the Access application and Worker variables are correctly co
 - `GET /healthz`: non-sensitive service liveness only.
 - `GET /api/v1/me`: verified operator identity.
 - `GET /api/v1/tasks`: list up to 100 tasks owned by the authenticated operator.
-- `POST /api/v1/tasks`: create a bounded internal task and audit event.\n- `GET /api/v1/leads`: list up to 100 organisation-level business records.\n- `POST /api/v1/leads`: create an organisation-level business record and audit event.
+- `POST /api/v1/tasks`: create a bounded internal task and audit event.
+- `GET /api/v1/leads`: list up to 100 organisation-level business records.
+- `POST /api/v1/leads`: create an organisation-level business record and audit event.
 - `GET /api/v1/approvals`: list approval requests.
 - `POST /api/v1/approvals`: create a pending human-review record.
-- `POST /api/v1/approvals/{id}/decision`: record an operator's approval or rejection. This records a decision only; it never executes the described action.\n- `GET /api/v1/knowledge?q=...`: search the authenticated operator's knowledge notes by title, category or body.\n- `GET /api/v1/knowledge/{id}`: read a full note owned by the authenticated operator.\n- `POST /api/v1/knowledge`: create an operator-owned internal knowledge note and audit event (12,000-character body limit).
+- `POST /api/v1/approvals/{id}/decision`: record an operator's approval or rejection. This records a decision only; it never executes the described action.
+- `GET /api/v1/knowledge?q=...`: search the authenticated operator's knowledge notes by title, category or body.
+- `GET /api/v1/knowledge/{id}`: read a full note owned by the authenticated operator.
+- `PATCH /api/v1/knowledge/{id}`: update an owned note and record an audit event.
+- `DELETE /api/v1/knowledge/{id}`: delete an owned note and record an audit event.
+- `POST /api/v1/knowledge`: create an operator-owned internal knowledge note and audit event (12,000-character body limit).
 
 Mutating requests require an exact `Origin` match to `APP_ORIGIN`. All API routes require a valid Cloudflare Access JWT with matching issuer, audience, RS256 signature, email claim matching the exact operator allowlist.
 
@@ -41,4 +48,7 @@ Use a local D1 database and test Access JWT verification in a controlled test ha
 ## Important limits
 
 The Free plan has daily request, CPU, database read/write and storage quotas. This Worker does not run continuous jobs and does not promise 24/7 monitoring. Export D1 data and test restoration before any schema migration. Keep the original FastAPI prototype available until feature parity and migration acceptance are demonstrated.
-\n## Knowledge-base handling\n\nThe knowledge base is limited to non-sensitive internal procedures and reference notes. Do not store client personal information, credentials, private network ranges, diagrams, raw logs or sensitive security findings. Records are isolated by the authenticated Access subject and writes are paired with application audit events. The current search is bounded SQL `LIKE` search, not semantic/AI retrieval. There is no edit/delete workflow yet. D1 application audit events are not cryptographically immutable.\n
+
+## Knowledge-base handling
+
+The knowledge base is limited to non-sensitive internal procedures and reference notes. Do not store client personal information, credentials, private network ranges, diagrams, raw logs or sensitive security findings. Records are isolated by the authenticated Access subject and writes are paired with application audit events. The current search is bounded SQL `LIKE` search, not semantic/AI retrieval. Operators can edit or delete their own notes; those mutations generate audit events. D1 application audit events are not cryptographically immutable.
