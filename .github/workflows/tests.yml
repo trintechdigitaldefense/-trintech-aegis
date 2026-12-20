@@ -8,7 +8,7 @@ permissions:
 
 # Cancel redundant full pipelines when rapid sequential commits arrive.
 concurrency:
-  group: aegis-tests-\${{ github.workflow }}-\${{ github.ref }}
+  group: aegis-tests-{{ github.workflow }-{{ github.ref }
   cancel-in-progress: true
 jobs:
   test:
