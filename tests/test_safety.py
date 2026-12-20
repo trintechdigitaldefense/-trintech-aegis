@@ -22,3 +22,12 @@ def test_api_rejects_missing_key():
     unauthenticated=TestClient(app)
     r=unauthenticated.get("/api/v1/tools")
     assert r.status_code==401
+
+def test_model_refuses_remote_endpoint(monkeypatch):
+    from aegis import model
+    monkeypatch.setattr(model,"MODEL_URL","https://example.com/chat")
+    try:
+        model.complete("system","question")
+        assert False, "remote endpoint should be rejected"
+    except model.ModelUnavailable as exc:
+        assert "loopback" in str(exc)
