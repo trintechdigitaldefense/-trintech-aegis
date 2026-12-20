@@ -1,0 +1,78 @@
+# AEGIS production acceptance and release gates
+
+**Product:** TrinTech AEGIS  
+**Target:** Single-operator Android/Termux local assistant first  
+**Release posture:** Not production-approved. This document is the release control checklist, not a certification.
+
+## Release classes
+
+- **Internal development:** May use synthetic data and controlled lab fixtures only.
+- **Operator pilot:** Requires all local-device gates below, documented limitations, encrypted backup/restore drills and a named operator.
+- **Client-sensitive data:** Blocked until live database encryption, retention/deletion controls, privacy review, access control and independent security review are complete.
+- **Managed or multi-user service:** Blocked until OIDC/MFA, staff RBAC, tenant isolation, TLS, central monitoring, incident response and disaster recovery are independently tested.
+
+## Gate A: source and supply chain
+
+- [x] Automated Python and dashboard checks run in GitHub Actions.
+- [x] Bandit medium-and-higher severity scan.
+- [x] pip-audit and CycloneDX SBOM generation in CI.
+- [ ] Pin runtime and development dependencies to reviewed exact versions with hashes or a reproducible lock strategy.
+- [ ] Pin third-party GitHub Actions to immutable commit SHAs and add automated update/review workflow.
+- [ ] Add secret scanning and repository security configuration; verify branch protection/rulesets and required status checks.
+- [ ] Independent source review covering API authorization, filesystem boundaries, SQLite concurrency, prompt injection and supply-chain risks.
+
+## Gate B: local application security
+
+- [x] Local API key authentication and loopback-only service/model endpoint.
+- [x] Bounded model context, retrieval filtering and no arbitrary command execution.
+- [x] Request Content-Length limits, evidence size cap, model request throttling and browser security headers.
+- [ ] Enforce streaming request-body limits when Content-Length is absent or false; add endpoint-specific concurrency and rate limits.
+- [ ] Replace inline dashboard script/style allowances with nonce/hash-based CSP where practical.
+- [ ] Add CSRF/origin protections before any cookie-authenticated or cross-origin mode is introduced.
+- [ ] Verify filesystem permissions and symlink/path handling on real Android shared/private storage.
+- [ ] Add an explicit operator lock/logout flow and safe API-key rotation/recovery procedure.
+
+## Gate C: data protection and lifecycle
+
+- [x] Encrypted evidence artifacts and password-encrypted offline database backups.
+- [x] Evidence integrity verification and provenance labels.
+- [ ] Select and implement supported live SQLite encryption (for example, a maintained SQLCipher build) or formally restrict data classification to non-sensitive internal data. Do not treat Android device encryption as equivalent.
+- [ ] Define retention periods per record class and implement tested expiry, export and logical deletion workflows.
+- [ ] Document the limits of flash-storage secure deletion; do not promise physical erasure on Android flash media.
+- [ ] Ensure deletion covers database rows, evidence blobs, WAL/SHM files, backup copies and exported copies according to the approved retention policy.
+- [ ] Add key rotation, lost-passphrase recovery policy and backup inventory/expiry controls.
+- [ ] Complete restore drills on a clean Termux environment, including interrupted restore and disk-full scenarios.
+
+## Gate D: tool integrations and evidence
+
+- [x] Bounded CamGuard 0.7.x and documented FortifyOne JSON summary parsers.
+- [ ] Add versioned sanitized fixtures from actual controlled runs and negative/adversarial fixtures for both parsers.
+- [ ] Independently verify report source, tool version, scope, timestamps and integrity; parser success alone is not provenance.
+- [ ] Build Sentinel read-only export only after a dedicated least-privilege role/API contract exists. Do not use enrollment/revocation master credentials.
+- [ ] Build Mirage read-only export only after a pure read-only endpoint, version reconciliation and tenant/scope contract exist.
+- [ ] Keep CyberGuardian excluded from client deployment and unattended 24-hour use until its outstanding physical lab drills are independently evidenced.
+- [ ] Do not connect CLI scanners or permit AEGIS to launch scans, exploit checks, containment or configuration changes.
+
+## Gate E: operations and business workflows
+
+- [ ] Add controlled lead-stage editing, service catalogue lifecycle, reminders and export/reporting with validation and audit coverage.
+- [ ] Define operator onboarding, lost-device response, incident handling, update/rollback and support procedures.
+- [ ] Validate Android process suspension, reboot recovery, storage exhaustion, model crash/restart, backup/restore and network loss.
+- [ ] Document model compatibility, checksum verification, memory budget and safe model update/rollback.
+- [ ] Demonstrate that no external message, publication, invoice, client acceptance or payment can occur without explicit human action.
+
+## Gate F: independent acceptance
+
+- [ ] Threat model and independent code/security review completed.
+- [ ] All automated tests, static analysis, dependency audit and SBOM checks pass on the exact release commit.
+- [ ] Controlled operational drills pass with retained evidence.
+- [ ] No unresolved critical/high security findings; medium findings risk-accepted with owner and due date.
+- [ ] Release owner signs the acceptance record with exact commit SHA, test evidence, limitations and rollback plan.
+
+## Explicit non-goals for the first local release
+
+AEGIS is not a SOC, an always-on Android monitoring service, a client portal, an autonomous scanner, a containment engine, or a replacement for staffed incident response. A 4 GB Android phone is a constrained operator workstation, not a dependable 24/7 production host.
+
+## Current decision
+
+**Development may continue. Operator installation is gated on the remaining local security and recovery checks. Client-sensitive data and managed/multi-user use remain prohibited until their separate gates are complete.**
