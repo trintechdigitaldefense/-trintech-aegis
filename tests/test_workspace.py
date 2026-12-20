@@ -1,0 +1,25 @@
+from fastapi.testclient import TestClient
+from aegis.main import app
+client=TestClient(app)
+
+def test_memory_is_unapproved_by_default():
+    r=client.post("/api/v1/memory",json={"category":"preference","content":"Use concise operational reports"})
+    assert r.status_code==200
+    assert r.json()["status"]=="pending_operator_review"
+
+def test_task_is_proposed_not_executed():
+    r=client.post("/api/v1/tasks",json={"title":"Review alert workflow","description":"Draft a documented escalation workflow"})
+    assert r.status_code==200
+    assert r.json()["status"]=="proposed"
+    assert r.json()["requires_human"] is True
+
+def test_authorization_checklist_fails_closed():
+    r=client.post("/api/v1/authorization/readiness",json={})
+    assert r.status_code==200
+    assert r.json()["ready_for_human_review"] is False
+    assert len(r.json()["missing"])==8
+
+def test_dashboard_is_served():
+    r=client.get("/")
+    assert r.status_code==200
+    assert "TrinTech Digital Defense" in r.text
