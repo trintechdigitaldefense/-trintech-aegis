@@ -1,7 +1,8 @@
 """Local TrinTech business workspace. Deliberately excludes personal contact details."""
-import uuid, re
+import uuid
 from datetime import date
 from .workspace import connect, now
+from .data_guard import validate_plaintext, SensitiveDataError
 
 LEAD_STAGES={"new","contacted","qualified","proposal_in_progress","won","lost"}
 PROPOSAL_STATES={"draft","needs_review","approved_for_manual_sending","sent_manually","accepted","declined","withdrawn"}
@@ -108,7 +109,7 @@ def summary():
       "proposals_total":proposal_count,"content_drafts_pending":draft_count,"as_of":today}
 
 def _reject_contact_details(value):
-    if re.search(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}",value,re.I):
-        raise ValueError("Do not store personal email addresses in this prototype.")
-    if re.search(r"(?<!\d)(?:\+?1[\s-]?)?(?:868[\s-]?)?\d{3}[\s-]?\d{4}(?!\d)",value):
-        raise ValueError("Do not store personal phone numbers in this prototype.")
+    try:
+        validate_plaintext(value)
+    except SensitiveDataError as exc:
+        raise ValueError(str(exc)) from exc
