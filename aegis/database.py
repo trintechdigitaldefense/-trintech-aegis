@@ -11,6 +11,8 @@ from pathlib import Path
 
 from .config import DATABASE, ROOT
 
+DatabaseError = sqlite3.DatabaseError
+
 
 def connect(path=None):
     """Open a database through the one configured driver boundary.
@@ -25,9 +27,6 @@ def connect(path=None):
         target = Path(target or DATABASE)
         if target.is_symlink():
             raise RuntimeError("AEGIS database path must not be a symbolic link")
-        resolved_parent = target.parent.resolve()
-        if not resolved_parent.is_relative_to(ROOT.resolve()):
-            raise RuntimeError("AEGIS database must remain inside the application directory")
         target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         try:
             os.chmod(target.parent, 0o700)
