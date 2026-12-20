@@ -21,15 +21,13 @@ def test_api_rejects_oversized_body():
         headers={"content-type":"application/json","authorization":"Bearer test-key"})
     assert response.status_code==413
 
-def test_api_request_rate_limit_is_bounded(monkeypatch):
+def test_api_request_rate_limit_is_bounded():
     from aegis import main
-    client_ip="test-client"
-    class FakeClient:
-        host=client_ip
-    bucket=main.RATE_BUCKETS["api:"+client_ip]
+    bucket=main.RATE_BUCKETS["api:127.0.0.1"]
     bucket.clear()
     bucket.extend([main.time.monotonic()]*120)
-    response=client.get("/api/v1/health",headers={"authorization":"Bearer test-key"},
-        extensions={"client":FakeClient()})
-    assert response.status_code in {404,429}
-    bucket.clear()
+    try:
+        response=client.get("/api/v1/tools")
+        assert response.status_code==429
+    finally:
+        bucket.clear()
