@@ -33,17 +33,31 @@
         <div><p class="eyebrow">OPERATOR CONSOLE</p><h2>My workspace</h2></div>
         <span id="operator-email" class="operator-email"></span>
       </div>
-      <div class="panel task-panel">
-        <div class="section-heading compact"><div><h3>Internal tasks</h3><p>Small, trackable pieces of work.</p></div><span id="task-count" class="count">0</span></div>
-        <form id="task-form">
-          <label for="task-title">Task title</label>
-          <input id="task-title" name="title" maxlength="120" required autocomplete="off" placeholder="e.g. Review AEGIS deployment checklist">
-          <label for="task-description">Description <span>(optional)</span></label>
-          <textarea id="task-description" name="description" rows="3" maxlength="2000" placeholder="Add a short internal note. Do not enter client-sensitive information."></textarea>
-          <button type="submit">Create task</button>
-          <p id="form-message" class="form-message" role="status"></p>
-        </form>
-        <div id="task-list" class="task-list"><p class="muted">Loading tasks…</p></div>
+      <div class="grid">
+        <section class="panel task-panel">
+          <div class="section-heading compact"><div><h3>Internal tasks</h3><p>Small, trackable pieces of work.</p></div><span id="task-count" class="count">0</span></div>
+          <form id="task-form">
+            <label for="task-title">Task title</label>
+            <input id="task-title" name="title" maxlength="120" required autocomplete="off" placeholder="e.g. Review AEGIS deployment checklist">
+            <label for="task-description">Description <span>(optional)</span></label>
+            <textarea id="task-description" name="description" rows="3" maxlength="2000" placeholder="Add a short internal note. Do not enter client-sensitive information."></textarea>
+            <button type="submit">Create task</button>
+            <p id="form-message" class="form-message" role="status"></p>
+          </form>
+          <div id="task-list" class="task-list"><p class="muted">Loading tasks…</p></div>
+        </section>
+        <section class="panel task-panel">
+          <div class="section-heading compact"><div><h3>Business pipeline</h3><p>Organisation-level records only.</p></div><span id="lead-count" class="count">0</span></div>
+          <form id="lead-form">
+            <label for="lead-organization">Organisation</label>
+            <input id="lead-organization" name="organization" maxlength="120" required autocomplete="off" placeholder="Business or organisation name">
+            <label for="lead-service">Service interest <span>(optional)</span></label>
+            <input id="lead-service" name="service_interest" maxlength="120" autocomplete="off" placeholder="e.g. Network security audit">
+            <button type="submit">Add business record</button>
+            <p id="lead-message" class="form-message" role="status"></p>
+          </form>
+          <div id="lead-list" class="task-list"><p class="muted">Loading business records…</p></div>
+        </section>
       </div>
     </section>
     <footer>
