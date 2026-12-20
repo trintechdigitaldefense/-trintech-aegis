@@ -1,0 +1,23 @@
+import sqlite3
+from aegis import audit
+
+def test_audit_hash_chain_detects_tampering(tmp_path,monkeypatch):
+    db_path=tmp_path/"audit.sqlite3"
+    monkeypatch.setattr(audit,"DATABASE",db_path)
+    audit.record("first",{"action":"created"})
+    audit.record("second",{"action":"reviewed"})
+    assert audit.verify_chain()["verified"] is True
+    with sqlite3.connect(db_path) as db:
+        db.execute("UPDATE audit_events SET details_json=? WHERE id=1",('{"action":"altered"}',))
+    result=audit.verify_chain()
+    assert result["verified"] is False
+    assert result["first_invalid_event"]==1
+
+def test_audit_chain_migrates_legacy_events(tmp_path,monkeypatch):
+    db_path=tmp_path/"legacy.sqlite3"
+    with sqlite3.connect(db_path) as db:
+        db.execute("CREATE TABLE audit_events(id INTEGER PRIMARY KEY AUTOINCREMENT,created_at TEXT NOT NULL,event_type TEXT NOT NULL,details_json TEXT NOT NULL)")
+        db.execute("INSERT INTO audit_events(created_at,event_type,details_json) VALUES(?,?,?)",("2026-12-20T00:00:00+00:00","legacy","{}"))
+    monkeypatch.setattr(audit,"DATABASE",db_path)
+    assert audit.verify_chain()["verified"] is True
+    assert audit.verify_chain()["events_checked"]==1
