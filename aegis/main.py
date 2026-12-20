@@ -75,6 +75,11 @@ async def require_local_api_key(request: Request, call_next):
     nonce=secrets.token_urlsafe(18)
     request.state.csp_nonce=nonce
     response=None
+    if response is None and request.url.path.startswith("/api/"):
+        if not API_KEY:
+            response=JSONResponse(status_code=503,content={"detail":"AEGIS_API_KEY is not configured. Run the installer again or configure .env."})
+        elif not secrets.compare_digest(request.headers.get("authorization") or "", "Bearer " + API_KEY):
+            response=JSONResponse(status_code=401,content={"detail":"A valid local AEGIS API key is required."})
     if request.url.path.startswith("/api/"):
         client=request.client.host if request.client else "local"
         api_bucket=RATE_BUCKETS["api:"+client]
@@ -85,11 +90,6 @@ async def require_local_api_key(request: Request, call_next):
             response=JSONResponse(status_code=429,content={"detail":"Local API request limit reached. Wait one minute before retrying."})
         else:
             api_bucket.append(now)
-    if response is None and request.url.path.startswith("/api/"):
-        if not API_KEY:
-            response=JSONResponse(status_code=503,content={"detail":"AEGIS_API_KEY is not configured. Run the installer again or configure .env."})
-        elif not secrets.compare_digest(request.headers.get("authorization") or "", "Bearer " + API_KEY):
-            response=JSONResponse(status_code=401,content={"detail":"A valid local AEGIS API key is required."})
     if response is None and request.url.path=="/api/v1/ask":
         client=request.client.host if request.client else "local"
         bucket=RATE_BUCKETS[client]
@@ -170,7 +170,7 @@ class AuthorizationBody(BaseModel):
     emergency_contact: str=""
 
 @app.get("/",response_class=HTMLResponse)
-def dashboard():
+def dashboard(request: Request):
     page=ROOT/"dashboard"/"index.html"
     if not page.exists():
         return HTMLResponse("<h1>TrinTech AEGIS</h1><p>Dashboard assets are not installed.</p>")
