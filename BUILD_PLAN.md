@@ -53,7 +53,8 @@
 - Encrypted evidence vault for completed JSON/Markdown/text/PDF artifacts, provenance labels and SHA-256 checks. Operator-triggered CamGuard 0.7.x and FortifyOne JSON summaries are read-only and never auto-fed to the model.
 - Versioned TrinTech tool inventory and source-based adapter plan.
 - Read-only Termux environment diagnostics (`scripts/doctor.py`).
-- Automated Python, dashboard JavaScript, safety, workspace, backup and evidence tests.
+- 52 automated Python, dashboard JavaScript, safety, workspace, backup, evidence, report-parser and website tests.
+- CI Bandit static analysis, pip-audit vulnerability scanning and CycloneDX SBOM summary generation.
 
 ### Remaining before the first operator installation
 1. Finish and verify CI against the latest commit.
