@@ -57,7 +57,8 @@
 - Operator-confirmed retention preview and logical expiry for chat history, encrypted evidence and encrypted backups; disabled by default and retains the newest three backups. Flash-storage secure erasure is not guaranteed.
 - Local operator runbook for device loss, incident response, backup/recovery, updates and model changes; vulnerability disclosure policy in `SECURITY.md`.
 - Immutable GitHub Actions pins, weekly Dependabot update checks, high-confidence tracked-secret scanning, Bandit, pip-audit and CycloneDX SBOM generation.
-- Last fully verified code run: 70 tests passed, one deprecation warning; subsequent secret-scanner additions are awaiting their own CI result.
+- Latest fully verified CI run: 73 tests passed, one deprecation warning; tracked-secret scan, Bandit, pip-audit and CycloneDX SBOM generation all passed.
+- Direct runtime, development and pip-audit dependencies are pinned to exact CI-tested versions. Full transitive hash-locking remains outstanding.
 
 ### Remaining before production approval
 1. Implement and Android-validate live SQLite encryption (SQLCipher or an equivalent maintained solution), including key creation, rotation, migration and recovery. The live database is currently plaintext; no client-sensitive data is permitted.
