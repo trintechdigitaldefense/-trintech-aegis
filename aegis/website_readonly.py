@@ -3,11 +3,16 @@ import time
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.error import HTTPError
+from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 SITE_URL="https://trintechdigitaldefense.github.io/"
 ALLOWED_HOST="trintechdigitaldefense.github.io"
 MAX_BYTES=2*1024*1024
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self,req,fp,code,msg,headers,newurl):
+        return None
 
 class _PageInfo(HTMLParser):
     def __init__(self):
@@ -27,7 +32,7 @@ def check_website():
     request=Request(SITE_URL,headers={"User-Agent":"TrinTech-AEGIS-HealthCheck/1.0","Accept":"text/html"},method="GET")
     started=time.monotonic()
     try:
-        with urlopen(request,timeout=10) as response:
+        with build_opener(_NoRedirect()).open(request,timeout=10) as response:
             final_url=response.geturl()
             if urlsplit(final_url).hostname!=ALLOWED_HOST:
                 return {"status":"blocked_redirect","url_host":urlsplit(final_url).hostname,"checked_at":datetime.now(timezone.utc).isoformat()}
@@ -44,6 +49,10 @@ def check_website():
               "links_found":info.links,"bytes_read":len(body),
               "response_ms":round((time.monotonic()-started)*1000),
               "checked_at":datetime.now(timezone.utc).isoformat()}
+    except HTTPError as exc:
+        return {"status":"redirect_blocked" if 300<=exc.code<400 else "http_error",
+          "http_status":exc.code,"response_ms":round((time.monotonic()-started)*1000),
+          "checked_at":datetime.now(timezone.utc).isoformat()}
     except Exception as exc:
         return {"status":"unavailable","error_type":type(exc).__name__,
           "response_ms":round((time.monotonic()-started)*1000),
