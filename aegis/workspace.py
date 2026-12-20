@@ -24,6 +24,19 @@ def connect():
       id INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id TEXT NOT NULL,
       created_at TEXT NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS idx_chat_conversation ON chat_messages(conversation_id,id);
+    CREATE TABLE IF NOT EXISTS business_leads(
+      id TEXT PRIMARY KEY, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+      organization TEXT NOT NULL, service_interest TEXT NOT NULL, stage TEXT NOT NULL,
+      next_follow_up TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', source TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS business_proposals(
+      id TEXT PRIMARY KEY, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+      lead_id TEXT, title TEXT NOT NULL, service TEXT NOT NULL, amount_ttd REAL NOT NULL,
+      status TEXT NOT NULL, draft_text TEXT NOT NULL DEFAULT '',
+      FOREIGN KEY(lead_id) REFERENCES business_leads(id));
+    CREATE TABLE IF NOT EXISTS content_drafts(
+      id TEXT PRIMARY KEY, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+      platform TEXT NOT NULL, campaign TEXT NOT NULL, title TEXT NOT NULL,
+      content TEXT NOT NULL, status TEXT NOT NULL);
     """)
     return db
 
