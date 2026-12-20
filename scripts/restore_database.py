@@ -41,7 +41,7 @@ def main():
             output.write(payload)
             output.flush()
             os.fsync(output.fileno())
-        for suffix in ("-wal","-shm"):
+        for suffix in ("-wal","-shm","-journal"):
             sidecar=Path(str(DATABASE)+suffix)
             if sidecar.exists(): sidecar.unlink()
         os.replace(temp_name,DATABASE)
