@@ -1,0 +1,39 @@
+# AEGIS Cloudflare Worker (initial vertical slice)
+
+This is the first cloud-native API slice alongside the existing FastAPI prototype. It is intentionally small: Cloudflare Access identity validation, a single named operator allowlist, operator identity, task listing/creation and audit metadata in D1.
+
+It is **not** the completed AEGIS platform. It has no evidence upload, client tenancy, model gateway, scheduled worker, autonomous executor, Sentinel/Mirage integration or production acceptance.
+
+## Free-only setup
+
+1. Create a free Cloudflare account. Do not enable Workers Paid or any pay-as-you-go add-on.
+2. Create a D1 database named `trintech-aegis` and copy its database ID.
+3. Replace `REPLACE_WITH_DATABASE_ID` in `wrangler.toml`.
+4. Create a Cloudflare Zero Trust Access application protecting the Worker hostname. Allow only the operator's verified identity.
+5. Configure Worker variables:
+   - `ACCESS_TEAM_DOMAIN`: team domain only, e.g. `example.cloudflareaccess.com`.
+   - `ACCESS_AUD`: the Access application's audience tag.
+   - `OPERATOR_EMAIL`: the exact verified operator email.
+   - `APP_ORIGIN`: exact browser origin, with scheme and hostname.
+6. Apply the migration: `npx wrangler d1 migrations apply trintech-aegis --remote`.
+7. From this directory run `npm install`, `npm run typecheck`, then `npx wrangler deploy`.
+8. Verify unauthenticated API requests return 401, unconfigured service returns 503, the wrong identity returns 401, and the allowlisted operator can use `/api/v1/me` and `/api/v1/tasks`.
+
+Do not deploy until the Access application and Worker variables are correctly configured. Never commit credentials or tokens. Do not put client data or sensitive security findings into this pilot.
+
+## Endpoints
+
+- `GET /healthz`: non-sensitive service liveness only.
+- `GET /api/v1/me`: verified operator identity.
+- `GET /api/v1/tasks`: list up to 100 tasks owned by the authenticated operator.
+- `POST /api/v1/tasks`: create a bounded internal task and audit event.
+
+Mutating requests require an exact `Origin` match to `APP_ORIGIN`. All API routes require a valid Cloudflare Access JWT with matching issuer, audience, RS256 signature, verified email and exact operator allowlist.
+
+## Local development
+
+Use a local D1 database and test Access JWT verification in a controlled test harness. Do not disable authentication in a deployed environment. The current implementation intentionally fails closed when identity variables are missing.
+
+## Important limits
+
+The Free plan has daily request, CPU, database read/write and storage quotas. This Worker does not run continuous jobs and does not promise 24/7 monitoring. Export D1 data and test restoration before any schema migration. Keep the original FastAPI prototype available until feature parity and migration acceptance are demonstrated.
