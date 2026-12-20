@@ -11,7 +11,7 @@ def test_evidence_api_upload_list_and_decrypt(tmp_path,monkeypatch):
     monkeypatch.setattr(secure_backup,"ROOT",tmp_path)
     monkeypatch.setattr(secure_backup,"BACKUP_DIR",tmp_path/"backups")
     password="TrinTech-API-Evidence-2026!"
-    raw=json.dumps({"assets":[],"findings":[]}).encode()
+    raw=json.dumps({"tool":"TrinTech CamGuard","version":"0.7.0","assessment_id":"api-test","scope":{"cidr":"192.168.1.0/24","addresses_considered":254},"assets":[],"service_observations":[],"findings":[],"limitations":["No authentication was attempted."]}).encode()
     mismatch=client.post("/api/v1/evidence",data={
       "source_tool":"CamGuard","version":"0.7.0","engagement_reference":"ENG-API-1",
       "authorization_reference":"AUTH-API-1","scope_summary":"Authorized sample CCTV assessment",
@@ -31,5 +31,9 @@ def test_evidence_api_upload_list_and_decrypt(tmp_path,monkeypatch):
     opened=client.post("/api/v1/evidence/"+evidence_id+"/decrypt",json={"password":password})
     assert opened.status_code==200
     assert opened.content==raw
+    analyzed=client.post("/api/v1/evidence/"+evidence_id+"/analyze",json={"password":password})
+    assert analyzed.status_code==200,analyzed.text
+    assert analyzed.json()["summary"]["parser"]=="camguard-json-v1"
+    assert analyzed.json()["ai_ingestion"] is False
     wrong=client.post("/api/v1/evidence/"+evidence_id+"/decrypt",json={"password":"Wrong-Password-For-Evidence-123"})
     assert wrong.status_code==422
