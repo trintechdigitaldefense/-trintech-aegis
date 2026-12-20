@@ -21,6 +21,43 @@ from .github_readonly import configured as github_configured, repository as gith
 
 app=FastAPI(title="TrinTech AEGIS",version="0.2.0",
  description="Local-first TrinTech operations assistant. High-impact actions are disabled.")
+
+class RequestBodyLimitMiddleware:
+    """Buffer API request bodies only up to a strict per-endpoint ceiling."""
+    def __init__(self, app):
+        self.app=app
+    async def __call__(self, scope, receive, send):
+        if scope.get("type")!="http" or not scope.get("path","").startswith("/api/"):
+            await self.app(scope,receive,send)
+            return
+        limit=6*1024*1024 if scope.get("path")=="/api/v1/evidence" else 1_000_000
+        body=bytearray()
+        while True:
+            message=await receive()
+            if message["type"]=="http.disconnect":
+                return
+            if message["type"]!="http.request":
+                continue
+            body.extend(message.get("body",b""))
+            if len(body)>limit:
+                payload=json.dumps({"detail":"Request body exceeds the endpoint size limit."}).encode()
+                await send({"type":"http.response.start","status":413,"headers":[
+                    (b"content-type",b"application/json"),(b"content-length",str(len(payload)).encode()),
+                    (b"cache-control",b"no-store")]})
+                await send({"type":"http.response.body","body":payload})
+                return
+            if not message.get("more_body",False):
+                break
+        sent=False
+        async def replay_receive():
+            nonlocal sent
+            if sent:
+                return {"type":"http.disconnect"}
+            sent=True
+            return {"type":"http.request","body":bytes(body),"more_body":False}
+        await self.app(scope,replay_receive,send)
+
+app.add_middleware(RequestBodyLimitMiddleware)
 SYSTEM="""You are TrinTech AEGIS, internal assistant for TrinTech Digital Defense in Trinidad and Tobago.
 Be accurate, practical and concise. Never invent telemetry, test results, client details, pricing,
 tool capabilities, staffing or integration status. Distinguish verified facts, operator-reported
@@ -35,18 +72,19 @@ RATE_BUCKETS=defaultdict(deque)
 
 @app.middleware("http")
 async def require_local_api_key(request: Request, call_next):
-    length=request.headers.get("content-length")
-    body_limit=6*1024*1024 if request.url.path=="/api/v1/evidence" else 1_000_000
-    if length:
-        try:
-            if int(length)>body_limit:
-                response=JSONResponse(status_code=413,content={"detail":"Request body exceeds the endpoint size limit."})
-            else:
-                response=None
-        except ValueError:
-            response=JSONResponse(status_code=400,content={"detail":"Invalid Content-Length header."})
-    else:
-        response=None
+    nonce=secrets.token_urlsafe(18)
+    request.state.csp_nonce=nonce
+    response=None
+    if request.url.path.startswith("/api/"):
+        client=request.client.host if request.client else "local"
+        api_bucket=RATE_BUCKETS["api:"+client]
+        now=time.monotonic()
+        while api_bucket and now-api_bucket[0]>60:
+            api_bucket.popleft()
+        if len(api_bucket)>=120:
+            response=JSONResponse(status_code=429,content={"detail":"Local API request limit reached. Wait one minute before retrying."})
+        else:
+            api_bucket.append(now)
     if response is None and request.url.path.startswith("/api/"):
         if not API_KEY:
             response=JSONResponse(status_code=503,content={"detail":"AEGIS_API_KEY is not configured. Run the installer again or configure .env."})
@@ -67,7 +105,7 @@ async def require_local_api_key(request: Request, call_next):
     response.headers["X-Content-Type-Options"]="nosniff"
     response.headers["X-Frame-Options"]="DENY"
     response.headers["Referrer-Policy"]="no-referrer"
-    response.headers["Content-Security-Policy"]="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+    response.headers["Content-Security-Policy"]=f"default-src 'self'; script-src 'self' 'nonce-{nonce}'; style-src 'self' 'nonce-{nonce}'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
     response.headers["Cache-Control"]="no-store"
     return response
 
@@ -136,7 +174,8 @@ def dashboard():
     page=ROOT/"dashboard"/"index.html"
     if not page.exists():
         return HTMLResponse("<h1>TrinTech AEGIS</h1><p>Dashboard assets are not installed.</p>")
-    return HTMLResponse(page.read_text(encoding="utf-8"))
+    html=page.read_text(encoding="utf-8").replace("__AEGIS_CSP_NONCE__",request.state.csp_nonce)
+    return HTMLResponse(html)
 
 @app.get("/health")
 def health():
