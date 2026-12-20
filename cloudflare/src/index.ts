@@ -298,13 +298,15 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     if (!validMutationOrigin(request, env)) return json({ error: "invalid_origin" }, 403);
     const id = knowledgeItemMatch[1];
     const now = new Date().toISOString();
-    const result = await env.DB.prepare(
-      "DELETE FROM knowledge_items WHERE id = ? AND owner_sub = ?",
-    ).bind(id, operator.sub).run();
-    if (!result.meta.changes) return json({ error: "knowledge_item_not_found" }, 404);
-    await env.DB.prepare(
-      "INSERT INTO audit_events (id, actor_sub, action, object_type, object_id, occurred_at) VALUES (?, ?, 'knowledge.deleted', 'knowledge_item', ?, ?)",
-    ).bind(crypto.randomUUID(), operator.sub, id, now).run();
+    const results = await env.DB.batch([
+      env.DB.prepare(
+        "DELETE FROM knowledge_items WHERE id = ? AND owner_sub = ?",
+      ).bind(id, operator.sub),
+      env.DB.prepare(
+        "INSERT INTO audit_events (id, actor_sub, action, object_type, object_id, occurred_at) SELECT ?, ?, 'knowledge.deleted', 'knowledge_item', ?, ? WHERE changes() > 0",
+      ).bind(crypto.randomUUID(), operator.sub, id, now),
+    ]);
+    if (!results[0]?.meta.changes) return json({ error: "knowledge_item_not_found" }, 404);
     return json({ id, deleted: true });
   }
 
