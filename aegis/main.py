@@ -152,6 +152,7 @@ def tools_status():
       {"name":"CamGuard","version":"0.7.0","role":"CCTV_assessment","status":"stable_release_documented","integration":"not_connected","live_connection":False,"source_repo":"trintechdigitaldefense/CamGuard"},
       {"name":"FortifyOne","version":"unknown","role":"primary_network_audit_engine","status":"documented_cli_workflow_not_api_verified","integration":"not_connected","live_connection":False,"source_repo":"trintechdigitaldefense/fortifyone"},
       {"name":"Apex Recon","version":"2.1.0","role":"secondary_cli_audit_framework","status":"cli_workflow_no_api_contract_verified","integration":"not_connected","live_connection":False,"source_repo":"trintechdigitaldefense/Apex-Recon-"},
+      {"name":"TrinTech Mobile","version":"prototype","role":"mobile_client_operations","status":"development_only_backend_not_ready_for_client_data","integration":"not_connected","live_connection":False,"source_repo":"trintechdigitaldefense/trintech-mobile"},
       {"name":"GitHub","version":"REST API","role":"repository_management","status":"configured_read_only" if github_configured() else "not_configured","integration":"read_only_get" if github_configured() else "not_connected","live_connection":github_configured(),"source_repo":"github.com"}]
     return {"tools":tools,"note":"Tool readiness labels are not live security telemetry. No TrinTech security tool adapters are connected."}
 
