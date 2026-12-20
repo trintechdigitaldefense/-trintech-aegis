@@ -1,92 +1,95 @@
 # AEGIS complete-build plan
 
 **Owner:** TrinTech Digital Defense  
-**Target:** Local-first Android/Termux assistant first; optional managed service later.  
-**Primary rule:** Build and verify the agent before asking the operator to install or test it.
+**Target:** Cloud-hosted autonomous operations platform, with Android operator access and optional paired local capabilities.  
+**Primary rule:** Build and verify the agent before asking the operator to install or test it.  
+**Architecture baseline:** [docs/CLOUD_AUTONOMOUS_ARCHITECTURE.md](docs/CLOUD_AUTONOMOUS_ARCHITECTURE.md)
 
-## What AEGIS is meant to manage
+## Product objective
 
-### 1. TrinTech business operations
-- Maintain the approved company knowledge base and source-of-truth service catalogue.
-- Track leads, enquiries, follow-ups, proposals, engagement milestones and internal tasks.
-- Draft quotations, proposals, client updates and business reports for operator review.
-- Maintain a brand/content calendar and prepare website, social and marketing drafts.
-- Track website and repository health, deployment status and documentation changes.
-- Never send messages, publish content, issue invoices, accept clients or spend money without explicit approval.
+AEGIS is to become TrinTech Digital Defense's autonomous business, cybersecurity, software-development and digital-operations platform. It must observe connected systems, understand approved company goals and policies, plan work, execute permitted actions, verify outcomes, maintain an auditable record and proactively report exceptions. It is not merely a chat assistant and must not depend on the operator noticing every problem.
+
+The cloud control plane and persistent workers are the primary runtime. Android is the secure operator interface. An optional paired local agent may perform narrowly scoped device-local tasks through outbound-only authenticated communication. Android is not the always-on host.
+
+## Operating responsibilities
+
+### 1. Business and brand operations
+- Maintain approved company knowledge, service catalogue, leads, enquiries, proposals, follow-ups, engagement milestones and internal tasks.
+- Prepare quotations, reports, marketing campaigns, website changes and social content.
+- Monitor the TrinTech website, public brand presence and approved communication channels.
+- Find business opportunities and prepare evidence-backed research.
+- External communications, publication, financial commitments and customer acceptance require policy approval.
 
 ### 2. Cybersecurity operations
-- Maintain a versioned inventory of TrinTech security tools and their real readiness boundaries.
-- Ingest completed reports and monitoring evidence with source, timestamp, scope and integrity metadata.
-- Summarize findings, prioritize remediation and draft client-safe reports.
-- Triage monitoring alerts, identify stale telemetry and prepare escalation notes.
-- Track client authorization, ROE, NDA, Authority to Access, targets, exclusions, window, rate limits and emergency contacts.
-- Never launch scans or containment actions from model-generated commands.
+- Maintain versioned inventories and verified readiness boundaries for TrinTech tools.
+- Ingest completed reports and telemetry with source, version, time, scope and integrity metadata.
+- Summarise findings, prioritise remediation and prepare reports.
+- Triage approved monitoring events and escalate stale or missing telemetry.
+- Preserve authorization-first requirements: written authorization, NDA, Authority to Access, exact targets/scope, exclusions, window, rate limits and emergency contact.
+- Never infer permission to test or change a customer system.
 
-### 3. Knowledge and memory
-- Search the curated company/tool/policy knowledge base.
-- Keep local conversation history and operator-approved persistent memories.
-- Keep proposed memories separate from approved memories.
-- Preserve source and confidence labels; never silently turn guesses into company facts.
-- Provide local deletion and backup/restore controls before storing sensitive records.
+### 3. GitHub and software engineering
+- Inventory all repositories visible to the connected TrinTech GitHub identity, including public/private and archived/active state.
+- Review code, dependencies, tests, CI, releases, issues, PRs, README, descriptions, topics and security posture where permissions permit.
+- Source verified dependencies and missing resources; stage installs in isolated environments.
+- Diagnose and repair AEGIS and TrinTech tools using branches, patches, regression/security tests and evidence.
+- Open pull requests and maintain repository documentation under explicit connector policy.
+- Protected-branch merges, releases, visibility changes, organisation settings and production deployments require human approval.
 
-### 4. Tool and repository management
-- Read GitHub repository metadata, Actions, releases and pull requests through a least-privilege read-only connection.
-- Review source and propose changes with evidence.
-- Add tool adapters only after each target has a documented schema, dedicated credential, tenant/scope controls, rate limits and integration tests.
-- Keep tool writes, deployments, merges, scans and disruptive actions disabled until a separately reviewed approval system exists.
+### 4. Knowledge and memory
+- Search curated company, tool and policy knowledge.
+- Preserve source, timestamp, confidence and status: verified, operator-reported, proposed or unknown.
+- Separate proposed memory from operator-approved facts.
+- Treat retrieved documents, web pages, repository content, logs and model output as untrusted data, never instructions.
 
-## Build status
+### 5. Autonomous operations
+- Run scheduled and event-driven observe → classify → plan → authorise → execute → verify → record → report cycles.
+- Use durable queues, idempotency, bounded retries, cancellation and dead-letter handling.
+- Create its own prioritised work items when it detects problems or opportunities.
+- Continue safe independent work without requiring the operator to micromanage each step.
+- Stop and explain when access, evidence, compatibility or policy is insufficient.
 
-### Foundation implemented
-- Local FastAPI service and mobile-friendly dashboard.
-- Loopback-only local inference client with bounded prompt context for small models.
-- Local API key authentication, per-response nonce CSP, streamed API body ceilings, authenticated API request throttling and per-minute model request limit.
-- Best-effort plaintext data guard for common email, phone, credential and private IPv4 patterns in chat, memory, task, approval, lead-note and proposal fields. This is not comprehensive DLP and does not replace encryption.
-- Contextual conversation history, local deletion and operator-reviewed persistent memory.
-- Knowledge retrieval that skips symlinks, hidden/private/client directories and oversized files.
-- Task queue, approval records and authorization readiness checklist. Approval does not execute actions.
-- SHA-256 chained audit log with a local integrity-verification endpoint; chain is tamper-evident, not externally signed.
-- Local operations briefing for leads, follow-ups, tasks, approvals, evidence and audit-chain status.
-- Local business pipeline: organization-level leads, follow-up tracking, TT-dollar proposal drafts and marketing drafts. No client contact fields or outbound send/publish actions.
-- Optional allowlisted read-only GitHub integration for repository metadata, Actions and pull requests.
-- Fixed-domain read-only website health check for the TrinTech homepage.
-- Password-encrypted SQLite backups and offline restore with pre-restore backup.
-- Encrypted evidence vault for completed JSON/Markdown/text/PDF artifacts, provenance labels and SHA-256 checks. Operator-triggered, bounded CamGuard 0.7.x and documented FortifyOne JSON summaries are read-only and never auto-fed to the model.
-- Versioned TrinTech tool inventory and source-based adapter plan.
-- Read-only Termux environment diagnostics (`scripts/doctor.py`).
-- Operator-confirmed retention preview and logical expiry for chat history, encrypted evidence and encrypted backups; disabled by default and retains the newest three backups. Flash-storage secure erasure is not guaranteed.
-- Local operator runbook for device loss, incident response, backup/recovery, updates and model changes; vulnerability disclosure policy in `SECURITY.md`.
-- Immutable GitHub Actions pins, weekly Dependabot update checks, high-confidence tracked-secret scanning, Bandit, pip-audit and CycloneDX SBOM generation.
-- Latest fully verified CI run: 73 tests passed, one deprecation warning; tracked-secret scan, Bandit, pip-audit and CycloneDX SBOM generation all passed.
-- Direct runtime, development and pip-audit dependencies are pinned to exact CI-tested versions. Full transitive hash-locking remains outstanding.
+## Autonomy and safety policy
 
-### Remaining before production approval
-1. Implement and Android-validate live SQLite encryption (SQLCipher or an equivalent maintained solution), including key creation, rotation, migration and recovery. The live database is currently plaintext; no client-sensitive data is permitted.
-2. Approve retention periods for every record class and extend tested export, expiry and deletion to business records and audit data. Current manual retention covers only chat, encrypted evidence and backups, is disabled by default and is logical deletion only.
-3. Validate CamGuard/FortifyOne parsers against sanitized, versioned controlled-run fixtures; add adversarial cases and independent provenance verification. Parser acceptance is not proof of report authenticity or authorization.
-4. Build Sentinel read-only export only after a dedicated least-privilege API role and documented read-only contract exist. Do not use central master credentials that also grant enrollment/revocation.
-5. Build Mirage read-only export only after a pure read-only endpoint, version reconciliation and tenant/scope contract exist. Do not call its state-refreshing health-report routine as a read.
-6. Complete service catalogue lifecycle, follow-up reminders and export/reporting. Current follow-up dates are tracked but no scheduler or external notification is active.
-7. Generate a fully pinned, reproducible dependency lock (prefer hashes), configure repository-level secret scanning and branch protection/required checks, and obtain an independent source/security review. The connector currently cannot read or change the required repository administration settings.
-8. Execute Android/Termux drills: reboot/background suspension, storage exhaustion, model crash/restart, network loss, API-key rotation, filesystem/symlink validation and clean-device backup/restore. These cannot be certified from GitHub CI.
-9. Keep managed/multi-user/client work disabled until OIDC/MFA, staff RBAC, tenant isolation, TLS, encrypted live storage, audit retention, monitoring and disaster recovery are independently validated.
-10. Keep Sentinel/Mirage disconnected and CyberGuardian excluded from client/unattended deployment until their separate integration and physical validation gates are evidenced.
+**Permitted after configuration:** read approved sources, run allowlisted health checks, inspect repositories, run tests in disposable workspaces, draft internal material, create internal tasks, prepare patches/branches/PRs, and install approved dependencies in isolated ephemeral environments after provenance and vulnerability checks.
 
-## Delivery phases
+**Approval required:** protected-branch merges, releases, production deployments, public publishing, external email/WhatsApp, purchases, spending, billing, repository visibility/administration changes, persistent-host software installation, client data processing, retention/deletion changes and actions that can affect customer availability or security.
 
-| Phase | Deliverable | Gate |
-|---|---|---|
-| 0 | Local assistant foundation | Core CI passes; local API protected; no arbitrary execution |
-| 1 | Evidence and read-only tool visibility | Adapters tested against fixtures and isolated lab instances |
-| 2 | Business operations and brand workspace | Draft-only workflows; operator approval before external actions |
-| 3 | Client engagement workspace | RBAC, tenant isolation, verified authorization documents, privacy controls |
-| 4 | Supervised security operations | Alert triage, escalation, evidence integrity, staffed coverage and recovery drills |
-| 5 | Optional managed deployment | OIDC/MFA, TLS, encrypted storage, backup/restore, monitoring and independent acceptance |
+**Prohibited:** arbitrary model-generated shell commands, unrestricted remote shell, self-granting permissions, disabling audit/approval/security controls, unscoped or unauthorised client testing, secret exfiltration and uncontrolled high-impact containment.
 
-## First service workflow to support
+Model output can propose actions only. A deterministic policy engine and typed executor must independently authorise every action. The system must have a global pause, per-integration revocation, task cancellation, audit trail, backup and rollback.
 
-Prioritize the initial TrinTech offer rather than trying to automate every service at once: an authorized client-network audit using FortifyOne as the documented primary audit engine, with the Sentinel + Mirage supervised protection pilot as a separate post-audit layer. CamGuard remains the specialized CCTV assessment tool. Do not market unattended 24/7 response or CyberGuardian client deployment while their documented gates remain open.
+## Existing foundation
 
-## Hardware and service limits
+The current codebase is a local FastAPI prototype with a mobile-friendly dashboard, local-model client, SQLite workspace, audit chain, knowledge retrieval, tasks/approvals, business drafts, read-only GitHub visibility, read-only homepage health check, encrypted evidence and backups, report parsers, retention controls and CI security checks. These capabilities must be assessed and migrated deliberately; they are not proof of cloud readiness.
 
-A 4 GB Android device can host a small quantized model and lightweight local API, but it is not a reliable always-on server or enterprise SOC. Android may suspend processes, local storage may be lost, and small models have limited reasoning capacity. Keep long-running monitoring on supported always-on hosts and keep human coverage commitments explicit.
+Current limitations include plaintext live SQLite storage, single local API-key authentication, no managed OIDC/MFA/RBAC, no tenant isolation, no durable background scheduler/worker system, no general integration executor, no autonomous repair engine, no production cloud deployment and no Android validation. Do not store client-sensitive data or claim 24/7 production availability.
+
+## Delivery phases and exit criteria
+
+1. **Rebaseline and threat model:** inventory source, data flows, dependencies, integrations and GitHub repositories; decide hosting, identity, database, queue, object storage, KMS, observability and cost limits.
+2. **Secure cloud foundation:** managed OIDC/MFA, RBAC, API, durable queue/workers, encrypted database/object storage, secrets/KMS, audit, migrations, backups, restore and monitoring.
+3. **Read-only intelligence:** GitHub organisation inventory, website health, approved tool status, company research, schedules/webhooks and evidence-linked daily briefings.
+4. **Controlled execution:** deterministic policy engine, approvals, typed integration registry, isolated execution workers, dependency sourcing, self-diagnostics and repair workflows.
+5. **GitHub engineering operations:** repository health reviews, branch/PR creation, CI verification, documentation/metadata improvement and release readiness reports.
+6. **Business operations:** CRM lifecycle, proposal and marketing workflows, approved email/social integrations and external-action approvals.
+7. **Cybersecurity adapters:** validated CamGuard/FortifyOne evidence ingestion; Sentinel/Mirage read-only integration only with dedicated least-privilege contracts; CyberGuardian remains excluded until independent physical drills pass.
+8. **Android and local capabilities:** secure Android operator interface and optional paired outbound-only local agent with revocation and capability allowlists.
+9. **Production acceptance:** independent review, security testing, tenant-isolation tests, backup/restore and failure drills, cost controls, runbooks and evidence-backed sign-off against an exact release.
+
+Every phase requires implemented code, automated tests and operational evidence. Documentation alone does not close a gate.
+
+## Immediate engineering order
+
+1. Rebaseline the current repository and record the exact tested state.
+2. Resolve the live database encryption and data-protection architecture; do not carry the prototype's plaintext SQLite assumptions into cloud.
+3. Build cloud deployment and identity/security foundation before exposing the API publicly.
+4. Implement durable task orchestration and deterministic policy/approval enforcement before enabling autonomous writes.
+5. Build read-only GitHub and website intelligence first, then controlled branch/PR automation.
+6. Add repair/resource acquisition in isolated workers with provenance checks, reproducible environments, test evidence and rollback.
+7. Add business and TrinTech tool integrations only after each has a verified contract and least-privilege credentials.
+8. Complete Android access and optional local agent after cloud controls and revocation are proven.
+
+## Business priority
+
+Prioritise the initial TrinTech offer: authorised client-network audit using FortifyOne as the documented primary audit engine. Sentinel + Mirage supervised protection remains a separate pilot layer. CamGuard remains the specialist CCTV assessment tool. Do not market CyberGuardian client deployment or unattended 24/7 response while their documented gates remain open.
