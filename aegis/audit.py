@@ -1,18 +1,13 @@
 """SQLite audit trail with a tamper-evident SHA-256 hash chain."""
-import hashlib, json, os, sqlite3
+import hashlib, json
 from datetime import datetime, timezone
 from .config import DATABASE
+from .database import connect as open_database
 
 ZERO_HASH="0"*64
 
 def _connect():
-    DATABASE.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
-    try: os.chmod(DATABASE.parent,0o700)
-    except OSError: pass
-    db=sqlite3.connect(DATABASE)
-    try: os.chmod(DATABASE,0o600)
-    except OSError: pass
-    db.row_factory=sqlite3.Row
+    db = open_database(DATABASE)
     db.execute("""CREATE TABLE IF NOT EXISTS audit_events(
       id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL,
       event_type TEXT NOT NULL, details_json TEXT NOT NULL,
