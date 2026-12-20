@@ -66,13 +66,13 @@ def health():
 @app.get("/api/v1/tools")
 def tools_status():
     tools=[
-      {"name":"Sentinel","status":"operator_reported_pilot_ready_supervised","live_connection":False},
-      {"name":"Mirage","status":"operator_reported_ready_for_proposed_pilot","live_connection":False},
-      {"name":"CyberGuardian","status":"not_approved_for_client_or_unattended_24h_use","live_connection":False},
-      {"name":"CamGuard","status":"tool_exists_capabilities_require_versioned_verification","live_connection":False},
-      {"name":"FortifyOne","status":"verified_capabilities_required_before_use","live_connection":False},
-      {"name":"Apex Recon","status":"verified_capabilities_required_before_use","live_connection":False},
-      {"name":"GitHub","status":"connector_not_configured_inside_local_agent","live_connection":False}]
+      {"name":"Sentinel","status":"operator_reported_pilot_ready_supervised","integration":"not_connected","live_connection":False},
+      {"name":"Mirage","status":"operator_reported_ready_for_proposed_pilot","integration":"not_connected","live_connection":False},
+      {"name":"CyberGuardian","status":"not_approved_for_client_or_unattended_24h_use","integration":"not_connected","live_connection":False},
+      {"name":"CamGuard","status":"tool_exists_capabilities_require_versioned_verification","integration":"not_connected","live_connection":False},
+      {"name":"FortifyOne","status":"verified_capabilities_required_before_use","integration":"not_connected","live_connection":False},
+      {"name":"Apex Recon","status":"verified_capabilities_required_before_use","integration":"not_connected","live_connection":False},
+      {"name":"GitHub","status":"connector_not_configured_inside_local_agent","integration":"not_connected","live_connection":False}]
     return {"tools":tools,"note":"Statuses are not live telemetry. No tool adapters are connected."}
 
 @app.get("/api/v1/knowledge")
