@@ -93,7 +93,7 @@ function validMutationOrigin(request: Request, env: Env): boolean {
 
 async function readJson(request: Request, maximumBytes: number): Promise<Record<string, unknown> | null> {
   const contentType = request.headers.get("Content-Type")?.toLowerCase() ?? "";
-  if (!contentType.startsWith("application/json")) return null;
+  if (!/^application\/json(?:\s*;|$)/i.test(contentType)) return null;
 
   const declaredLength = Number(request.headers.get("Content-Length") ?? "0");
   if (Number.isFinite(declaredLength) && declaredLength > maximumBytes) return null;
@@ -132,20 +132,6 @@ async function readJson(request: Request, maximumBytes: number): Promise<Record<
   } catch {
     return null;
   }
-}
-
-async function audit(
-  env: Env,
-  actor: Operator,
-  action: string,
-  objectType: string,
-  objectId: string,
-): Promise<void> {
-  await env.DB.prepare(
-    "INSERT INTO audit_events (id, actor_sub, action, object_type, object_id, occurred_at) VALUES (?, ?, ?, ?, ?, ?)",
-  )
-    .bind(crypto.randomUUID(), actor.sub, action, objectType, objectId, new Date().toISOString())
-    .run();
 }
 
 async function handleApi(request: Request, env: Env): Promise<Response> {
