@@ -323,7 +323,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     if (!title || title.length > 160 || category.length > 80 || !content || content.length > 12000) {
       return json({ error: "invalid_knowledge_fields" }, 422);
     }
-    if (containsSensitiveMaterial(content)) return json({ error: "sensitive_material_blocked" }, 422);
+    if (containsSensitiveMaterial(title + "\n" + category + "\n" + content)) return json({ error: "sensitive_material_blocked" }, 422);
     const id = knowledgeItemMatch[1];
     const now = new Date().toISOString();
     const results = await env.DB.batch([
