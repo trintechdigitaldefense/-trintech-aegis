@@ -24,7 +24,7 @@ AEGIS is a controlled internal assistant for TrinTech company knowledge, context
 - Read-only Termux environment diagnostics that verify local prerequisites and key-file consistency without displaying secrets.
 - Tool inventory with source repositories, release labels, integration state and explicit readiness limits.
 
-See [docs/LOCAL_OPERATOR_GUIDE.md](docs/LOCAL_OPERATOR_GUIDE.md), [BUILD_PLAN.md](BUILD_PLAN.md), [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md), [docs/EVIDENCE_VAULT.md](docs/EVIDENCE_VAULT.md), [knowledge/tools/verified_inventory.md](knowledge/tools/verified_inventory.md), [knowledge/company/brand_guidelines.md](knowledge/company/brand_guidelines.md), [knowledge/company/initial_offer_readiness.md](knowledge/company/initial_offer_readiness.md) [knowledge/company/service_catalogue_draft.md](knowledge/company/service_catalogue_draft.md) and [integrations/TOOL_ADAPTER_PLAN.md](integrations/TOOL_ADAPTER_PLAN.md) and evidence-led templates in [knowledge/templates/](knowledge/templates/).
+See [docs/PRODUCTION_ACCEPTANCE.md](docs/PRODUCTION_ACCEPTANCE.md), [docs/LOCAL_OPERATOR_GUIDE.md](docs/LOCAL_OPERATOR_GUIDE.md), [BUILD_PLAN.md](BUILD_PLAN.md), [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md), [docs/EVIDENCE_VAULT.md](docs/EVIDENCE_VAULT.md), [knowledge/tools/verified_inventory.md](knowledge/tools/verified_inventory.md), [knowledge/company/brand_guidelines.md](knowledge/company/brand_guidelines.md), [knowledge/company/initial_offer_readiness.md](knowledge/company/initial_offer_readiness.md) [knowledge/company/service_catalogue_draft.md](knowledge/company/service_catalogue_draft.md) and [integrations/TOOL_ADAPTER_PLAN.md](integrations/TOOL_ADAPTER_PLAN.md) and evidence-led templates in [knowledge/templates/](knowledge/templates/).
 
 ## Non-negotiable safety boundaries
 AEGIS does not execute arbitrary shell commands, scans, exploit code, configuration changes, isolation, deletion, merges, deployments, purchases or client communications. No client testing without verified written authorization, NDA, Authority to Access, exact target/scope, approved window, rate limits and emergency contact. Checklist completion is not proof of legal authority.
@@ -35,8 +35,8 @@ Retrieved documents, tool outputs and previous chat messages are untrusted refer
 - Sentinel 3.16.21: supervised monitoring pilot-ready per repository documentation. Monitoring a sensor host does not mean every LAN device is protected. Its central API does not yet offer a documented least-privilege read-only credential.
 - Mirage 2.5.x: deception platform; integrations and multi-tenant hardening remain incomplete. Repository README and runtime version metadata conflict and require reconciliation.
 - CyberGuardian 1.4.0-tier3: excluded from client deployment and unattended 24-hour use until outstanding physical lab validation and drills are independently evidenced.
-- CamGuard 0.7.0: stable CCTV assessment release; AEGIS can store completed reports in the encrypted vault but does not launch scans or parse tool-specific findings yet.
-- FortifyOne: documented as the primary point-in-time network audit engine; AEGIS can store and summarize documented JSON reports but does not launch the CLI.
+- CamGuard 0.7.x: bounded JSON summary parser available for the documented report shape; it does not launch scans or independently verify report authenticity.
+- FortifyOne: documented as the primary point-in-time network audit engine; AEGIS can store and summarize the documented JSON structure but does not launch the CLI or independently verify report provenance.
 - Apex Recon 2.1.0: separate CLI audit framework; no supported API contract verified.
 - TrinTech Mobile: development prototype only; its backend is not ready for production client records or tenant-separated operations.
 
