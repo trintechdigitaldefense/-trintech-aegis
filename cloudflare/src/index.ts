@@ -193,6 +193,39 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     return json({ id, title, description, status: "open", created_at: now, updated_at: now }, 201);
   }
 
+  if (url.pathname === "/api/v1/leads" && request.method === "GET") {
+    const result = await env.DB.prepare(
+      "SELECT id, organization, service_interest, stage, created_at, updated_at FROM leads WHERE owner_sub = ? ORDER BY updated_at DESC LIMIT 100",
+    )
+      .bind(operator.sub)
+      .all();
+    return json({ leads: result.results ?? [] });
+  }
+
+  if (url.pathname === "/api/v1/leads" && request.method === "POST") {
+    if (!validMutationOrigin(request, env)) return json({ error: "invalid_origin" }, 403);
+    const body = await readJson(request, 8192);
+    if (!body) return json({ error: "invalid_or_oversized_json" }, 400);
+
+    const organization = typeof body.organization === "string" ? body.organization.trim() : "";
+    const serviceInterest = typeof body.service_interest === "string" ? body.service_interest.trim() : "";
+    if (!organization || organization.length > 120 || serviceInterest.length > 120) {
+      return json({ error: "invalid_lead_fields" }, 422);
+    }
+
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO leads (id, owner_sub, organization, service_interest, stage, created_at, updated_at) VALUES (?, ?, ?, ?, 'new', ?, ?)",
+      ).bind(id, operator.sub, organization, serviceInterest, now, now),
+      env.DB.prepare(
+        "INSERT INTO audit_events (id, actor_sub, action, object_type, object_id, occurred_at) VALUES (?, ?, 'lead.created', 'lead', ?, ?)",
+      ).bind(crypto.randomUUID(), operator.sub, id, now),
+    ]);
+    return json({ id, organization, service_interest: serviceInterest, stage: "new", created_at: now, updated_at: now }, 201);
+  }
+
   return json({ error: "not_found" }, 404);
 }
 
