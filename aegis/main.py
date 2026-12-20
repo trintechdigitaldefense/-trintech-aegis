@@ -10,7 +10,7 @@ from .approvals import create_request, list_requests, review_request
 from .authorization import assess
 from .workspace import add_memory, memories, review_memory, add_task, tasks, set_task_status, add_chat_message, chat_history, delete_conversation
 from .config import MODEL_URL, KNOWLEDGE_DIR, ROOT, API_KEY
-from .github_readonly import configured as github_configured, repository as github_repository, workflow_runs as github_workflow_runs, GitHubUnavailable
+from .business import create_lead,list_leads,update_lead,create_proposal,list_proposals,update_proposal,create_content,list_content,update_content\nfrom .github_readonly import configured as github_configured, repository as github_repository, workflow_runs as github_workflow_runs, GitHubUnavailable
 
 app=FastAPI(title="TrinTech AEGIS",version="0.2.0",
  description="Local-first TrinTech operations assistant. High-impact actions are disabled.")
@@ -53,7 +53,36 @@ class TaskStatusBody(BaseModel):
 class ReviewBody(BaseModel):
     status: str
     note: str=Field(default="",max_length=1000)
-class AuthorizationBody(BaseModel):
+
+class LeadBody(BaseModel):
+    organization: str=Field(min_length=2,max_length=160)
+    service_interest: str=Field(min_length=2,max_length=160)
+    stage: str=Field(default="new",pattern="^(new|contacted|qualified|proposal_in_progress|won|lost)$")
+    next_follow_up: str=Field(default="",max_length=40)
+    notes: str=Field(default="",max_length=2000)
+    source: str=Field(default="operator",max_length=80)
+class LeadUpdateBody(BaseModel):
+    stage: str=Field(pattern="^(new|contacted|qualified|proposal_in_progress|won|lost)$")
+    next_follow_up: str=Field(default="",max_length=40)
+    notes: str=Field(default="",max_length=2000)
+class ProposalBody(BaseModel):
+    title: str=Field(min_length=2,max_length=160)
+    service: str=Field(min_length=2,max_length=160)
+    amount_ttd: float=Field(ge=0,le=10000000)
+    lead_id: str|None=None
+    draft_text: str=Field(default="",max_length=8000)
+class ProposalUpdateBody(BaseModel):
+    status: str
+    draft_text: str|None=Field(default=None,max_length=8000)
+class ContentBody(BaseModel):
+    platform: str=Field(min_length=2,max_length=40)
+    campaign: str=Field(min_length=2,max_length=120)
+    title: str=Field(min_length=2,max_length=160)
+    content: str=Field(min_length=1,max_length=8000)
+class ContentUpdateBody(BaseModel):
+    status: str
+    content: str|None=Field(default=None,max_length=8000)
+\nclass AuthorizationBody(BaseModel):
     written_authorization: bool=False
     nda: bool=False
     authority_to_access: bool=False
@@ -227,3 +256,59 @@ def conversation_delete(conversation_id:str):
     deleted=delete_conversation(conversation_id)
     record("conversation_deleted",{"conversation_id":conversation_id,"messages_deleted":deleted})
     return {"conversation_id":conversation_id,"messages_deleted":deleted}
+
+@app.get("/api/v1/business/leads")
+def business_leads_list(limit:int=100):
+    return {"leads":list_leads(limit)}
+
+@app.post("/api/v1/business/leads")
+def business_lead_add(body:LeadBody):
+    try: result=create_lead(**body.model_dump())
+    except ValueError as exc: raise HTTPException(status_code=422,detail=str(exc))
+    record("business_lead_created",{"lead_id":result["id"],"stage":result["stage"]})
+    return result
+
+@app.patch("/api/v1/business/leads/{lead_id}")
+def business_lead_update(lead_id:str,body:LeadUpdateBody):
+    try: result=update_lead(lead_id,**body.model_dump())
+    except ValueError as exc: raise HTTPException(status_code=422,detail=str(exc))
+    if result is None: raise HTTPException(status_code=404,detail="Lead not found")
+    record("business_lead_updated",{"lead_id":lead_id,"stage":body.stage})
+    return result
+
+@app.get("/api/v1/business/proposals")
+def business_proposals_list(limit:int=100):
+    return {"proposals":list_proposals(limit)}
+
+@app.post("/api/v1/business/proposals")
+def business_proposal_add(body:ProposalBody):
+    try: result=create_proposal(**body.model_dump())
+    except ValueError as exc: raise HTTPException(status_code=422,detail=str(exc))
+    record("business_proposal_created",{"proposal_id":result["id"],"status":result["status"]})
+    return result
+
+@app.patch("/api/v1/business/proposals/{proposal_id}")
+def business_proposal_update(proposal_id:str,body:ProposalUpdateBody):
+    try: result=update_proposal(proposal_id,body.status,body.draft_text)
+    except ValueError as exc: raise HTTPException(status_code=422,detail=str(exc))
+    if result is None: raise HTTPException(status_code=404,detail="Proposal not found")
+    record("business_proposal_updated",{"proposal_id":proposal_id,"status":body.status})
+    return result
+
+@app.get("/api/v1/business/content")
+def business_content_list(limit:int=100):
+    return {"content":list_content(limit)}
+
+@app.post("/api/v1/business/content")
+def business_content_add(body:ContentBody):
+    result=create_content(**body.model_dump())
+    record("business_content_draft_created",{"content_id":result["id"],"platform":result["platform"]})
+    return result
+
+@app.patch("/api/v1/business/content/{content_id}")
+def business_content_update(content_id:str,body:ContentUpdateBody):
+    try: result=update_content(content_id,body.status,body.content)
+    except ValueError as exc: raise HTTPException(status_code=422,detail=str(exc))
+    if result is None: raise HTTPException(status_code=404,detail="Content draft not found")
+    record("business_content_updated",{"content_id":content_id,"status":body.status})
+    return result
