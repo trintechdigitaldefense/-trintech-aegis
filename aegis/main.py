@@ -244,19 +244,27 @@ def github_status():
 @app.get("/api/v1/github/repos/{repo_name}")
 def github_repo(repo_name:str):
     try:
-        return github_repository(repo_name)
+        result=github_repository(repo_name)
+        record("github_repository_read",{"repository":repo_name})
+        return result
     except ValueError as exc:
+        record("github_repository_read_rejected",{"repository":repo_name})
         raise HTTPException(status_code=403,detail=str(exc))
     except GitHubUnavailable as exc:
+        record("github_repository_read_failed",{"repository":repo_name})
         raise HTTPException(status_code=503,detail=str(exc))
 
 @app.get("/api/v1/github/repos/{repo_name}/runs")
 def github_runs(repo_name:str,limit:int=5):
     try:
-        return {"runs":github_workflow_runs(repo_name,limit)}
+        result=github_workflow_runs(repo_name,limit)
+        record("github_actions_read",{"repository":repo_name,"count":len(result)})
+        return {"runs":result}
     except ValueError as exc:
+        record("github_actions_read_rejected",{"repository":repo_name})
         raise HTTPException(status_code=403,detail=str(exc))
     except GitHubUnavailable as exc:
+        record("github_actions_read_failed",{"repository":repo_name})
         raise HTTPException(status_code=503,detail=str(exc))
 
 @app.get("/api/v1/conversations/{conversation_id}")
@@ -340,8 +348,12 @@ def business_summary_view():
 @app.get("/api/v1/github/repos/{repo_name}/pulls")
 def github_pulls(repo_name:str,limit:int=10):
     try:
-        return {"pull_requests":github_pull_requests(repo_name,limit)}
+        result=github_pull_requests(repo_name,limit)
+        record("github_pull_requests_read",{"repository":repo_name,"count":len(result)})
+        return {"pull_requests":result}
     except ValueError as exc:
+        record("github_pull_requests_read_rejected",{"repository":repo_name})
         raise HTTPException(status_code=403,detail=str(exc))
     except GitHubUnavailable as exc:
+        record("github_pull_requests_read_failed",{"repository":repo_name})
         raise HTTPException(status_code=503,detail=str(exc))
