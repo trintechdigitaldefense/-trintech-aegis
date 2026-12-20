@@ -2,7 +2,7 @@
 set -euo pipefail
 if [ -z "${PREFIX:-}" ] || [ ! -d "$PREFIX" ]; then echo "Run inside Termux."; exit 1; fi
 pkg update -y
-pkg install -y python git
+pkg install -y python git openssl-tool
 cd "$(dirname "$0")/.."
 python -m venv .venv
 source .venv/bin/activate
