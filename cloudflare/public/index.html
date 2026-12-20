@@ -58,6 +58,20 @@
           </form>
           <div id="lead-list" class="task-list"><p class="muted">Loading business records…</p></div>
         </section>
+        <section class="panel task-panel approval-panel">
+          <div class="section-heading compact"><div><h3>Approval register</h3><p>Human review and decision tracking. Nothing is executed.</p></div><span id="approval-count" class="count">0</span></div>
+          <form id="approval-form">
+            <label for="approval-title">Request title</label>
+            <input id="approval-title" name="title" maxlength="120" required autocomplete="off" placeholder="e.g. Approve internal release checklist">
+            <label for="approval-summary">Proposed action</label>
+            <textarea id="approval-summary" name="action_summary" rows="3" maxlength="1000" required placeholder="Describe what is being proposed. Do not include secrets or client-sensitive data."></textarea>
+            <label for="approval-risk">Risk note <span>(optional)</span></label>
+            <textarea id="approval-risk" name="risk_note" rows="2" maxlength="1000" placeholder="Record relevant risks or safeguards."></textarea>
+            <button type="submit">Submit for review</button>
+            <p id="approval-message" class="form-message" role="status"></p>
+          </form>
+          <div id="approval-list" class="task-list"><p class="muted">Loading approval requests…</p></div>
+        </section>
       </div>
     </section>
     <footer>
