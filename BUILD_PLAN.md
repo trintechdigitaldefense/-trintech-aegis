@@ -40,7 +40,8 @@
 ### Foundation implemented
 - Local FastAPI service and mobile-friendly dashboard.
 - Loopback-only local inference client with bounded prompt context for small models.
-- Local API key authentication, security headers, request-size limits and per-minute model request limit.
+- Local API key authentication, per-response nonce CSP, streamed API body ceilings, authenticated API request throttling and per-minute model request limit.
+- Best-effort plaintext data guard for common email, phone, credential and private IPv4 patterns in chat, memory, task, approval, lead-note and proposal fields. This is not comprehensive DLP and does not replace encryption.
 - Contextual conversation history, local deletion and operator-reviewed persistent memory.
 - Knowledge retrieval that skips symlinks, hidden/private/client directories and oversized files.
 - Task queue, approval records and authorization readiness checklist. Approval does not execute actions.
@@ -53,18 +54,22 @@
 - Encrypted evidence vault for completed JSON/Markdown/text/PDF artifacts, provenance labels and SHA-256 checks. Operator-triggered, bounded CamGuard 0.7.x and documented FortifyOne JSON summaries are read-only and never auto-fed to the model.
 - Versioned TrinTech tool inventory and source-based adapter plan.
 - Read-only Termux environment diagnostics (`scripts/doctor.py`).
-- 53 automated Python, dashboard JavaScript, safety, workspace, backup, evidence, report-parser and website tests.
-- CI Bandit static analysis, pip-audit vulnerability scanning and CycloneDX SBOM summary generation.
+- Operator-confirmed retention preview and logical expiry for chat history, encrypted evidence and encrypted backups; disabled by default and retains the newest three backups. Flash-storage secure erasure is not guaranteed.
+- Local operator runbook for device loss, incident response, backup/recovery, updates and model changes; vulnerability disclosure policy in `SECURITY.md`.
+- Immutable GitHub Actions pins, weekly Dependabot update checks, high-confidence tracked-secret scanning, Bandit, pip-audit and CycloneDX SBOM generation.
+- Last fully verified code run: 70 tests passed, one deprecation warning; subsequent secret-scanner additions are awaiting their own CI result.
 
-### Remaining before the first operator installation
-1. Finish and verify CI against the latest commit.
-2. Add retention, secure deletion and a decision on live SQLite at-rest encryption.
-3. Validate CamGuard/FortifyOne parsers against representative versioned output fixtures and independently verify report provenance; add other parsers only after stable schemas exist.
-4. Build the Sentinel read-only export path. Current central API master credentials also grant enrollment/revocation, so AEGIS must not use them as read-only credentials.
-5. Build the Mirage read-only export path. Its health-report routine refreshes local heartbeat/mesh state and is not a pure read; reconcile the README/runtime version mismatch.
-6. Extend business workflows with lead-stage editing, follow-up reminders, service catalogue controls and reporting.
-7. Add stronger request streaming limits, dependency pinning/SBOM, restore drills and an independent code/security review.
-8. Keep multi-user/client work disabled until managed OIDC/MFA, staff RBAC, tenant isolation, encrypted live storage, audit retention and recovery have been independently validated.
+### Remaining before production approval
+1. Implement and Android-validate live SQLite encryption (SQLCipher or an equivalent maintained solution), including key creation, rotation, migration and recovery. The live database is currently plaintext; no client-sensitive data is permitted.
+2. Approve retention periods for every record class and extend tested export, expiry and deletion to business records and audit data. Current manual retention covers only chat, encrypted evidence and backups, is disabled by default and is logical deletion only.
+3. Validate CamGuard/FortifyOne parsers against sanitized, versioned controlled-run fixtures; add adversarial cases and independent provenance verification. Parser acceptance is not proof of report authenticity or authorization.
+4. Build Sentinel read-only export only after a dedicated least-privilege API role and documented read-only contract exist. Do not use central master credentials that also grant enrollment/revocation.
+5. Build Mirage read-only export only after a pure read-only endpoint, version reconciliation and tenant/scope contract exist. Do not call its state-refreshing health-report routine as a read.
+6. Complete service catalogue lifecycle, follow-up reminders and export/reporting. Current follow-up dates are tracked but no scheduler or external notification is active.
+7. Generate a fully pinned, reproducible dependency lock (prefer hashes), configure repository-level secret scanning and branch protection/required checks, and obtain an independent source/security review. The connector currently cannot read or change the required repository administration settings.
+8. Execute Android/Termux drills: reboot/background suspension, storage exhaustion, model crash/restart, network loss, API-key rotation, filesystem/symlink validation and clean-device backup/restore. These cannot be certified from GitHub CI.
+9. Keep managed/multi-user/client work disabled until OIDC/MFA, staff RBAC, tenant isolation, TLS, encrypted live storage, audit retention, monitoring and disaster recovery are independently validated.
+10. Keep Sentinel/Mirage disconnected and CyberGuardian excluded from client/unattended deployment until their separate integration and physical validation gates are evidenced.
 
 ## Delivery phases
 
