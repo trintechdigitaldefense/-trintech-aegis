@@ -19,6 +19,7 @@ from .business import create_lead,list_leads,update_lead,create_proposal,list_pr
 from .website_readonly import check_website
 from .github_readonly import configured as github_configured, repository as github_repository, workflow_runs as github_workflow_runs, pull_requests as github_pull_requests, GitHubUnavailable
 from .retention import preview_retention, apply_retention
+from .data_guard import validate_plaintext, SensitiveDataError
 
 app=FastAPI(title="TrinTech AEGIS",version="0.2.0",
  description="Local-first TrinTech operations assistant. High-impact actions are disabled.")
@@ -240,6 +241,10 @@ def knowledge_index():
 @app.post("/api/v1/ask")
 def ask(body: AskBody):
     try:
+        validate_plaintext(body.question)
+    except SensitiveDataError as exc:
+        raise HTTPException(status_code=422,detail=str(exc))
+    try:
         conversation_id=str(uuid.UUID(body.conversation_id)) if body.conversation_id else str(uuid.uuid4())
     except ValueError:
         raise HTTPException(status_code=422,detail="conversation_id must be a valid UUID")
@@ -265,6 +270,10 @@ def ask(body: AskBody):
 
 @app.post("/api/v1/approvals")
 def approval(body: ApprovalBody):
+    try:
+        validate_plaintext(body.summary)
+    except SensitiveDataError as exc:
+        raise HTTPException(status_code=422,detail=str(exc))
     result=create_request(body.action_type,body.summary)
     record("approval_requested",{"request_id":result["id"],"action_type":body.action_type})
     return result
@@ -293,6 +302,10 @@ def memory_list(limit:int=50):
 
 @app.post("/api/v1/memory")
 def memory_add(body: MemoryBody):
+    try:
+        validate_plaintext(body.content)
+    except SensitiveDataError as exc:
+        raise HTTPException(status_code=422,detail=str(exc))
     result=add_memory(body.category,body.content,body.source,False)
     record("memory_proposed",{"memory_id":result["id"],"category":body.category})
     return {**result,"status":"pending_operator_review","note":"Memory is stored as unapproved reference material."}
@@ -312,6 +325,11 @@ def task_list(limit:int=50):
 
 @app.post("/api/v1/tasks")
 def task_add(body: TaskBody):
+    try:
+        validate_plaintext(body.title)
+        validate_plaintext(body.description)
+    except SensitiveDataError as exc:
+        raise HTTPException(status_code=422,detail=str(exc))
     result=add_task(body.title,body.description,body.category,body.priority)
     record("task_proposed",{"task_id":result["id"],"title":body.title})
     return result
