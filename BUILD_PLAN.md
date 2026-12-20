@@ -52,6 +52,7 @@
 - Password-encrypted SQLite backups and offline restore with pre-restore backup.
 - Encrypted evidence vault for completed JSON/Markdown/text/PDF artifacts, provenance labels and SHA-256 checks. Evidence is not automatically parsed or fed to the model.
 - Versioned TrinTech tool inventory and source-based adapter plan.
+- Read-only Termux environment diagnostics (`scripts/doctor.py`).
 - Automated Python, dashboard JavaScript, safety, workspace, backup and evidence tests.
 
 ### Remaining before the first operator installation
