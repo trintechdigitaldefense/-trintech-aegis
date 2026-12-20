@@ -14,6 +14,7 @@ AEGIS is a controlled internal assistant for TrinTech company knowledge, context
 - Local operations briefing summarizing leads, tasks, approvals, evidence and audit-chain status.
 - Business workspace for organization-level leads, follow-up dates, TT-dollar proposal drafts and marketing drafts. It intentionally has no contact-person fields.
 - Optional allowlisted read-only GitHub visibility for repository metadata, Actions runs and pull requests.
+- Read-only health probe for the TrinTech public homepage; it does not crawl or modify the website.
 - Password-encrypted SQLite backups and offline integrity-checked restore:
   - `python scripts/backup_database.py`
   - `python scripts/restore_database.py backups/FILE.aegis.enc`
