@@ -21,7 +21,7 @@ AEGIS is a controlled internal assistant for TrinTech company knowledge, context
 - Local API key authentication, browser security headers, request-size limits and local assistant rate limiting.
 - Tool inventory with source repositories, release labels, integration state and explicit readiness limits.
 
-See [BUILD_PLAN.md](BUILD_PLAN.md), [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md), [docs/EVIDENCE_VAULT.md](docs/EVIDENCE_VAULT.md), [knowledge/tools/verified_inventory.md](knowledge/tools/verified_inventory.md) and [integrations/TOOL_ADAPTER_PLAN.md](integrations/TOOL_ADAPTER_PLAN.md).
+See [docs/LOCAL_OPERATOR_GUIDE.md](docs/LOCAL_OPERATOR_GUIDE.md), [BUILD_PLAN.md](BUILD_PLAN.md), [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md), [docs/EVIDENCE_VAULT.md](docs/EVIDENCE_VAULT.md), [knowledge/tools/verified_inventory.md](knowledge/tools/verified_inventory.md) and [integrations/TOOL_ADAPTER_PLAN.md](integrations/TOOL_ADAPTER_PLAN.md).
 
 ## Non-negotiable safety boundaries
 AEGIS does not execute arbitrary shell commands, scans, exploit code, configuration changes, isolation, deletion, merges, deployments, purchases or client communications. No client testing without verified written authorization, NDA, Authority to Access, exact target/scope, approved window, rate limits and emergency contact. Checklist completion is not proof of legal authority.
