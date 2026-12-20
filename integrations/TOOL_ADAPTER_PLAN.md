@@ -33,7 +33,7 @@ No adapters are connected. AEGIS must not execute a TrinTech tool CLI by composi
 - Do not call firewall apply, SSH blocking, enrollment, key rotation or suppression mutations.
 
 ### 5. Mirage read-only evidence adapter
-- Mirage's current dashboard is authenticated and GET-only, while health reporting refreshes local heartbeat/mesh state and is not a pure read. Do not call health_report as a read adapter. First define a stable, read-only export contract and verify tenant isolation. The README version (2.5.x) and heartbeat.py metadata (2.2.0) disagree and must be reconciled.
+- Mirage's current dashboard is authenticated and GET-only, while health reporting refreshes local heartbeat/mesh state and is not a pure read. Do not call health_report as a read adapter. First define a stable, read-only export contract and verify tenant isolation. The README version (2.5.x) and health.py metadata (2.2.0) disagree and must be reconciled.
 - Import decoy events and verified evidence bundle metadata.
 - Preserve Mirage's evidence limitations: decoy interactions do not prove real account compromise or exfiltration.
 - No decoy deployment, listener exposure or configuration changes from AEGIS.
