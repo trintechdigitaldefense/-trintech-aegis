@@ -17,7 +17,7 @@
 - [x] Bandit medium-and-higher severity scan.
 - [x] pip-audit and CycloneDX SBOM generation in CI.
 - [ ] Pin runtime and development dependencies to reviewed exact versions with hashes or a reproducible lock strategy.
-- [ ] Pin third-party GitHub Actions to immutable commit SHAs and add automated update/review workflow.
+- [x] Pin third-party GitHub Actions to immutable commit SHAs and add weekly Dependabot update PRs for Actions and Python packages.
 - [ ] Add secret scanning and repository security configuration; verify branch protection/rulesets and required status checks.
 - [ ] Independent source review covering API authorization, filesystem boundaries, SQLite concurrency, prompt injection and supply-chain risks.
 
@@ -26,9 +26,9 @@
 - [x] Local API key authentication and loopback-only service/model endpoint.
 - [x] Bounded model context, retrieval filtering and no arbitrary command execution.
 - [x] Request Content-Length limits, evidence size cap, model request throttling and browser security headers.
-- [ ] Enforce streaming request-body limits when Content-Length is absent or false; add endpoint-specific concurrency and rate limits.
-- [ ] Replace inline dashboard script/style allowances with nonce/hash-based CSP where practical.
-- [ ] Add CSRF/origin protections before any cookie-authenticated or cross-origin mode is introduced.
+- [x] Enforce streamed request-body limits even when Content-Length is absent or false; add authenticated API and model-request rate limits.
+- [x] Replace inline dashboard script/style allowances with per-response nonce CSP; unsafe-inline is disabled.
+- [x] No cookie-authenticated or cross-origin mode is enabled; CSRF/origin controls remain a prerequisite before either is introduced.
 - [ ] Verify filesystem permissions and symlink/path handling on real Android shared/private storage.
 - [ ] Add an explicit operator lock/logout flow and safe API-key rotation/recovery procedure.
 
