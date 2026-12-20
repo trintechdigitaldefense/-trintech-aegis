@@ -33,6 +33,9 @@ Upload completed JSON, Markdown, text or PDF artifacts up to 5 MB. Provide sourc
 
 The reference fields are labels, not proof of authorization. Verify the source engagement documents before importing client evidence. Do not upload evidence that must be securely deleted on a schedule until retention/deletion controls are implemented.
 
+## Local diagnostics
+After installation, run `python scripts/doctor.py` to inspect the local Python/OpenSSL setup, file permissions, database location and loopback model health. It does not change settings or expose secrets.
+
 ## Database backups
 
 Create a password-protected backup:
