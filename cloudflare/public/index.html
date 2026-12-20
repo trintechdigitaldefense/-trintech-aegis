@@ -33,6 +33,12 @@
         <div><p class="eyebrow">OPERATOR CONSOLE</p><h2>My workspace</h2></div>
         <span id="operator-email" class="operator-email"></span>
       </div>
+      <section class="panel briefing-panel" aria-live="polite">
+        <div class="section-heading compact"><div><h3>Operational briefing</h3><p>A live snapshot of internal workload and pending decisions.</p></div><button id="briefing-refresh" type="button" class="secondary-button">Refresh</button></div>
+        <div id="briefing-summary" class="briefing-summary"><p class="muted">Loading operational briefing…</p></div>
+        <p id="briefing-generated" class="muted"></p>
+        <ul id="briefing-guidance" class="briefing-guidance"></ul>
+      </section>
       <div class="grid">
         <section class="panel task-panel">
           <div class="section-heading compact"><div><h3>Internal tasks</h3><p>Small, trackable pieces of work.</p></div><span id="task-count" class="count">0</span></div>
@@ -65,7 +71,8 @@
             <input id="knowledge-search" name="q" maxlength="120" autocomplete="off" placeholder="Search title, category or content">
             <button type="submit" class="secondary-button">Search knowledge</button>
           </form>
-          <form id="knowledge-form">\n            <input id="knowledge-edit-id" type="hidden" value="">
+          <form id="knowledge-form">
+            <input id="knowledge-edit-id" type="hidden" value="">
             <label for="knowledge-title">Note title</label>
             <input id="knowledge-title" maxlength="160" required autocomplete="off" placeholder="e.g. Internal incident triage checklist">
             <label for="knowledge-category">Category</label>
