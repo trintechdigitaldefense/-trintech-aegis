@@ -10,6 +10,7 @@ _PHONE=re.compile(r"(?<!\d)(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{3}\)?[\s.-]?)\d{3}[\s.
 _SECRET=re.compile(r"(?i)\b(password|passwd|api[_-]?key|secret|access[_-]?token|refresh[_-]?token|bearer)\s*[:=]\s*[^\s,;]+")
 _IPV4=re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?:/\d{1,2})?(?![\d.])")
 _PRIVATE=(ipaddress.ip_network("10.0.0.0/8"),ipaddress.ip_network("172.16.0.0/12"),ipaddress.ip_network("192.168.0.0/16"))
+_PRIVATE_KEY_MARKER="-----BEGIN "+"PRIVATE KEY-----"
 
 def validate_plaintext(value):
     if not isinstance(value,str):
@@ -18,7 +19,7 @@ def validate_plaintext(value):
         raise SensitiveDataError("Email addresses cannot be stored in plaintext AEGIS workspace fields.")
     if _PHONE.search(value):
         raise SensitiveDataError("Phone numbers cannot be stored in plaintext AEGIS workspace fields.")
-    if _SECRET.search(value) or "-----BEGIN PRIVATE KEY-----" in value:
+    if _SECRET.search(value) or _PRIVATE_KEY_MARKER in value:
         raise SensitiveDataError("Credentials and private keys cannot be stored in plaintext AEGIS workspace fields.")
     for candidate in _IPV4.findall(value):
         try:
