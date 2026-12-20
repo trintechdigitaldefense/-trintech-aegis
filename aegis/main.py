@@ -1,6 +1,7 @@
 from fastapi import FastAPI, HTTPException, Request, UploadFile, File, Form
 from fastapi.responses import JSONResponse, Response
 import secrets, uuid
+from pathlib import Path
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from .model import complete, ModelUnavailable
