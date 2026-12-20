@@ -18,14 +18,18 @@ def _connect():
       event_type TEXT NOT NULL, details_json TEXT NOT NULL,
       prev_hash TEXT NOT NULL DEFAULT '', event_hash TEXT NOT NULL DEFAULT '')""")
     columns={row["name"] for row in db.execute("PRAGMA table_info(audit_events)")}
+    migrated=False
     if "prev_hash" not in columns:
         db.execute("ALTER TABLE audit_events ADD COLUMN prev_hash TEXT NOT NULL DEFAULT ''")
+        migrated=True
     if "event_hash" not in columns:
         db.execute("ALTER TABLE audit_events ADD COLUMN event_hash TEXT NOT NULL DEFAULT ''")
+        migrated=True
     db.execute("CREATE TABLE IF NOT EXISTS audit_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL)")
     version=db.execute("SELECT value FROM audit_meta WHERE key='hash_chain_version'").fetchone()
     if version is None:
-        _backfill_if_needed(db)
+        if migrated:
+            _backfill_if_needed(db)
         db.execute("INSERT INTO audit_meta(key,value) VALUES('hash_chain_version','1')")
     return db
 
