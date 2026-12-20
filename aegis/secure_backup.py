@@ -58,7 +58,7 @@ def encrypt_payload(payload,password):
     if not encrypted.startswith(b"Salted__") or len(encrypted)<32:
         raise BackupError("Unexpected OpenSSL encrypted output.")
     salt=encrypted[8:16]
-    mac_key=hashlib.pbkdf2_hmac("sha256",password.encode("utf-8"),salt,ITERATIONS,dklen=32)
+    mac_key=hashlib.pbkdf2_hmac("sha256",password.encode("utf-8"),salt+b"AEGIS-HMAC-SHA256-v1",ITERATIONS,dklen=32)
     tag=hmac.new(mac_key,MAGIC+encrypted,hashlib.sha256).digest()
     return MAGIC+tag+encrypted
 
