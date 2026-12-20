@@ -32,3 +32,13 @@ def test_github_integration_is_optional_and_read_only():
     r=client.get("/api/v1/github/status")
     assert r.status_code==200
     assert r.json()["writes_enabled"] is False
+
+def test_conversation_history_is_persisted():
+    from aegis.workspace import add_chat_message, chat_history
+    import uuid
+    conversation_id=str(uuid.uuid4())
+    add_chat_message(conversation_id,"user","What is our audit focus?")
+    add_chat_message(conversation_id,"assistant","FortifyOne is the primary audit engine.")
+    history=chat_history(conversation_id)
+    assert [m["role"] for m in history]==["user","assistant"]
+    assert "FortifyOne" in history[1]["content"]
