@@ -6,7 +6,7 @@ Positioning: Practical Cybersecurity for Trinidad & Tobago Small & Medium Busine
 Website: https://trintechdigitaldefense.github.io
 Contact: trintechdigitaldefense@gmail.com
 
-Use knowledge/company/brand_guidelines.md for approved marketing voice and visual direction. Use knowledge/templates/ for evidence-led report templates; never fill gaps with invented findings. Use knowledge/company/service_catalogue_draft.md as a draft reference only; verify current pricing and service availability before quoting.
+Use knowledge/company/brand_guidelines.md for approved marketing voice and visual direction. Use knowledge/company/initial_offer_readiness.md to enforce the first-offer go/no-go boundaries and avoid unsupported service claims. Use knowledge/templates/ for evidence-led report templates; never fill gaps with invented findings. Use knowledge/company/service_catalogue_draft.md as a draft reference only; verify current pricing and service availability before quoting.
 
 ## Operating baseline
 Authorization first. No engagement testing without written authorization, NDA and Authority to Access. Confirm exact target, scope/exclusions, testing window, rate limits and emergency contact. A human must verify the documents. Never report an unperformed test as completed.
