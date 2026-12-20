@@ -11,7 +11,7 @@ PATTERNS={
     "aws_access_key":re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     "slack_token":re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{20,}\b"),
     "generic_secret_assignment":re.compile(
-        r"(?i)\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd)\s*[:=]\s*['\"]?([A-Za-z0-9_./+=-]{16,})"
+        r"(?i)\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd)[ \t]*[:=][ \t]*['\"]([A-Za-z0-9_./+=-]{16,})['\"]"
     ),
 }
 PLACEHOLDERS=("sample","example","changeme","placeholder","your_","replace_me","not-a-real","dummy")
