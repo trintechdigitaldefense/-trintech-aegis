@@ -37,7 +37,8 @@ footer{color:var(--muted);padding:22px 0;text-align:center}
 <footer>TrinTech AEGIS • Local-first • Human-approved operations</footer>
 </main>
 <script>
-let conversationId=sessionStorage.getItem('aegisConversation')||null;\nconst apiKey=sessionStorage.getItem('aegisKey')||prompt('Enter your local AEGIS API key');if(apiKey)sessionStorage.setItem('aegisKey',apiKey);
+let conversationId=sessionStorage.getItem('aegisConversation')||null;
+const apiKey=sessionStorage.getItem('aegisKey')||prompt('Enter your local AEGIS API key');if(apiKey)sessionStorage.setItem('aegisKey',apiKey);
 async function api(path,opts={}){const r=await fetch('/api/v1'+path,{...opts,headers:{'Content-Type':'application/json','Authorization':'Bearer '+(apiKey||''),...(opts.headers||{})}});if(!r.ok)throw Error(await r.text());return r.json()}
 async function loadHealth(){try{const h=await fetch('/health').then(r=>r.json());document.getElementById('health').textContent=h.status.toUpperCase()}catch{document.getElementById('health').textContent='OFFLINE'}}
 async function loadTools(){try{const d=await api('/tools');document.getElementById('integrations').textContent=d.tools.filter(x=>x.live_connection).length+' connected';document.getElementById('tools').innerHTML=d.tools.map(x=>'<p><b>'+esc(x.name)+'</b><br><small>'+esc(x.status.replaceAll('_',' '))+'</small></p>').join('')}catch(e){document.getElementById('tools').textContent=e.message}}
