@@ -1,18 +1,11 @@
 """Persistent local workspace for AEGIS. No client data is stored by default."""
-import json, sqlite3, uuid, os
+import json, uuid
 from datetime import datetime, timezone
 from .config import DATABASE
+from .database import connect as open_database
 
 def connect():
-    DATABASE.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    try: os.chmod(DATABASE.parent,0o700)
-    except OSError: pass
-    db=sqlite3.connect(DATABASE)
-    try: os.chmod(DATABASE,0o600)
-    except OSError: pass
-    db.row_factory=sqlite3.Row
-    db.execute("PRAGMA journal_mode=WAL")
-    db.execute("PRAGMA foreign_keys=ON")
+    db = open_database(DATABASE)
     db.executescript("""
     CREATE TABLE IF NOT EXISTS memories(
       id TEXT PRIMARY KEY, created_at TEXT NOT NULL, category TEXT NOT NULL,
