@@ -42,7 +42,10 @@ def import_evidence(source_tool,version,engagement_reference,authorization_refer
       "engagement_reference":engagement_reference[:160],"authorization_reference":authorization_reference[:160],
       "scope_summary":scope_summary[:2000],"filename":safe_name[:180],"media_type":detected_media,
       "sha256":digest,"content_b64":base64.b64encode(content).decode("ascii")}
-    encrypted=encrypt_payload(json.dumps(envelope,ensure_ascii=False).encode("utf-8"),password)
+    try:
+        encrypted=encrypt_payload(json.dumps(envelope,ensure_ascii=False).encode("utf-8"),password)
+    except BackupError as exc:
+        raise EvidenceError(str(exc)) from exc
     EVIDENCE_DIR.mkdir(parents=True,exist_ok=True,mode=0o700)
     try: os.chmod(EVIDENCE_DIR,0o700)
     except OSError: pass
