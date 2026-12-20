@@ -50,7 +50,26 @@ def test_shared_connection_rejects_symlink_database(tmp_path, monkeypatch):
     except (OSError, NotImplementedError):
         pytest.skip("Symlinks unavailable on this runner")
 
-    monkeypatch.setattr(database, "ROOT", root)
     monkeypatch.setattr(database, "DATABASE", link)
     with pytest.raises(RuntimeError, match="symbolic link"):
         database.connect()
+
+
+def test_production_database_connections_use_shared_boundary():
+    import ast
+    from pathlib import Path
+
+    root = Path(__file__).parents[1]
+    violations = []
+    for directory in (root / "aegis", root / "scripts"):
+        for source_path in directory.rglob("*.py"):
+            if source_path == root / "aegis" / "database.py":
+                continue
+            tree = ast.parse(source_path.read_text(encoding="utf-8"), filename=str(source_path))
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+                    continue
+                owner = node.func.value
+                if node.func.attr == "connect" and isinstance(owner, ast.Name) and owner.id == "sqlite3":
+                    violations.append(f"{source_path.relative_to(root)}:{node.lineno}")
+    assert violations == [], "Direct sqlite3 connections bypass aegis/database.py: " + ", ".join(violations)
