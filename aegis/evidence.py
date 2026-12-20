@@ -1,0 +1,88 @@
+"""Encrypted, provenance-labelled evidence vault. Imported content is never auto-fed to the model."""
+import base64, hashlib, json, os, uuid
+from pathlib import Path
+from .config import ROOT
+from .workspace import connect, now
+from .secure_backup import encrypt_payload, decrypt_payload, BackupError
+
+EVIDENCE_DIR=ROOT/"reports"/"evidence"
+MAX_EVIDENCE_BYTES=5*1024*1024
+ALLOWED_TOOLS={"Sentinel","Mirage","CyberGuardian","CamGuard","FortifyOne","Apex Recon"}
+ALLOWED_EXTENSIONS={".json",".md",".txt",".pdf"}
+
+class EvidenceError(ValueError):
+    pass
+
+def import_evidence(source_tool,version,engagement_reference,authorization_reference,scope_summary,filename,media_type,content,password):
+    if source_tool not in ALLOWED_TOOLS:
+        raise EvidenceError("Unknown TrinTech source tool.")
+    if not all(isinstance(x,str) and x.strip() for x in (version,engagement_reference,authorization_reference,scope_summary,filename)):
+        raise EvidenceError("Version, engagement reference, authorization reference, scope and filename are required.")
+    if not content or len(content)>MAX_EVIDENCE_BYTES:
+        raise EvidenceError("Evidence must be between 1 byte and 5 MB.")
+    safe_name=Path(filename).name
+    suffix=Path(safe_name).suffix.lower()
+    if suffix not in ALLOWED_EXTENSIONS:
+        raise EvidenceError("Only JSON, Markdown, text and PDF evidence files are accepted.")
+    if suffix==".json":
+        try:
+            parsed=json.loads(content.decode("utf-8"))
+            if not isinstance(parsed,dict): raise ValueError("JSON root must be an object")
+        except (UnicodeDecodeError,ValueError) as exc:
+            raise EvidenceError("JSON evidence must be a valid UTF-8 object.") from exc
+    elif suffix in {".md",".txt"}:
+        try: content.decode("utf-8")
+        except UnicodeDecodeError as exc: raise EvidenceError("Text evidence must be UTF-8.") from exc
+    elif suffix==".pdf" and not content.startswith(b"%PDF-"):
+        raise EvidenceError("PDF signature is invalid.")
+    evidence_id=str(uuid.uuid4())
+    digest=hashlib.sha256(content).hexdigest()
+    envelope={"id":evidence_id,"source_tool":source_tool,"version":version[:80],
+      "engagement_reference":engagement_reference[:160],"authorization_reference":authorization_reference[:160],
+      "scope_summary":scope_summary[:2000],"filename":safe_name[:180],"media_type":media_type[:120],
+      "sha256":digest,"content_b64":base64.b64encode(content).decode("ascii")}
+    encrypted=encrypt_payload(json.dumps(envelope,ensure_ascii=False).encode("utf-8"),password)
+    EVIDENCE_DIR.mkdir(parents=True,exist_ok=True,mode=0o700)
+    try: os.chmod(EVIDENCE_DIR,0o700)
+    except OSError: pass
+    path=EVIDENCE_DIR/(evidence_id+".aegis.enc")
+    fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+    with os.fdopen(fd,"wb") as output:
+        output.write(encrypted); output.flush(); os.fsync(output.fileno())
+    try:
+        with connect() as db:
+            db.execute("INSERT INTO evidence_records(id,imported_at,source_tool,sha256,size_bytes,stored_name) VALUES(?,?,?,?,?,?)",
+              (evidence_id,now(),source_tool,digest,len(content),path.name))
+    except Exception:
+        try: path.unlink()
+        except OSError: pass
+        raise
+    return {"id":evidence_id,"source_tool":source_tool,"sha256":digest,"size_bytes":len(content),
+      "encrypted":True,"auto_ingested":False,"note":"Evidence is encrypted at rest and is not automatically sent to the AI model."}
+
+def list_evidence(limit=100):
+    with connect() as db:
+        rows=db.execute("SELECT id,imported_at,source_tool,sha256,size_bytes FROM evidence_records ORDER BY imported_at DESC LIMIT ?",
+          (max(1,min(int(limit),200)),)).fetchall()
+    return [dict(r) for r in rows]
+
+def decrypt_evidence(evidence_id,password):
+    with connect() as db:
+        row=db.execute("SELECT stored_name,sha256 FROM evidence_records WHERE id=?",(evidence_id,)).fetchone()
+    if not row: return None
+    path=EVIDENCE_DIR/row["stored_name"]
+    try:
+        resolved=path.resolve(strict=True)
+        if not resolved.is_relative_to(EVIDENCE_DIR.resolve()) or resolved.is_symlink():
+            raise EvidenceError("Evidence path failed validation.")
+        blob=resolved.read_bytes()
+        raw=decrypt_payload(blob,password)
+        envelope=json.loads(raw.decode("utf-8"))
+        content=base64.b64decode(envelope["content_b64"],validate=True)
+        digest=hashlib.sha256(content).hexdigest()
+        if digest!=row["sha256"] or digest!=envelope["sha256"]:
+            raise EvidenceError("Evidence integrity hash does not match.")
+        return {"metadata":envelope,"content":content}
+    except (OSError,ValueError,KeyError,UnicodeDecodeError,BackupError,json.JSONDecodeError) as exc:
+        if isinstance(exc,EvidenceError): raise
+        raise EvidenceError("Evidence could not be authenticated or decoded.") from exc
