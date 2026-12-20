@@ -2,6 +2,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 
 interface Env {
   DB: D1Database;
+  ASSETS: Fetcher;
   ACCESS_TEAM_DOMAIN: string;
   ACCESS_AUD: string;
   OPERATOR_EMAIL: string;
@@ -208,6 +209,17 @@ export default {
         return json({ error: "internal_error" }, 500);
       }
     }
-    return json({ error: "not_found" }, 404);
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return json({ error: "method_not_allowed" }, 405);
+    }
+    const asset = await env.ASSETS.fetch(request);
+    const headers = new Headers(asset.headers);
+    headers.set("content-security-policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+    headers.set("x-content-type-options", "nosniff");
+    headers.set("x-frame-options", "DENY");
+    headers.set("referrer-policy", "no-referrer");
+    headers.set("permissions-policy", "camera=(), microphone=(), geolocation=()");
+    headers.set("cache-control", "no-store");
+    return new Response(asset.body, { status: asset.status, statusText: asset.statusText, headers });
   },
 };
