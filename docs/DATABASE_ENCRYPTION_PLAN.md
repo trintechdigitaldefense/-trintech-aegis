@@ -81,3 +81,22 @@ Do not mark this work complete until all of the following are true:
 - [ ] Production acceptance checklist updated with exact tested commit and evidence.
 
 Until then, the application remains a non-sensitive internal prototype. File permissions, Android device encryption, encrypted backups and encrypted evidence are not substitutes for live database encryption.
+
+## Driver research checkpoint (2026-12-20)
+
+No driver has been approved for production use yet. The following candidates were reviewed to avoid selecting a package based on its name alone:
+
+- **Reject `pysqlcipher3` for a new deployment.** Its upstream project explicitly says it is no longer actively maintained and warns that security vulnerabilities may exist. The PyPI release history also shows an old latest release. Sources: https://github.com/rigglemania/pysqlcipher3 and https://pypi.org/project/pysqlcipher3/
+- **Investigate `sqlcipher3` as a Python candidate, not an approved dependency.** Its upstream project describes a self-contained SQLCipher-linked wheel and a source-build path. That does not establish that a compatible wheel exists for the exact Android/Termux Python ABI or that its source build succeeds in Termux. The exact Termux build, cryptographic configuration, version metadata and runtime behavior must be tested before adoption. Sources: https://github.com/coleifer/sqlcipher3 and https://pypi.org/project/sqlcipher3/0.6.3/
+- **Do not substitute the Android Java library for a Python driver.** The official SQLCipher Android project documents an Android AAR / Java / AndroidX integration and Android ABI support. It is a valid option for a future native Android application, but it is not by itself a drop-in DB-API driver for this Python/FastAPI application running inside Termux. Source: https://github.com/sqlcipher/sqlcipher-android
+
+### Next engineering spike
+
+1. On a disposable Termux test environment only, record Android ABI, Termux version, Python version, compiler/toolchain versions and available storage.
+2. Attempt a pinned `sqlcipher3` source build in an isolated environment. Do not install it into the active AEGIS environment or change runtime requirements during this spike.
+3. Confirm the resulting extension is linked to SQLCipher, not ordinary SQLite. Record SQLCipher and SQLite versions and the compile options; verify the cipher provider and KDF settings using supported SQLCipher diagnostics.
+4. Create a disposable encrypted database, then prove that ordinary `sqlite3` cannot read its schema or seeded canary values, while the SQLCipher driver can. Repeat with a wrong key.
+5. Test WAL creation/checkpoint and a process restart. Inspect the main database and WAL for plaintext schema/canary leakage.
+6. If the build or runtime proof fails, stop and evaluate a small native Android/Java database service boundary rather than weakening the encryption requirement.
+
+This is a research checkpoint, not a completed implementation or a claim of Android compatibility. No live AEGIS database has been migrated, no encryption dependency has been added, and no phone/device test has been performed.
