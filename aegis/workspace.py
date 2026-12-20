@@ -20,6 +20,10 @@ def connect():
     CREATE TABLE IF NOT EXISTS approvals(
       id TEXT PRIMARY KEY, created_at TEXT NOT NULL, action_type TEXT NOT NULL,
       summary TEXT NOT NULL, status TEXT NOT NULL, reviewer_note TEXT DEFAULT '');
+    CREATE TABLE IF NOT EXISTS chat_messages(
+      id INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id TEXT NOT NULL,
+      created_at TEXT NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS idx_chat_conversation ON chat_messages(conversation_id,id);
     """)
     return db
 
@@ -65,3 +69,16 @@ def review_memory(memory_id, approved):
         if not cur.rowcount: return None
         row=db.execute("SELECT id,created_at,category,content,source,approved FROM memories WHERE id=?",(memory_id,)).fetchone()
     return dict(row)
+
+def add_chat_message(conversation_id, role, content):
+    if role not in {"user","assistant"}:
+        raise ValueError("Invalid chat role")
+    with connect() as db:
+        db.execute("INSERT INTO chat_messages(conversation_id,created_at,role,content) VALUES(?,?,?,?)",
+          (conversation_id,now(),role,content[:12000]))
+
+def chat_history(conversation_id, limit=8):
+    with connect() as db:
+        rows=db.execute("SELECT role,content FROM chat_messages WHERE conversation_id=? ORDER BY id DESC LIMIT ?",
+          (conversation_id,max(1,min(limit,20)))).fetchall()
+    return [dict(row) for row in reversed(rows)]
