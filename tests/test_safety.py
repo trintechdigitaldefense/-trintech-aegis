@@ -42,3 +42,18 @@ def test_api_adds_security_headers():
 def test_api_rejects_oversized_declared_body():
     response=client.post("/api/v1/ask",headers={"Content-Length":"1000001"},content="{}")
     assert response.status_code==413
+
+def test_github_pull_request_adapter_is_read_only_and_allowlisted(monkeypatch):
+    from aegis import github_readonly
+    monkeypatch.setattr(github_readonly,"_get",lambda path:[{
+      "number":4,"title":"Add safe integration","state":"open","draft":True,
+      "merged_at":None,"updated_at":"2026-12-20T00:00:00Z","html_url":"https://github.com/example/repo/pull/4",
+      "base":{"ref":"main"},"head":{"ref":"feature"}
+    }])
+    result=github_readonly.pull_requests("-trintech-aegis",5)
+    assert result[0]["number"]==4 and result[0]["draft"] is True
+    try:
+        github_readonly.pull_requests("../outside",5)
+        assert False,"non-allowlisted repository should be rejected"
+    except ValueError:
+        pass
