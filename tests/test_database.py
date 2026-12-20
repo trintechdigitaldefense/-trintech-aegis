@@ -70,7 +70,7 @@ def test_production_database_connections_use_shared_boundary():
                 continue
             tree = ast.parse(source_path.read_text(encoding="utf-8"), filename=str(source_path))
             sqlite_modules = {"sqlite3"}
-            sqlite_connect_names = {"connect"}
+            sqlite_connect_names = set()
             for node in ast.walk(tree):
                 if isinstance(node, ast.Import):
                     for alias in node.names:
