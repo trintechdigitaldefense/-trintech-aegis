@@ -70,7 +70,7 @@ def decrypt_payload(blob,password):
     if not encrypted.startswith(b"Salted__") or len(encrypted)<32:
         raise BackupError("Backup envelope is malformed.")
     salt=encrypted[8:16]
-    mac_key=hashlib.pbkdf2_hmac("sha256",password.encode("utf-8"),salt,ITERATIONS,dklen=32)
+    mac_key=hashlib.pbkdf2_hmac("sha256",password.encode("utf-8"),salt+b"AEGIS-HMAC-SHA256-v1",ITERATIONS,dklen=32)
     expected=hmac.new(mac_key,MAGIC+encrypted,hashlib.sha256).digest()
     if not hmac.compare_digest(tag,expected):
         raise BackupError("Backup authentication failed. Password may be wrong or file altered.")
