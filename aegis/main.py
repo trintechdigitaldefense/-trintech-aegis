@@ -27,12 +27,30 @@ proposed internal tasks. Do not claim an action was performed unless an audited 
 
 @app.middleware("http")
 async def require_local_api_key(request: Request, call_next):
-    if request.url.path.startswith("/api/"):
+    length=request.headers.get("content-length")
+    if length:
+        try:
+            if int(length)>1_000_000:
+                response=JSONResponse(status_code=413,content={"detail":"Request body exceeds the 1 MB limit."})
+            else:
+                response=None
+        except ValueError:
+            response=JSONResponse(status_code=400,content={"detail":"Invalid Content-Length header."})
+    else:
+        response=None
+    if response is None and request.url.path.startswith("/api/"):
         if not API_KEY:
-            return JSONResponse(status_code=503,content={"detail":"AEGIS_API_KEY is not configured. Run the installer again or configure .env."})
-        if not secrets.compare_digest(request.headers.get("authorization") or "", "Bearer " + API_KEY):
-            return JSONResponse(status_code=401,content={"detail":"A valid local AEGIS API key is required."})
-    return await call_next(request)
+            response=JSONResponse(status_code=503,content={"detail":"AEGIS_API_KEY is not configured. Run the installer again or configure .env."})
+        elif not secrets.compare_digest(request.headers.get("authorization") or "", "Bearer " + API_KEY):
+            response=JSONResponse(status_code=401,content={"detail":"A valid local AEGIS API key is required."})
+    if response is None:
+        response=await call_next(request)
+    response.headers["X-Content-Type-Options"]="nosniff"
+    response.headers["X-Frame-Options"]="DENY"
+    response.headers["Referrer-Policy"]="no-referrer"
+    response.headers["Content-Security-Policy"]="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+    response.headers["Cache-Control"]="no-store"
+    return response
 
 class AskBody(BaseModel):
     question: str=Field(min_length=2,max_length=2000)
