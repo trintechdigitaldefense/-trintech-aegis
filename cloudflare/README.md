@@ -30,7 +30,7 @@ Do not deploy until the Access application and Worker variables are correctly co
 - `POST /api/v1/tasks`: create a bounded internal task and audit event.\n- `GET /api/v1/leads`: list up to 100 organisation-level business records.\n- `POST /api/v1/leads`: create an organisation-level business record and audit event.
 - `GET /api/v1/approvals`: list approval requests.
 - `POST /api/v1/approvals`: create a pending human-review record.
-- `POST /api/v1/approvals/{id}/decision`: record an operator's approval or rejection. This records a decision only; it never executes the described action.\n- `GET /api/v1/knowledge?q=...`: search the authenticated operator's knowledge notes by title, category or body.\n- `POST /api/v1/knowledge`: create an operator-owned internal knowledge note and audit event (12,000-character body limit).
+- `POST /api/v1/approvals/{id}/decision`: record an operator's approval or rejection. This records a decision only; it never executes the described action.\n- `GET /api/v1/knowledge?q=...`: search the authenticated operator's knowledge notes by title, category or body.\n- `GET /api/v1/knowledge/{id}`: read a full note owned by the authenticated operator.\n- `POST /api/v1/knowledge`: create an operator-owned internal knowledge note and audit event (12,000-character body limit).
 
 Mutating requests require an exact `Origin` match to `APP_ORIGIN`. All API routes require a valid Cloudflare Access JWT with matching issuer, audience, RS256 signature, email claim matching the exact operator allowlist.
 
