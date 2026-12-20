@@ -76,9 +76,9 @@ def verify_chain():
     with _connect() as db:
         rows=db.execute("SELECT id,created_at,event_type,details_json,prev_hash,event_hash FROM audit_events ORDER BY id").fetchall()
     previous=ZERO_HASH
-    for row in rows:
+    for index,row in enumerate(rows,1):
         expected=_hash_event(row["id"],row["created_at"],row["event_type"],row["details_json"],previous)
         if row["prev_hash"]!=previous or row["event_hash"]!=expected:
-            return {"verified":False,"events_checked":row["id"]-1,"first_invalid_event":row["id"]}
+            return {"verified":False,"events_checked":index-1,"first_invalid_event":row["id"]}
         previous=expected
     return {"verified":True,"events_checked":len(rows),"first_invalid_event":None}
