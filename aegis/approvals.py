@@ -1,4 +1,5 @@
-import sqlite3, uuid, os
+import uuid, os
+from .database import connect as open_database
 from datetime import datetime, timezone
 from .config import DATABASE
 
@@ -12,7 +13,7 @@ def create_request(action_type, summary):
     try: os.chmod(DATABASE.parent,0o700)
     except OSError: pass
     request_id=str(uuid.uuid4())
-    with sqlite3.connect(DATABASE) as db:
+    with open_database(DATABASE) as db:
         try: os.chmod(DATABASE,0o600)
         except OSError: pass
         _init(db)
@@ -21,7 +22,7 @@ def create_request(action_type, summary):
     return {"id":request_id,"status":"pending","execution":"disabled"}
 
 def list_requests(limit=50):
-    with sqlite3.connect(DATABASE) as db:
+    with open_database(DATABASE) as db:
         try: os.chmod(DATABASE,0o600)
         except OSError: pass
         db.row_factory=sqlite3.Row
@@ -32,7 +33,7 @@ def list_requests(limit=50):
 def review_request(request_id,status,note=""):
     if status not in {"approved_for_separate_human_execution","rejected"}:
         raise ValueError("Invalid review status")
-    with sqlite3.connect(DATABASE) as db:
+    with open_database(DATABASE) as db:
         try: os.chmod(DATABASE,0o600)
         except OSError: pass
         _init(db)
