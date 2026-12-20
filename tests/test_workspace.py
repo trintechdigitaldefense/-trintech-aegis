@@ -100,3 +100,19 @@ def test_business_records_do_not_accept_contact_fields():
     })
     assert lead.status_code==200
     assert "email" not in lead.json()
+
+def test_business_follow_up_date_must_be_iso_format():
+    bad=client.post("/api/v1/business/leads",json={
+      "organization":"Bad Date Ltd","service_interest":"Audit","next_follow_up":"next Tuesday"
+    })
+    assert bad.status_code==422
+    good=client.post("/api/v1/business/leads",json={
+      "organization":"Date Check Ltd","service_interest":"Audit","next_follow_up":"2026-12-25"
+    })
+    assert good.status_code==200
+
+def test_business_summary_reports_pipeline_counts():
+    r=client.get("/api/v1/business/summary")
+    assert r.status_code==200
+    data=r.json()
+    assert {"leads_total","leads_open","follow_ups_due","proposals_total","content_drafts_pending","as_of"} <= set(data)
