@@ -15,6 +15,8 @@ jobs:
           python-version: "3.11"
       - run: pip install -r requirements-dev.txt
       - run: python -m pytest -q
+      - name: Scan tracked files for high-confidence secrets
+        run: python scripts/secret_scan.py
       - name: Run Bandit security analysis
         run: bandit -q -r aegis scripts --severity-level medium
       - name: Audit Python dependencies and generate CycloneDX SBOM
