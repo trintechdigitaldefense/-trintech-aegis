@@ -1,4 +1,4 @@
-from io import BytesIO
+from urllib.error import HTTPError
 from email.message import Message
 from aegis import website_readonly
 
@@ -12,16 +12,21 @@ class FakeResponse:
     def read(self,n=-1):return self._body[:n]
 
 def test_website_probe_reports_only_allowlisted_site(monkeypatch):
-    monkeypatch.setattr(website_readonly,"urlopen",lambda request,timeout:FakeResponse(website_readonly.SITE_URL))
+    class Opener:
+        def open(self,request,timeout): return FakeResponse(website_readonly.SITE_URL)
+    monkeypatch.setattr(website_readonly,"build_opener",lambda handler:Opener())
     result=website_readonly.check_website()
     assert result["status"]=="online"
     assert result["title"]=="TrinTech"
     assert result["links_found"]==1
 
-def test_website_probe_blocks_external_redirect(monkeypatch):
-    monkeypatch.setattr(website_readonly,"urlopen",lambda request,timeout:FakeResponse("https://example.com/"))
+def test_website_probe_blocks_redirect_without_following_it(monkeypatch):
+    class Opener:
+        def open(self,request,timeout):
+            raise HTTPError("https://example.com/",302,"Redirect",{},None)
+    monkeypatch.setattr(website_readonly,"build_opener",lambda handler:Opener())
     result=website_readonly.check_website()
-    assert result["status"]=="blocked_redirect"
+    assert result["status"]=="redirect_blocked"
 
 def test_website_status_api_uses_fixed_health_probe(monkeypatch):
     from fastapi.testclient import TestClient
