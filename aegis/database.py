@@ -14,6 +14,16 @@ from .config import DATABASE
 DatabaseError = sqlite3.DatabaseError
 
 
+class ClosingConnection(sqlite3.Connection):
+    """SQLite connection that closes after a with-block, unlike sqlite3's default."""
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        try:
+            return super().__exit__(exc_type, exc_value, traceback)
+        finally:
+            self.close()
+
+
 def connect(path=None):
     """Open a database through the one configured driver boundary.
 
@@ -22,7 +32,7 @@ def connect(path=None):
     """
     target = Path(path) if path is not None and str(path) != ":memory:" else path
     if target == ":memory:":
-        db = sqlite3.connect(":memory:", timeout=30)
+        db = sqlite3.connect(":memory:", timeout=30, factory=ClosingConnection)
     else:
         target = Path(target or DATABASE)
         if target.is_symlink():
@@ -32,7 +42,7 @@ def connect(path=None):
             os.chmod(target.parent, 0o700)
         except OSError:
             pass
-        db = sqlite3.connect(target, timeout=30)
+        db = sqlite3.connect(target, timeout=30, factory=ClosingConnection)
         try:
             os.chmod(target, 0o600)
         except OSError:
