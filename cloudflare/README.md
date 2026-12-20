@@ -52,7 +52,7 @@ npm test
 npm run typecheck
 ```
 
-The current automated Worker tests cover health and static-response security headers, fail-closed missing configuration, unauthenticated API rejection, acceptance of a correctly signed RS256 Access JWT, rejection of a validly signed JWT for a non-allowlisted email, and an assertion that task reads bind the authenticated operator subject in the SQL ownership predicate. The D1 layer in these unit tests is a lightweight fake, not a real D1/SQLite integration environment. Cross-operator tests for every resource type, approval/audit batch atomicity against real D1, and deployed Access integration remain release gates.
+The automated Worker tests include two layers. Worker request tests cover health and static-response security headers, fail-closed missing configuration, unauthenticated API rejection, signed RS256 Access JWT acceptance, non-allowlisted identity rejection, and operator-scoped read-query assertions using a lightweight fake D1 binding. Separate Workers Vitest integration tests run against the local Workers runtime and D1 SQLite implementation, apply the repository's four migrations, verify the expected schema and operator-separated task/lead queries, exercise approval/audit batch semantics, and check a schema constraint. These D1 tests currently exercise SQL and batch behaviour directly; they do not yet drive every authenticated HTTP route through D1, test all write paths against D1, or replace deployed Cloudflare Access and production staging acceptance.
 
 
 Use a local D1 database and test Access JWT verification in a controlled test harness. Do not disable authentication in a deployed environment. The current implementation intentionally fails closed when identity variables are missing.
