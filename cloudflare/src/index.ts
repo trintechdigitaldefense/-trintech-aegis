@@ -228,10 +228,10 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
 
   if (url.pathname === "/api/v1/knowledge" && request.method === "GET") {
     const query = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
-    const pattern = `%${query.replace(/[\\\\%_]/g, "\\\\  if (url.pathname === "/api/v1/approvals" && request.method === "GET") {")}%`;
+    const pattern = `%${query}%`;
     const result = await env.DB.prepare(
       query
-        ? "SELECT id, title, category, substr(body, 1, 500) AS preview, created_at, updated_at FROM knowledge_items WHERE owner_sub = ? AND (title LIKE ? ESCAPE '\\\\' OR category LIKE ? ESCAPE '\\\\' OR body LIKE ? ESCAPE '\\\\') ORDER BY updated_at DESC LIMIT 100"
+        ? "SELECT id, title, category, substr(body, 1, 500) AS preview, created_at, updated_at FROM knowledge_items WHERE owner_sub = ? AND (title LIKE ? OR category LIKE ? OR body LIKE ?) ORDER BY updated_at DESC LIMIT 100"
         : "SELECT id, title, category, substr(body, 1, 500) AS preview, created_at, updated_at FROM knowledge_items WHERE owner_sub = ? ORDER BY updated_at DESC LIMIT 100",
     ).bind(...(query ? [operator.sub, pattern, pattern, pattern] : [operator.sub])).all();
     return json({ items: result.results ?? [] });
