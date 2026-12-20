@@ -51,4 +51,4 @@ A local fine-grained token is required; the ChatGPT GitHub connection does not a
 ## Status
 **Early operational prototype, not production-ready and not ready for sensitive client data.** The live SQLite database is not application-encrypted at rest. Business workspace intentionally omits personal contact fields; do not put personal or sensitive client data in free-text notes. Authentication is single local API-key access, not staff RBAC. Retention and secure deletion, live database encryption, tool-specific report parsers, Sentinel/Mirage read-only adapters, managed deployment, operational drills and independent security review remain required before multi-user or client use.
 
-Passing CI validates automated tests only; it is not production acceptance.
+CI runs automated tests, pip-audit and generates a CycloneDX SBOM summary. Runtime dependencies are separated from development dependencies. Passing CI validates these checks only; it is not production acceptance.
