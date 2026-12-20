@@ -22,6 +22,9 @@ Tasks are internal proposals. Approval records document review only. Marking an 
 ### Authorization readiness
 The checklist checks for required fields only. It does not validate documents, signatures, ownership or legal authority. Human review remains mandatory.
 
+### Website status
+The dashboard can perform a read-only GET health check of the fixed TrinTech public homepage. It reports HTTP status, response time, page title and link count. It does not crawl links, submit forms or modify website content.
+
 ### GitHub visibility
 The optional local integration requires a fine-grained token. Restrict it to the selected TrinTech repositories and read-only Metadata, Contents and Actions permissions. The adapter performs GET requests only. It cannot merge PRs, change files or deploy.
 
