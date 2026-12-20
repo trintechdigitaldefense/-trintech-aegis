@@ -10,4 +10,18 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 mkdir -p database logs reports backups
 [ -f .env ] || cp .env.example .env
+if ! grep -q '^AEGIS_API_KEY=.' .env; then
+  KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+  python - "$KEY" <<'PY'
+import pathlib,sys
+p=pathlib.Path(".env")
+lines=[line for line in p.read_text().splitlines() if not line.startswith("AEGIS_API_KEY=")]
+lines.append("AEGIS_API_KEY="+sys.argv[1])
+p.write_text("\\n".join(lines)+"\\n")
+PY
+  printf '%s' "$KEY" > database/aegis-api-key.txt
+  chmod 600 .env database/aegis-api-key.txt
+  echo "Generated local API key (also saved in database/aegis-api-key.txt):"
+  echo "$KEY"
+fi
 echo "Install complete. Start llama-server separately, then run scripts/run_api.sh"
