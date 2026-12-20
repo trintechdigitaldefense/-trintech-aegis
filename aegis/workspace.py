@@ -1,0 +1,60 @@
+"""Persistent local workspace for AEGIS. No client data is stored by default."""
+import json, sqlite3, uuid
+from datetime import datetime, timezone
+from .config import DATABASE
+
+def connect():
+    DATABASE.parent.mkdir(parents=True, exist_ok=True)
+    db=sqlite3.connect(DATABASE)
+    db.row_factory=sqlite3.Row
+    db.execute("PRAGMA journal_mode=WAL")
+    db.execute("PRAGMA foreign_keys=ON")
+    db.executescript("""
+    CREATE TABLE IF NOT EXISTS memories(
+      id TEXT PRIMARY KEY, created_at TEXT NOT NULL, category TEXT NOT NULL,
+      content TEXT NOT NULL, source TEXT NOT NULL, approved INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS tasks(
+      id TEXT PRIMARY KEY, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+      title TEXT NOT NULL, description TEXT NOT NULL, category TEXT NOT NULL,
+      priority TEXT NOT NULL, status TEXT NOT NULL, requires_human INTEGER NOT NULL DEFAULT 1);
+    CREATE TABLE IF NOT EXISTS approvals(
+      id TEXT PRIMARY KEY, created_at TEXT NOT NULL, action_type TEXT NOT NULL,
+      summary TEXT NOT NULL, status TEXT NOT NULL, reviewer_note TEXT DEFAULT '');
+    """)
+    return db
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+def add_memory(category, content, source="operator", approved=False):
+    mid=str(uuid.uuid4())
+    with connect() as db:
+        db.execute("INSERT INTO memories VALUES(?,?,?,?,?,?)",
+          (mid,now(),category[:40],content[:4000],source[:80],int(approved)))
+    return {"id":mid,"category":category,"approved":bool(approved)}
+
+def memories(limit=50):
+    with connect() as db:
+        rows=db.execute("SELECT id,created_at,category,content,source,approved FROM memories ORDER BY created_at DESC LIMIT ?",(max(1,min(limit,100)),)).fetchall()
+    return [dict(r) for r in rows]
+
+def add_task(title, description, category="general", priority="normal"):
+    tid=str(uuid.uuid4()); stamp=now()
+    with connect() as db:
+        db.execute("INSERT INTO tasks VALUES(?,?,?,?,?,?,?,?,1)",
+          (tid,stamp,stamp,title[:120],description[:2000],category[:40],priority,"proposed"))
+    return {"id":tid,"title":title,"status":"proposed","requires_human":True}
+
+def tasks(limit=50):
+    with connect() as db:
+        rows=db.execute("SELECT * FROM tasks ORDER BY created_at DESC LIMIT ?",(max(1,min(limit,100)),)).fetchall()
+    return [dict(r) for r in rows]
+
+def set_task_status(task_id,status):
+    if status not in {"proposed","approved","in_progress","blocked","completed","cancelled"}:
+        raise ValueError("Invalid task status")
+    with connect() as db:
+        cur=db.execute("UPDATE tasks SET status=?,updated_at=? WHERE id=?",(status,now(),task_id))
+        if not cur.rowcount: return None
+        row=db.execute("SELECT * FROM tasks WHERE id=?",(task_id,)).fetchone()
+    return dict(row)
