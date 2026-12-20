@@ -14,6 +14,10 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -r requirements-dev.txt
+      - name: Install Cloudflare Worker toolchain
+        run: npm install --prefix cloudflare --ignore-scripts --no-audit --no-fund
+      - name: Type-check Cloudflare Worker
+        run: npm run --prefix cloudflare typecheck
       - run: python -m pytest -q
       - name: Scan tracked files for high-confidence secrets
         run: python scripts/secret_scan.py
