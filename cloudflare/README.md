@@ -1,6 +1,6 @@
 # AEGIS Cloudflare Worker (initial vertical slice)
 
-This is the first cloud-native operator workspace slice alongside the existing FastAPI prototype. It is intentionally small: Cloudflare Access identity validation, a single named operator allowlist, a mobile-first dashboard, task and organisation-level business lead listing/creation, a searchable operator knowledge base, human approval records, and audit metadata in D1.
+This is the first cloud-native operator workspace slice alongside the existing FastAPI prototype. It is intentionally small: Cloudflare Access identity validation, a single named operator allowlist, a mobile-first dashboard, task and organisation-level business lead listing/creation, a searchable operator knowledge base, a generated operational snapshot, human approval records, and audit metadata in D1.
 
 It is **not** the completed AEGIS platform. It has no evidence upload, client tenancy, model gateway, scheduled worker, autonomous executor, Sentinel/Mirage integration, lead editing or production acceptance. Knowledge notes are operator-owned internal reference material, not a client document store.
 
@@ -26,6 +26,7 @@ Do not deploy until the Access application and Worker variables are correctly co
 
 - `GET /healthz`: non-sensitive service liveness only.
 - `GET /api/v1/me`: verified operator identity.
+- `GET /api/v1/briefing`: operator-scoped counts and static operational guidance for current tasks, leads, approvals and knowledge notes.
 - `GET /api/v1/tasks`: list up to 100 tasks owned by the authenticated operator.
 - `POST /api/v1/tasks`: create a bounded internal task and audit event.
 - `GET /api/v1/leads`: list up to 100 organisation-level business records.
