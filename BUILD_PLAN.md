@@ -44,6 +44,8 @@
 - Contextual conversation history, local deletion and operator-reviewed persistent memory.
 - Knowledge retrieval that skips symlinks, hidden/private/client directories and oversized files.
 - Task queue, approval records and authorization readiness checklist. Approval does not execute actions.
+- SHA-256 chained audit log with a local integrity-verification endpoint; chain is tamper-evident, not externally signed.
+- Local operations briefing for leads, follow-ups, tasks, approvals, evidence and audit-chain status.
 - Local business pipeline: organization-level leads, follow-up tracking, TT-dollar proposal drafts and marketing drafts. No client contact fields or outbound send/publish actions.
 - Optional allowlisted read-only GitHub integration for repository metadata, Actions and pull requests.
 - Password-encrypted SQLite backups and offline restore with pre-restore backup.
