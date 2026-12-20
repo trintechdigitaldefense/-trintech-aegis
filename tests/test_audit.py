@@ -39,3 +39,14 @@ def test_missing_audit_migration_marker_does_not_rebuild_chain(tmp_path,monkeypa
     result=audit.verify_chain()
     assert result["verified"] is False
     assert result["first_invalid_event"]==1
+
+
+def test_concurrent_audit_writers_preserve_one_hash_chain(tmp_path,monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    monkeypatch.setattr(audit,"DATABASE",tmp_path/"concurrent.sqlite3")
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(lambda index: audit.record("parallel",{"index":index}),range(24)))
+    result=audit.verify_chain()
+    assert result["verified"] is True
+    assert result["events_checked"]==24
