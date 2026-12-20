@@ -44,7 +44,9 @@ def record(event_type,details):
         previous=db.execute("SELECT event_hash FROM audit_events ORDER BY id DESC LIMIT 1").fetchone()
         prev_hash=previous["event_hash"] if previous and previous["event_hash"] else ZERO_HASH
         created=datetime.now(timezone.utc).isoformat()
-        details_json=json.dumps(details,ensure_ascii=False,sort_keys=True)[:4000]
+        serialized=json.dumps(details,ensure_ascii=False,sort_keys=True)
+        details_json=serialized if len(serialized)<=4000 else json.dumps(
+          {"truncated":True,"preview":serialized[:3500]},ensure_ascii=False,sort_keys=True)
         cur=db.execute("INSERT INTO audit_events(created_at,event_type,details_json,prev_hash,event_hash) VALUES(?,?,?,?,?)",
           (created,event_type[:100],details_json,prev_hash,""))
         event_id=cur.lastrowid
