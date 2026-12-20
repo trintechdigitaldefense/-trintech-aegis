@@ -1,5 +1,5 @@
 """Local TrinTech business workspace. Deliberately excludes personal contact details."""
-import uuid
+import uuid, re
 from datetime import date
 from .workspace import connect, now
 
@@ -10,6 +10,7 @@ CONTENT_STATES={"draft","needs_review","approved_for_manual_publishing","publish
 def create_lead(organization, service_interest, stage="new", next_follow_up="", notes="", source="operator"):
     if stage not in LEAD_STAGES: raise ValueError("Invalid lead stage")
     _validate_follow_up(next_follow_up)
+    _reject_contact_details(notes)
     lid=str(uuid.uuid4()); stamp=now()
     with connect() as db:
         db.execute("INSERT INTO business_leads(id,created_at,updated_at,organization,service_interest,stage,next_follow_up,notes,source) VALUES(?,?,?,?,?,?,?,?,?)",
@@ -29,6 +30,7 @@ def list_leads(limit=100):
 def update_lead(lid, stage, next_follow_up="", notes=""):
     if stage not in LEAD_STAGES: raise ValueError("Invalid lead stage")
     _validate_follow_up(next_follow_up)
+    _reject_contact_details(notes)
     with connect() as db:
         cur=db.execute("UPDATE business_leads SET stage=?,next_follow_up=?,notes=?,updated_at=? WHERE id=?",
           (stage,next_follow_up[:40],notes[:2000],now(),lid))
@@ -104,3 +106,9 @@ def summary():
         draft_count=db.execute("SELECT COUNT(*) FROM content_drafts WHERE status IN ('draft','needs_review')").fetchone()[0]
     return {"leads_total":lead_count,"leads_open":open_leads,"follow_ups_due":due,
       "proposals_total":proposal_count,"content_drafts_pending":draft_count,"as_of":today}
+
+def _reject_contact_details(value):
+    if re.search(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}",value,re.I):
+        raise ValueError("Do not store personal email addresses in this prototype.")
+    if re.search(r"(?<!\\d)(?:\\+?1[\\s-]?)?(?:868[\\s-]?)?\\d{3}[\\s-]?\\d{4}(?!\\d)",value):
+        raise ValueError("Do not store personal phone numbers in this prototype.")
