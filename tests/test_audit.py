@@ -28,3 +28,14 @@ def test_large_audit_details_remain_valid_json(tmp_path,monkeypatch):
     rows=audit.recent(1)
     assert rows[0]["details"]["truncated"] is True
     assert audit.verify_chain()["verified"] is True
+
+def test_missing_audit_migration_marker_does_not_rebuild_chain(tmp_path,monkeypatch):
+    db_path=tmp_path/"marker.sqlite3"
+    monkeypatch.setattr(audit,"DATABASE",db_path)
+    audit.record("first",{"value":"original"})
+    with sqlite3.connect(db_path) as db:
+        db.execute("DELETE FROM audit_meta WHERE key='hash_chain_version'")
+        db.execute("UPDATE audit_events SET details_json='{}' WHERE id=1")
+    result=audit.verify_chain()
+    assert result["verified"] is False
+    assert result["first_invalid_event"]==1
