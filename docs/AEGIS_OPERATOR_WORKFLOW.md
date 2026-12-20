@@ -5,7 +5,7 @@
 
 ## What AEGIS is
 
-AEGIS is intended to be TrinTech's private operations workspace and decision-support assistant. It brings company knowledge, internal planning, business pipeline records, task proposals, evidence organisation and read-only operational visibility into one local dashboard.
+AEGIS is being built as TrinTech's cloud-hosted operations and decision-support platform, with Android as the secure operator interface and optional paired local capabilities. Its intended scope includes company knowledge, internal planning, business pipeline, task orchestration, evidence organisation, read-only operational visibility and carefully gated integrations. The current codebase is still a local prototype, not the completed cloud platform.
 
 It is not a security scanner, endpoint agent, network firewall, SOC, client portal or 24/7 monitoring service. It does not replace Sentinel, Mirage, FortifyOne, CamGuard, CyberGuardian, Apex Recon or a human security analyst. It does not currently control or automatically connect those tools.
 
@@ -83,6 +83,8 @@ Update internal lead/task statuses and record the outcome. Follow the approved r
 Create encrypted backups and periodically conduct a restore drill. Keep the backup password separate. Do not assume a backup is recoverable until a restore has been tested.
 
 ## Current safe-use boundary
+
+The cloud architecture is not implemented yet. Do not expose the current local API to the public internet, port-forward it or treat this guide as deployment approval. See [CLOUD_FIRST_ARCHITECTURE.md](CLOUD_FIRST_ARCHITECTURE.md) for the target design.
 
 Until all release gates are passed:
 
