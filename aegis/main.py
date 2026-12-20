@@ -180,7 +180,7 @@ def ask(body: AskBody):
         answer=complete(SYSTEM,prompt)
         add_chat_message(conversation_id,"assistant",answer)
         record("ai_question",{"question_length":len(body.question),"documents_used":[d["document"] for d in selected_docs]})
-        return {"conversation_id":conversation_id,"answer":answer,"documents_used":[d["document"] for d in docs],"approved_memories_used":min(len(approved_memory),2),"execution":"none"}
+        return {"conversation_id":conversation_id,"answer":answer,"documents_used":[d["document"] for d in selected_docs],"approved_memories_used":min(len(approved_memory),2),"execution":"none"}
     except ModelUnavailable as exc:
         raise HTTPException(status_code=503,detail=str(exc))
 
