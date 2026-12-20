@@ -116,3 +116,13 @@ def test_business_summary_reports_pipeline_counts():
     assert r.status_code==200
     data=r.json()
     assert {"leads_total","leads_open","follow_ups_due","proposals_total","content_drafts_pending","as_of"} <= set(data)
+
+def test_local_database_uses_private_permissions(tmp_path,monkeypatch):
+    import stat
+    from aegis import workspace
+    dbdir=tmp_path/"private-db"
+    monkeypatch.setattr(workspace,"DATABASE",dbdir/"agent.sqlite3")
+    with workspace.connect() as db:
+        db.execute("SELECT 1")
+    assert stat.S_IMODE((dbdir/"agent.sqlite3").stat().st_mode)==0o600
+    assert stat.S_IMODE(dbdir.stat().st_mode)==0o700
