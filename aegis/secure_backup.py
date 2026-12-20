@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from .config import DATABASE, ROOT
 
-MAGIC=b"AEGISBK1"
+MAGIC=b"AEGISBK2"
 ITERATIONS=600_000
 BACKUP_DIR=ROOT/"backups"
 MAX_BACKUP_BYTES=100*1024*1024
