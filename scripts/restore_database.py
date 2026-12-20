@@ -30,11 +30,14 @@ def main():
         except BackupError as exc:
             raise SystemExit("Pre-restore backup failed: "+str(exc))
     DATABASE.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
-    try:
-        with db_connect(DATABASE) as db:
-            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    except DatabaseError:
-        pass
+    if DATABASE.exists():
+        try:
+            with db_connect(DATABASE) as db:
+                checkpoint = db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+                if checkpoint and checkpoint[0] != 0:
+                    raise SystemExit("Database checkpoint is busy. Stop all AEGIS processes and retry restore.")
+        except (DatabaseError, OSError) as exc:
+            raise SystemExit("Could not safely checkpoint the current database; restore was not applied.") from exc
     fd,temp_name=tempfile.mkstemp(prefix=".aegis-restore-",dir=DATABASE.parent)
     try:
         os.fchmod(fd,0o600)
@@ -47,6 +50,11 @@ def main():
             if sidecar.exists(): sidecar.unlink()
         os.replace(temp_name,DATABASE)
         os.chmod(DATABASE,0o600)
+        directory_fd = os.open(DATABASE.parent, os.O_RDONLY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
     finally:
         if os.path.exists(temp_name): os.unlink(temp_name)
     print("Restore completed. Start AEGIS and verify its dashboard and records.")
