@@ -37,9 +37,10 @@ def import_evidence(source_tool,version,engagement_reference,authorization_refer
         raise EvidenceError("PDF signature is invalid.")
     evidence_id=str(uuid.uuid4())
     digest=hashlib.sha256(content).hexdigest()
+    detected_media={".json":"application/json",".md":"text/markdown",".txt":"text/plain",".pdf":"application/pdf"}[suffix]
     envelope={"id":evidence_id,"source_tool":source_tool,"version":version[:80],
       "engagement_reference":engagement_reference[:160],"authorization_reference":authorization_reference[:160],
-      "scope_summary":scope_summary[:2000],"filename":safe_name[:180],"media_type":media_type[:120],
+      "scope_summary":scope_summary[:2000],"filename":safe_name[:180],"media_type":detected_media,
       "sha256":digest,"content_b64":base64.b64encode(content).decode("ascii")}
     encrypted=encrypt_payload(json.dumps(envelope,ensure_ascii=False).encode("utf-8"),password)
     EVIDENCE_DIR.mkdir(parents=True,exist_ok=True,mode=0o700)
@@ -72,8 +73,10 @@ def decrypt_evidence(evidence_id,password):
     if not row: return None
     path=EVIDENCE_DIR/row["stored_name"]
     try:
+        if path.is_symlink():
+            raise EvidenceError("Evidence path failed validation.")
         resolved=path.resolve(strict=True)
-        if not resolved.is_relative_to(EVIDENCE_DIR.resolve()) or resolved.is_symlink():
+        if not resolved.is_relative_to(EVIDENCE_DIR.resolve()):
             raise EvidenceError("Evidence path failed validation.")
         blob=resolved.read_bytes()
         raw=decrypt_payload(blob,password)
