@@ -28,8 +28,11 @@ Do not deploy until the Access application and Worker variables are correctly co
 - `GET /api/v1/me`: verified operator identity.
 - `GET /api/v1/tasks`: list up to 100 tasks owned by the authenticated operator.
 - `POST /api/v1/tasks`: create a bounded internal task and audit event.\n- `GET /api/v1/leads`: list up to 100 organisation-level business records.\n- `POST /api/v1/leads`: create an organisation-level business record and audit event.
+- `GET /api/v1/approvals`: list approval requests.
+- `POST /api/v1/approvals`: create a pending human-review record.
+- `POST /api/v1/approvals/{id}/decision`: record an operator's approval or rejection. This records a decision only; it never executes the described action.
 
-Mutating requests require an exact `Origin` match to `APP_ORIGIN`. All API routes require a valid Cloudflare Access JWT with matching issuer, audience, RS256 signature, verified email and exact operator allowlist.
+Mutating requests require an exact `Origin` match to `APP_ORIGIN`. All API routes require a valid Cloudflare Access JWT with matching issuer, audience, RS256 signature, email claim matching the exact operator allowlist.
 
 ## Local development
 
