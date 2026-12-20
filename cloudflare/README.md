@@ -36,7 +36,7 @@ Do not deploy until the Access application and Worker variables are correctly co
 - `GET /api/v1/knowledge/{id}`: read an owned note.
 - `POST /api/v1/knowledge`, `PATCH /api/v1/knowledge/{id}`, `DELETE /api/v1/knowledge/{id}`: create, update and delete owned notes with audit events.
 
-Mutating requests require an exact `Origin` match to `APP_ORIGIN`. API routes require a valid Cloudflare Access JWT with matching issuer, audience, RS256 signature, expiry, subject and email matching the exact operator allowlist. Configuration and verification failures are denied.
+Dashboard assets and API routes require a valid Cloudflare Access JWT with matching issuer, audience, RS256 signature, expiry, subject and email matching the exact operator allowlist. The Worker independently checks the JWT before serving the dashboard, so an incorrectly configured outer Access policy does not expose the application shell. Mutating requests also require an exact `Origin` match to `APP_ORIGIN`. Configuration and verification failures are denied.
 
 ## Local development and automated verification
 
