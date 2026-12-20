@@ -25,7 +25,7 @@ jobs:
       - name: Type-check Cloudflare Worker
         run: npm run --prefix cloudflare typecheck
       - name: Run Python test suite (8-minute limit)
-        run: timeout --signal=TERM --kill-after=30s 8m python -m pytest -q
+        run: timeout --signal=TERM --kill-after=30s 8m python -m pytest -vv --durations=20 -ra
       - name: Scan tracked files for high-confidence secrets
         run: python scripts/secret_scan.py
       - name: Run Bandit security analysis
