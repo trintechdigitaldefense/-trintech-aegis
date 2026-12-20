@@ -80,7 +80,7 @@ describe("AEGIS Cloud Worker security boundaries", () => {
     )));
     const token = await new SignJWT({ email: "OPERATOR@example.com" })
       .setProtectedHeader({ alg: "RS256", kid: "aegis-test-key-operator-allow" })
-      .setIssuer("https://example.cloudflareaccess.com")
+      .setIssuer("https://allow-aegis.cloudflareaccess.com")
       .setAudience("test-audience")
       .setSubject("operator-subject")
       .setIssuedAt()
@@ -92,7 +92,7 @@ describe("AEGIS Cloud Worker security boundaries", () => {
         new Request("https://aegis.example.workers.dev/api/v1/me", {
           headers: { "Cf-Access-Jwt-Assertion": token },
         }),
-        env(),
+        env({ ACCESS_TEAM_DOMAIN: "allow-aegis.cloudflareaccess.com" }),
       );
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({
@@ -116,7 +116,7 @@ describe("AEGIS Cloud Worker security boundaries", () => {
     )));
     const token = await new SignJWT({ email: "other@example.com" })
       .setProtectedHeader({ alg: "RS256", kid: "aegis-test-key-operator-deny" })
-      .setIssuer("https://example.cloudflareaccess.com")
+      .setIssuer("https://deny-aegis.cloudflareaccess.com")
       .setAudience("test-audience")
       .setSubject("other-subject")
       .setIssuedAt()
@@ -128,7 +128,7 @@ describe("AEGIS Cloud Worker security boundaries", () => {
         new Request("https://aegis.example.workers.dev/api/v1/me", {
           headers: { "Cf-Access-Jwt-Assertion": token },
         }),
-        env(),
+        env({ ACCESS_TEAM_DOMAIN: "deny-aegis.cloudflareaccess.com" }),
       );
       expect(response.status).toBe(401);
     } finally {
@@ -140,10 +140,10 @@ describe("AEGIS Cloud Worker security boundaries", () => {
 
   it.each([
     ["wrong issuer", { issuer: "https://attacker.cloudflareaccess.com", audience: "test-audience", email: "operator@example.com", subject: "operator-subject", expiration: "5m" }],
-    ["wrong audience", { issuer: "https://example.cloudflareaccess.com", audience: "wrong-audience", email: "operator@example.com", subject: "operator-subject", expiration: "5m" }],
-    ["expired token", { issuer: "https://example.cloudflareaccess.com", audience: "test-audience", email: "operator@example.com", subject: "operator-subject", expiration: "-1s" }],
-    ["missing subject", { issuer: "https://example.cloudflareaccess.com", audience: "test-audience", email: "operator@example.com", subject: "", expiration: "5m" }],
-    ["missing email", { issuer: "https://example.cloudflareaccess.com", audience: "test-audience", email: "", subject: "operator-subject", expiration: "5m" }],
+    ["wrong audience", { issuer: "https://claims-aegis.cloudflareaccess.com", audience: "wrong-audience", email: "operator@example.com", subject: "operator-subject", expiration: "5m" }],
+    ["expired token", { issuer: "https://claims-aegis.cloudflareaccess.com", audience: "test-audience", email: "operator@example.com", subject: "operator-subject", expiration: "-1s" }],
+    ["missing subject", { issuer: "https://claims-aegis.cloudflareaccess.com", audience: "test-audience", email: "operator@example.com", subject: "", expiration: "5m" }],
+    ["missing email", { issuer: "https://claims-aegis.cloudflareaccess.com", audience: "test-audience", email: "", subject: "operator-subject", expiration: "5m" }],
   ])("rejects Access JWT with %s", async (_label, claims) => {
     const { publicKey, privateKey } = await generateKeyPair("RS256", { modulusLength: 2048 });
     const jwk = await exportJWK(publicKey);
@@ -168,7 +168,7 @@ describe("AEGIS Cloud Worker security boundaries", () => {
         new Request("https://aegis.example.workers.dev/api/v1/me", {
           headers: { "Cf-Access-Jwt-Assertion": token },
         }),
-        env(),
+        env({ ACCESS_TEAM_DOMAIN: "claims-aegis.cloudflareaccess.com" }),
       );
       expect(response.status).toBe(401);
     } finally {
@@ -189,7 +189,7 @@ describe("AEGIS Cloud Worker security boundaries", () => {
     )));
     const token = await new SignJWT({ email: "operator@example.com" })
       .setProtectedHeader({ alg: "HS256", kid: wrongAlgorithmKid })
-      .setIssuer("https://example.cloudflareaccess.com")
+      .setIssuer("https://algorithm-aegis.cloudflareaccess.com")
       .setAudience("test-audience")
       .setSubject("operator-subject")
       .setIssuedAt()
@@ -201,7 +201,7 @@ describe("AEGIS Cloud Worker security boundaries", () => {
         new Request("https://aegis.example.workers.dev/api/v1/me", {
           headers: { "Cf-Access-Jwt-Assertion": token },
         }),
-        env(),
+        env({ ACCESS_TEAM_DOMAIN: "algorithm-aegis.cloudflareaccess.com" }),
       );
       expect(response.status).toBe(401);
     } finally {
@@ -222,7 +222,7 @@ describe("AEGIS Cloud Worker security boundaries", () => {
     )));
     const token = await new SignJWT({ email: "operator@example.com" })
       .setProtectedHeader({ alg: "RS256", kid: "aegis-owner-test-key" })
-      .setIssuer("https://example.cloudflareaccess.com")
+      .setIssuer("https://owner-aegis.cloudflareaccess.com")
       .setAudience("test-audience")
       .setSubject("operator-subject")
       .setIssuedAt()
