@@ -11,3 +11,6 @@ MODEL_NAME = os.getenv("AEGIS_MODEL_NAME", "local-model")
 API_KEY = os.getenv("AEGIS_API_KEY", "")
 DATABASE = ROOT / os.getenv("AEGIS_DATABASE", "database/aegis.sqlite3")
 KNOWLEDGE_DIR = ROOT / "knowledge"
+GITHUB_TOKEN = os.getenv("AEGIS_GITHUB_TOKEN", "")
+GITHUB_OWNER = os.getenv("AEGIS_GITHUB_OWNER", "trintechdigitaldefense")
+GITHUB_REPOS = {x.strip() for x in os.getenv("AEGIS_GITHUB_REPOS", "-trintech-aegis,Sentinel,Mirage,cyberguardian,CamGuard,fortifyone,Apex-Recon-").split(",") if x.strip()}
