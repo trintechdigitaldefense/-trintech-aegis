@@ -12,6 +12,7 @@ from .approvals import create_request, list_requests, review_request
 from .authorization import assess
 from .workspace import add_memory, memories, review_memory, add_task, tasks, set_task_status, add_chat_message, chat_history, delete_conversation
 from .config import MODEL_URL, KNOWLEDGE_DIR, ROOT, API_KEY
+from .briefing import build_briefing
 from .evidence import import_evidence, list_evidence, decrypt_evidence, EvidenceError, MAX_EVIDENCE_BYTES
 from .business import create_lead,list_leads,update_lead,create_proposal,list_proposals,update_proposal,create_content,list_content,update_content,summary as business_summary
 from .github_readonly import configured as github_configured, repository as github_repository, workflow_runs as github_workflow_runs, pull_requests as github_pull_requests, GitHubUnavailable
@@ -416,3 +417,7 @@ def evidence_decrypt(evidence_id:str,body:EvidenceDecryptBody):
     record("evidence_decrypted",{"evidence_id":evidence_id,"source_tool":metadata["source_tool"]})
     return Response(content=result["content"],media_type=metadata["media_type"],
       headers={"Content-Disposition":'attachment; filename="'+filename+'"'})
+
+@app.get("/api/v1/briefing")
+def operational_briefing():
+    return build_briefing()
