@@ -86,3 +86,19 @@ def test_local_model_context_is_bounded(monkeypatch):
     assert response.json()["approved_memories_used"]==2
     assert len(captured["prompt"])<7000
     main.RATE_BUCKETS.clear()
+
+def test_knowledge_index_hides_private_and_symlinked_paths(tmp_path,monkeypatch):
+    from aegis import main
+    knowledge=tmp_path/"knowledge"
+    knowledge.mkdir()
+    (knowledge/"public.md").write_text("Public policy",encoding="utf-8")
+    (knowledge/".hidden").mkdir()
+    (knowledge/".hidden"/"secret.md").write_text("Hidden",encoding="utf-8")
+    (knowledge/"private").mkdir()
+    (knowledge/"private"/"client.md").write_text("Private",encoding="utf-8")
+    outside=tmp_path/"outside.md"
+    outside.write_text("External",encoding="utf-8")
+    (knowledge/"linked.md").symlink_to(outside)
+    monkeypatch.setattr(main,"KNOWLEDGE_DIR",knowledge)
+    result=client.get("/api/v1/knowledge").json()["documents"]
+    assert result==["public.md"]
