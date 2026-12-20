@@ -15,7 +15,7 @@ from .config import MODEL_URL, MODEL_NAME, KNOWLEDGE_DIR, ROOT, API_KEY
 from .briefing import build_briefing
 from .evidence import import_evidence, list_evidence, decrypt_evidence, EvidenceError, MAX_EVIDENCE_BYTES
 from .business import create_lead,list_leads,update_lead,create_proposal,list_proposals,update_proposal,create_content,list_content,update_content,summary as business_summary
-from .github_readonly import configured as github_configured, repository as github_repository, workflow_runs as github_workflow_runs, pull_requests as github_pull_requests, GitHubUnavailable
+from .website_readonly import check_website\nfrom .github_readonly import configured as github_configured, repository as github_repository, workflow_runs as github_workflow_runs, pull_requests as github_pull_requests, GitHubUnavailable
 
 app=FastAPI(title="TrinTech AEGIS",version="0.2.0",
  description="Local-first TrinTech operations assistant. High-impact actions are disabled.")
@@ -446,3 +446,9 @@ def system_status():
     return {"api":"online","model_server":"ready" if model_health_check() else "unavailable",
       "model_name":MODEL_NAME,
       "github_read_only_configured":github_configured(),"execution":"disabled"}
+
+@app.get("/api/v1/website/status")
+def website_status():
+    result=check_website()
+    record("website_health_check",{"status":result.get("status"),"http_status":result.get("http_status")})
+    return result
