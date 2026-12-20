@@ -28,13 +28,14 @@ def parse_camguard(data:dict[str,Any],expected_version:str):
         raise ReportParseError("Supplied CamGuard version does not match the report.")
     scope=data.get("scope") if isinstance(data.get("scope"),dict) else {}
     cidr=_text(scope.get("cidr"),80)
-    if cidr:
-        try:
-            network=ipaddress.ip_network(cidr,strict=False)
-            if network.version!=4 or not any(network.subnet_of(allowed) for allowed in _RFC1918):
-                raise ValueError()
-        except ValueError as exc:
-            raise ReportParseError("CamGuard scope is not a valid private IPv4 network.") from exc
+    if not cidr:
+        raise ReportParseError("CamGuard scope CIDR is missing.")
+    try:
+        network=ipaddress.ip_network(cidr,strict=False)
+        if network.version!=4 or not any(network.subnet_of(allowed) for allowed in _RFC1918):
+            raise ValueError()
+    except ValueError as exc:
+        raise ReportParseError("CamGuard scope is not a valid private IPv4 network.") from exc
     assets=data.get("assets") if isinstance(data.get("assets"),list) else []
     observations=data.get("service_observations") if isinstance(data.get("service_observations"),list) else []
     raw_findings=data.get("findings") if isinstance(data.get("findings"),list) else []
@@ -62,6 +63,10 @@ def parse_fortifyone(data:dict[str,Any],expected_version:str):
     if not meta or not final:
         raise ReportParseError("JSON does not match the documented FortifyOne report structure.")
     version=_text(meta.get("framework_version"),40)
+    engagement_id=_text(meta.get("engagement_id"),100)
+    targets=scope.get("in_scope_targets")
+    if not engagement_id or not isinstance(targets,list) or not targets:
+        raise ReportParseError("FortifyOne report requires an engagement ID and at least one in-scope target.")
     if not version:
         raise ReportParseError("FortifyOne framework_version is missing.")
     if expected_version and version!=expected_version:
@@ -89,8 +94,8 @@ def parse_fortifyone(data:dict[str,Any],expected_version:str):
     inventory=data.get("inventory") if isinstance(data.get("inventory"),dict) else {}
     scoring=data.get("scoring") if isinstance(data.get("scoring"),dict) else {}
     return {"parser":"fortifyone-json-v1","tool":"FortifyOne","version":version,
-      "engagement_id":_text(meta.get("engagement_id"),100),
-      "scope":{"targets_count":len(scope.get("in_scope_targets",[])) if isinstance(scope.get("in_scope_targets"),list) else None,
+      "engagement_id":engagement_id,
+      "scope":{"targets_count":len(targets),
         "excluded_targets_count":len(scope.get("out_of_scope",[])) if isinstance(scope.get("out_of_scope"),list) else None},
       "asset_count":inventory.get("asset_count"),
       "risk_score":scoring.get("score",final.get("risk_score")),
