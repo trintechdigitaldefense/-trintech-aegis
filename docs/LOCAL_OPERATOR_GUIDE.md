@@ -37,6 +37,21 @@ The reference fields are labels, not proof of authorization. Verify the source e
 ## Local diagnostics
 After installation, run `python scripts/doctor.py` to inspect the local Python/OpenSSL setup, file permissions, database location and loopback model health. It does not change settings or expose secrets.
 
+## Data retention
+
+Retention is disabled by default. Configure `AEGIS_CHAT_RETENTION_DAYS`, `AEGIS_EVIDENCE_RETENTION_DAYS` and `AEGIS_BACKUP_RETENTION_DAYS` in the private `.env` only after approving a written retention policy. Zero disables expiry for that record class.
+
+Preview eligible records without deleting anything:
+
+    GET /api/v1/maintenance/retention
+
+Apply only after reviewing the preview and explicitly confirming:
+
+    POST /api/v1/maintenance/retention
+    {"apply": true, "confirm": true}
+
+The operation retains the newest three encrypted backups. It performs logical deletion and ordinary file unlinking only. It cannot guarantee secure erasure on Android flash storage, remove separately exported copies, or securely erase SQLite free pages. This is not an approved mechanism for handling client-sensitive data.
+
 ## Database backups
 
 Create a password-protected backup:
