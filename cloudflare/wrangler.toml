@@ -9,6 +9,10 @@ database_name = "trintech-aegis"
 database_id = "REPLACE_WITH_DATABASE_ID"
 migrations_dir = "migrations"
 
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
 [vars]
 # Configure these in the Cloudflare dashboard as Worker variables.
 # ACCESS_TEAM_DOMAIN = "your-team.cloudflareaccess.com"
