@@ -5,6 +5,11 @@ on:
   pull_request:
 permissions:
   contents: read
+
+# Cancel redundant full pipelines when rapid sequential commits arrive.
+concurrency:
+  group: aegis-tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
     runs-on: ubuntu-latest
