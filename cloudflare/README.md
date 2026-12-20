@@ -1,8 +1,8 @@
 # AEGIS Cloudflare Worker (initial vertical slice)
 
-This is the first cloud-native operator workspace slice alongside the existing FastAPI prototype. It is intentionally small: Cloudflare Access identity validation, a single named operator allowlist, a mobile-first dashboard, task and organisation-level business lead listing/creation, and audit metadata in D1.
+This is the first cloud-native operator workspace slice alongside the existing FastAPI prototype. It is intentionally small: Cloudflare Access identity validation, a single named operator allowlist, a mobile-first dashboard, task and organisation-level business lead listing/creation, a searchable operator knowledge base, human approval records, and audit metadata in D1.
 
-It is **not** the completed AEGIS platform. It has no evidence upload, client tenancy, model gateway, scheduled worker, autonomous executor, Sentinel/Mirage integration, lead editing or production acceptance.
+It is **not** the completed AEGIS platform. It has no evidence upload, client tenancy, model gateway, scheduled worker, autonomous executor, Sentinel/Mirage integration, lead editing or production acceptance. Knowledge notes are operator-owned internal reference material, not a client document store.
 
 ## Free-only setup
 
@@ -30,7 +30,7 @@ Do not deploy until the Access application and Worker variables are correctly co
 - `POST /api/v1/tasks`: create a bounded internal task and audit event.\n- `GET /api/v1/leads`: list up to 100 organisation-level business records.\n- `POST /api/v1/leads`: create an organisation-level business record and audit event.
 - `GET /api/v1/approvals`: list approval requests.
 - `POST /api/v1/approvals`: create a pending human-review record.
-- `POST /api/v1/approvals/{id}/decision`: record an operator's approval or rejection. This records a decision only; it never executes the described action.
+- `POST /api/v1/approvals/{id}/decision`: record an operator's approval or rejection. This records a decision only; it never executes the described action.\n- `GET /api/v1/knowledge?q=...`: search the authenticated operator's knowledge notes by title, category or body.\n- `POST /api/v1/knowledge`: create an operator-owned internal knowledge note and audit event (12,000-character body limit).
 
 Mutating requests require an exact `Origin` match to `APP_ORIGIN`. All API routes require a valid Cloudflare Access JWT with matching issuer, audience, RS256 signature, email claim matching the exact operator allowlist.
 
@@ -41,3 +41,4 @@ Use a local D1 database and test Access JWT verification in a controlled test ha
 ## Important limits
 
 The Free plan has daily request, CPU, database read/write and storage quotas. This Worker does not run continuous jobs and does not promise 24/7 monitoring. Export D1 data and test restoration before any schema migration. Keep the original FastAPI prototype available until feature parity and migration acceptance are demonstrated.
+\n## Knowledge-base handling\n\nThe knowledge base is limited to non-sensitive internal procedures and reference notes. Do not store client personal information, credentials, private network ranges, diagrams, raw logs or sensitive security findings. Records are isolated by the authenticated Access subject and writes are paired with application audit events. The current search is bounded SQL `LIKE` search, not semantic/AI retrieval. There is no edit/delete workflow yet. D1 application audit events are not cryptographically immutable.\n
