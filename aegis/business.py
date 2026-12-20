@@ -108,7 +108,7 @@ def summary():
       "proposals_total":proposal_count,"content_drafts_pending":draft_count,"as_of":today}
 
 def _reject_contact_details(value):
-    if re.search(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}",value,re.I):
+    if re.search(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}",value,re.I):
         raise ValueError("Do not store personal email addresses in this prototype.")
-    if re.search(r"(?<!\\d)(?:\\+?1[\\s-]?)?(?:868[\\s-]?)?\\d{3}[\\s-]?\\d{4}(?!\\d)",value):
+    if re.search(r"(?<!\d)(?:\+?1[\s-]?)?(?:868[\s-]?)?\d{3}[\s-]?\d{4}(?!\d)",value):
         raise ValueError("Do not store personal phone numbers in this prototype.")
