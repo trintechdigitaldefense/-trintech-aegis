@@ -21,13 +21,17 @@ jobs:
           set +e
           pip-audit -r requirements-dev.txt --format columns --desc on
           audit_status=$?
-          pip-audit -r requirements.txt --format cyclonedx-json --output sbom.cdx.json
+          pip-audit -r requirements-dev.txt --format cyclonedx-json --output sbom.cdx.json
           sbom_status=$?
+          python - <<'PY'
+          import json, os
+          with open("sbom.cdx.json", encoding="utf-8") as source:
+              document=json.load(source)
+          components=document.get("components", [])
+          lines=["### AEGIS CycloneDX SBOM", "", f"Components: {len(components)}", ""]
+          lines += [f"- {item.get('name','unknown')} {item.get('version','')}" for item in components]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("\n".join(lines)+"\n")
+          PY
           if [ $audit_status -ne 0 ]; then exit $audit_status; fi
           exit $sbom_status
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: aegis-cyclonedx-sbom
-          path: sbom.cdx.json
-          if-no-files-found: error
