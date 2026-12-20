@@ -18,7 +18,8 @@
 - [x] pip-audit and CycloneDX SBOM generation in CI.
 - [ ] Pin runtime and development dependencies to reviewed exact versions with hashes or a reproducible lock strategy.
 - [x] Pin third-party GitHub Actions to immutable commit SHAs and add weekly Dependabot update PRs for Actions and Python packages.
-- [ ] Add secret scanning and repository security configuration; verify branch protection/rulesets and required status checks.
+- [x] Add a high-confidence tracked-text secret scan to CI.
+- [ ] Enable GitHub repository-level secret scanning, branch protection/rulesets and required status checks. The current GitHub connection cannot read or change the required administration settings.
 - [ ] Independent source review covering API authorization, filesystem boundaries, SQLite concurrency, prompt injection and supply-chain risks.
 
 ## Gate B: local application security
@@ -28,6 +29,7 @@
 - [x] Request Content-Length limits, evidence size cap, model request throttling and browser security headers.
 - [x] Enforce streamed request-body limits even when Content-Length is absent or false; add authenticated API and model-request rate limits.
 - [x] Replace inline dashboard script/style allowances with per-response nonce CSP; unsafe-inline is disabled.
+- [x] Add best-effort plaintext data checks for common emails, phone numbers, credentials and private IPv4 ranges in selected workspace fields. This is not comprehensive DLP and does not replace database encryption.
 - [x] No cookie-authenticated or cross-origin mode is enabled; CSRF/origin controls remain a prerequisite before either is introduced.
 - [ ] Verify filesystem permissions and symlink/path handling on real Android shared/private storage.
 - [ ] Add an explicit operator lock/logout flow and safe API-key rotation/recovery procedure.
@@ -37,8 +39,8 @@
 - [x] Encrypted evidence artifacts and password-encrypted offline database backups.
 - [x] Evidence integrity verification and provenance labels.
 - [ ] Select and implement supported live SQLite encryption (for example, a maintained SQLCipher build) or formally restrict data classification to non-sensitive internal data. Do not treat Android device encryption as equivalent.
-- [ ] Define retention periods per record class and implement tested expiry, export and logical deletion workflows.
-- [ ] Document the limits of flash-storage secure deletion; do not promise physical erasure on Android flash media.
+- [ ] Approve retention periods for all record classes and implement complete export/deletion workflows. Operator-confirmed logical expiry now covers chat history, encrypted evidence and backups only; it is disabled by default.
+- [x] Document the limits of flash-storage secure deletion; do not promise physical erasure on Android flash media.
 - [ ] Ensure deletion covers database rows, evidence blobs, WAL/SHM files, backup copies and exported copies according to the approved retention policy.
 - [ ] Add key rotation, lost-passphrase recovery policy and backup inventory/expiry controls.
 - [ ] Complete restore drills on a clean Termux environment, including interrupted restore and disk-full scenarios.
@@ -56,7 +58,7 @@
 ## Gate E: operations and business workflows
 
 - [ ] Add controlled lead-stage editing, service catalogue lifecycle, reminders and export/reporting with validation and audit coverage.
-- [ ] Define operator onboarding, lost-device response, incident handling, update/rollback and support procedures.
+- [x] Document operator onboarding, lost-device response, incident handling, update/rollback and support procedures in the local operations runbook.
 - [ ] Validate Android process suspension, reboot recovery, storage exhaustion, model crash/restart, backup/restore and network loss.
 - [ ] Document model compatibility, checksum verification, memory budget and safe model update/rollback.
 - [ ] Demonstrate that no external message, publication, invoice, client acceptance or payment can occur without explicit human action.
