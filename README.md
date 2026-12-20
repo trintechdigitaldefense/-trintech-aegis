@@ -43,7 +43,7 @@ No TrinTech tool is live-connected to AEGIS at this stage.
 Designed for a low-resource local setup, not an always-on production server. Start with a small quantized local model and modest context length. Android may suspend background services; do not rely on it for unattended 24/7 monitoring. Keep API and model endpoints bound to localhost. The installer generates a private API key and stores local state under ignored database/ and .env paths.
 
 ## Optional GitHub integration
-A local fine-grained token is required; the ChatGPT GitHub connection does not automatically transfer credentials to this application. Restrict it to selected TrinTech repositories with Metadata read, Contents read and Actions read. AEGIS exposes only GET operations and enforces a repository allowlist.
+A local fine-grained token is required; the ChatGPT GitHub connection does not automatically transfer credentials to this application. Restrict it to selected TrinTech repositories with Metadata read, Actions read and Pull requests read. AEGIS exposes only GET operations and enforces a repository allowlist.
 
 ## Status
 **Early operational prototype, not production-ready and not ready for sensitive client data.** The live SQLite database is not application-encrypted at rest. Business workspace intentionally omits personal contact fields; do not put personal or sensitive client data in free-text notes. Authentication is single local API-key access, not staff RBAC. Retention and secure deletion, live database encryption, tool-specific report parsers, Sentinel/Mirage read-only adapters, managed deployment, operational drills and independent security review remain required before multi-user or client use.
