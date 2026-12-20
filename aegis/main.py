@@ -1,6 +1,7 @@
 from fastapi import FastAPI, HTTPException, Request, UploadFile, File, Form
 from fastapi.responses import JSONResponse, Response
-import secrets, uuid
+import secrets, uuid, time
+from collections import defaultdict, deque
 from pathlib import Path
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
@@ -27,13 +28,16 @@ Never execute shell commands, scans, exploit code, configuration changes, isolat
 merges, deployments, purchases or client communications. You may explain, plan, draft and create
 proposed internal tasks. Do not claim an action was performed unless an audited tool result proves it."""
 
+RATE_BUCKETS=defaultdict(deque)
+
 @app.middleware("http")
 async def require_local_api_key(request: Request, call_next):
     length=request.headers.get("content-length")
+    body_limit=6*1024*1024 if request.url.path=="/api/v1/evidence" else 1_000_000
     if length:
         try:
-            if int(length)>1_000_000:
-                response=JSONResponse(status_code=413,content={"detail":"Request body exceeds the 1 MB limit."})
+            if int(length)>body_limit:
+                response=JSONResponse(status_code=413,content={"detail":"Request body exceeds the endpoint size limit."})
             else:
                 response=None
         except ValueError:
@@ -45,6 +49,16 @@ async def require_local_api_key(request: Request, call_next):
             response=JSONResponse(status_code=503,content={"detail":"AEGIS_API_KEY is not configured. Run the installer again or configure .env."})
         elif not secrets.compare_digest(request.headers.get("authorization") or "", "Bearer " + API_KEY):
             response=JSONResponse(status_code=401,content={"detail":"A valid local AEGIS API key is required."})
+    if response is None and request.url.path=="/api/v1/ask":
+        client=request.client.host if request.client else "local"
+        bucket=RATE_BUCKETS[client]
+        now=time.monotonic()
+        while bucket and now-bucket[0]>60:
+            bucket.popleft()
+        if len(bucket)>=8:
+            response=JSONResponse(status_code=429,content={"detail":"Local assistant request limit reached. Wait one minute before asking again."})
+        else:
+            bucket.append(now)
     if response is None:
         response=await call_next(request)
     response.headers["X-Content-Type-Options"]="nosniff"
