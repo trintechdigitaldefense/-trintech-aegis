@@ -14,6 +14,7 @@ from .workspace import add_memory, memories, review_memory, add_task, tasks, set
 from .config import MODEL_URL, MODEL_NAME, KNOWLEDGE_DIR, ROOT, API_KEY
 from .briefing import build_briefing
 from .evidence import import_evidence, list_evidence, decrypt_evidence, EvidenceError, MAX_EVIDENCE_BYTES
+from .report_parser import parse_report, ReportParseError
 from .business import create_lead,list_leads,update_lead,create_proposal,list_proposals,update_proposal,create_content,list_content,update_content,summary as business_summary
 from .website_readonly import check_website
 from .github_readonly import configured as github_configured, repository as github_repository, workflow_runs as github_workflow_runs, pull_requests as github_pull_requests, GitHubUnavailable
@@ -454,3 +455,25 @@ def website_status():
     result=check_website()
     record("website_health_check",{"status":result.get("status"),"http_status":result.get("http_status")})
     return result
+
+@app.post("/api/v1/evidence/{evidence_id}/analyze")
+def evidence_analyze(evidence_id:str,body:EvidenceDecryptBody):
+    try:
+        evidence_id=str(uuid.UUID(evidence_id))
+        result=decrypt_evidence(evidence_id,body.password)
+        if result is None:
+            raise HTTPException(status_code=404,detail="Evidence record not found.")
+        metadata=result["metadata"]
+        if Path(metadata["filename"]).suffix.lower()!=".json":
+            raise HTTPException(status_code=415,detail="Only JSON reports have a structured parser.")
+        try:
+            report=json.loads(result["content"].decode("utf-8"))
+            summary=parse_report(metadata["source_tool"],report,metadata["version"])
+        except (ValueError,UnicodeDecodeError,ReportParseError) as exc:
+            raise HTTPException(status_code=422,detail=str(exc))
+        record("evidence_report_parsed",{"evidence_id":evidence_id,"source_tool":metadata["source_tool"],
+          "parser":summary["parser"],"sha256":metadata["sha256"]})
+        return {"evidence_id":evidence_id,"sha256":metadata["sha256"],"summary":summary,
+          "ai_ingestion":False,"execution":False}
+    except EvidenceError as exc:
+        raise HTTPException(status_code=422,detail=str(exc))
