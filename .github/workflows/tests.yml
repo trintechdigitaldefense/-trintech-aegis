@@ -15,3 +15,12 @@ jobs:
           python-version: "3.11"
       - run: pip install -r requirements.txt
       - run: python -m pytest -q
+      - name: Audit Python dependencies and generate CycloneDX SBOM
+        run: |
+          python -m pip install pip-audit
+          pip-audit -r requirements.txt --format cyclonedx-json --output sbom.cdx.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aegis-cyclonedx-sbom
+          path: sbom.cdx.json
+          if-no-files-found: error
