@@ -35,3 +35,10 @@ def test_fortifyone_parser_uses_documented_report_sections():
 def test_parser_refuses_unverified_source_tools():
     with pytest.raises(ReportParseError):
         parse_report("Sentinel",{"events":[]},"3.16.21")
+
+def test_report_parsers_require_explicit_engagement_scope():
+    with pytest.raises(ReportParseError):
+        parse_report("CamGuard",{"tool":"TrinTech CamGuard","version":"0.7.0","scope":{}},"0.7.0")
+    with pytest.raises(ReportParseError):
+        parse_report("FortifyOne",{"audit_metadata":{"framework_version":"6.1.0"},
+          "scope":{"in_scope_targets":[]},"final_report":{}},"6.1.0")
