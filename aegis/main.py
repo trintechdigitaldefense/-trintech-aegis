@@ -4,9 +4,9 @@ from pydantic import BaseModel, Field
 from .model import complete, ModelUnavailable
 from .retrieval import retrieve
 from .audit import record, recent
-from .approvals import create_request
+from .approvals import create_request, list_requests, review_request
 from .authorization import assess
-from .workspace import add_memory, memories, add_task, tasks, set_task_status
+from .workspace import add_memory, memories, review_memory, add_task, tasks, set_task_status
 from .config import MODEL_URL, KNOWLEDGE_DIR, ROOT
 
 app=FastAPI(title="TrinTech AEGIS",version="0.2.0",
@@ -37,6 +37,9 @@ class TaskBody(BaseModel):
     priority: str=Field(default="normal",pattern="^(low|normal|high|critical)$")
 class TaskStatusBody(BaseModel):
     status: str
+class ReviewBody(BaseModel):
+    status: str
+    note: str=Field(default="",max_length=1000)
 class AuthorizationBody(BaseModel):
     written_authorization: bool=False
     nda: bool=False
@@ -95,6 +98,20 @@ def approval(body: ApprovalBody):
     record("approval_requested",{"request_id":result["id"],"action_type":body.action_type})
     return result
 
+@app.get("/api/v1/approvals")
+def approval_list(limit:int=50):
+    return {"approvals":list_requests(limit)}
+
+@app.patch("/api/v1/approvals/{request_id}")
+def approval_review(request_id:str,body:ReviewBody):
+    try:
+        result=review_request(request_id,body.status,body.note)
+    except ValueError as exc:
+        raise HTTPException(status_code=422,detail=str(exc))
+    if result is None: raise HTTPException(status_code=404,detail="Pending approval not found")
+    record("approval_reviewed",{"request_id":request_id,"status":body.status})
+    return result
+
 @app.get("/api/v1/audit")
 def audit(limit:int=50):
     return {"events":recent(limit)}
@@ -108,6 +125,15 @@ def memory_add(body: MemoryBody):
     result=add_memory(body.category,body.content,body.source,False)
     record("memory_proposed",{"memory_id":result["id"],"category":body.category})
     return {**result,"status":"pending_operator_review","note":"Memory is stored as unapproved reference material."}
+
+@app.patch("/api/v1/memory/{memory_id}")
+def memory_review(memory_id:str,body:ReviewBody):
+    if body.status not in {"approved","rejected"}:
+        raise HTTPException(status_code=422,detail="Status must be approved or rejected")
+    result=review_memory(memory_id,body.status=="approved")
+    if result is None: raise HTTPException(status_code=404,detail="Memory not found")
+    record("memory_reviewed",{"memory_id":memory_id,"approved":body.status=="approved"})
+    return result
 
 @app.get("/api/v1/tasks")
 def task_list(limit:int=50):
