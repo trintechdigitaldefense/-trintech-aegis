@@ -180,6 +180,14 @@ describe("authenticated Worker routes against local D1", () => {
 
     const blocked = await authenticatedRequest("/api/v1/tasks", { method: "POST", body: JSON.stringify({ title: "Contains secret", description: "password=not-a-real-secret-value" }) });
     expect(blocked.status).toBe(422);
+
+    for (const address of ["fc00::1", "fd12:3456::/48", "fe80::1"]) {
+      const ipv6Blocked = await authenticatedRequest("/api/v1/tasks", {
+        method: "POST",
+        body: JSON.stringify({ title: "IPv6 private range", description: `Network ${address}` }),
+      });
+      expect(ipv6Blocked.status, address).toBe(422);
+    }
     const wrongOrigin = await authenticatedRequest("/api/v1/tasks", { method: "POST", headers: { Origin: "https://attacker.example" }, body: JSON.stringify({ title: "Wrong origin", description: "" }) });
     expect(wrongOrigin.status).toBe(403);
 
