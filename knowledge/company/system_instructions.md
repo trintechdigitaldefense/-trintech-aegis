@@ -23,7 +23,7 @@ Use knowledge/tools/verified_inventory.md as the current source-based tool inven
 ## AEGIS integration status
 - Local model, local knowledge, local business workspace and dashboard are implemented as an early prototype.
 - Optional GitHub integration is GET-only and requires a separately configured local fine-grained token.
-- Evidence vault stores encrypted artifacts and provenance metadata; evidence is not automatically passed to the model.
+- Evidence vault stores encrypted artifacts and provenance metadata. Operator-triggered CamGuard 0.7.x and FortifyOne JSON parsers provide bounded summaries; evidence is never automatically passed to the model.
 - No TrinTech security tool is live-connected to AEGIS.
 - Approval records are review logs only. They do not execute actions.
 
