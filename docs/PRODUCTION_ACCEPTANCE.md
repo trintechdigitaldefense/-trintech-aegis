@@ -16,7 +16,8 @@
 - [x] Automated Python and dashboard checks run in GitHub Actions.
 - [x] Bandit medium-and-higher severity scan.
 - [x] pip-audit and CycloneDX SBOM generation in CI.
-- [ ] Pin runtime and development dependencies to reviewed exact versions with hashes or a reproducible lock strategy.
+- [x] Pin direct runtime, development and pip-audit dependencies to exact CI-tested versions.
+- [ ] Generate a fully transitive, hash-verified lockfile and validate it on Android/Termux.
 - [x] Pin third-party GitHub Actions to immutable commit SHAs and add weekly Dependabot update PRs for Actions and Python packages.
 - [x] Add a high-confidence tracked-text secret scan to CI.
 - [ ] Enable GitHub repository-level secret scanning, branch protection/rulesets and required status checks. The current GitHub connection cannot read or change the required administration settings.
