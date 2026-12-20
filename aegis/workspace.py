@@ -41,6 +41,9 @@ def connect():
       id TEXT PRIMARY KEY, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
       platform TEXT NOT NULL, campaign TEXT NOT NULL, title TEXT NOT NULL,
       content TEXT NOT NULL, status TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS evidence_records(
+      id TEXT PRIMARY KEY, imported_at TEXT NOT NULL, source_tool TEXT NOT NULL,
+      sha256 TEXT NOT NULL, size_bytes INTEGER NOT NULL, stored_name TEXT NOT NULL);
     """)
     return db
 
