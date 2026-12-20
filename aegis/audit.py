@@ -22,7 +22,11 @@ def _connect():
         db.execute("ALTER TABLE audit_events ADD COLUMN prev_hash TEXT NOT NULL DEFAULT ''")
     if "event_hash" not in columns:
         db.execute("ALTER TABLE audit_events ADD COLUMN event_hash TEXT NOT NULL DEFAULT ''")
-    _backfill_if_needed(db)
+    db.execute("CREATE TABLE IF NOT EXISTS audit_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL)")
+    version=db.execute("SELECT value FROM audit_meta WHERE key='hash_chain_version'").fetchone()
+    if version is None:
+        _backfill_if_needed(db)
+        db.execute("INSERT INTO audit_meta(key,value) VALUES('hash_chain_version','1')")
     return db
 
 def _hash_event(row_id,created_at,event_type,details_json,prev_hash):
