@@ -132,7 +132,7 @@ def test_symlink_database_path_is_rejected(tmp_path):
 def test_memory_connection_uses_same_key_and_cipher_gate():
     raw = FakeConnection()
     wrapped = cipher_db.connect(":memory:", driver=FakeDriver(raw), key_pragma=KEY)
-    assert raw.calls[:3] == [
+    assert raw.calls[:4] == [
         "PRAGMA key = " + KEY,
         "PRAGMA cipher_version",
         "PRAGMA cipher_memory_security=ON",
