@@ -76,6 +76,7 @@ def _metadata(database_path, salt):
         "dklen": KEY_BYTES,
         "salt": salt.hex(),
         "created_at": datetime.now(timezone.utc).isoformat(),
+        "state": "provisioning",
     }
 
 
@@ -166,7 +167,54 @@ def load_metadata(database_path=None):
         raise KeyManagementError("Database key metadata salt is invalid.")
     if not isinstance(data.get("created_at"), str):
         raise KeyManagementError("Database key metadata timestamp is invalid.")
+    if data.get("state") not in {"provisioning", "active"}:
+        raise KeyManagementError("Database key metadata state is invalid.")
     return salt
+
+
+def metadata_state(database_path=None):
+    """Return the validated lifecycle state stored in key metadata."""
+    path = metadata_path(database_path)
+    load_metadata(database_path)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise KeyManagementError("Database key metadata is unreadable or malformed.") from exc
+    return data["state"]
+
+
+def mark_metadata_active(database_path=None):
+    """Atomically mark metadata active after an encrypted DB has been verified."""
+    path = metadata_path(database_path)
+    if path.is_symlink() or path.parent.is_symlink():
+        raise KeyManagementError("Database key metadata path must not be a symlink.")
+    load_metadata(database_path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["state"] = "active"
+    payload = (json.dumps(data, sort_keys=True) + "\\n").encode()
+    temporary = path.parent / (".keymeta-" + secrets.token_hex(12) + ".tmp")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    fd = os.open(temporary, flags, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as output:
+            output.write(payload)
+            output.flush()
+            os.fsync(output.fileno())
+        os.replace(temporary, path)
+        os.chmod(path, 0o600)
+        dir_fd = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
+    except Exception:
+        try:
+            temporary.unlink()
+        except OSError:
+            pass
+        raise
 
 
 def unlock(passphrase, database_path=None):
