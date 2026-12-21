@@ -13,15 +13,23 @@ def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: python scripts/restore_sqlcipher_database.py backups/FILE.aegis.enc")
     source = Path(sys.argv[1])
+    if BACKUP_DIR.is_symlink():
+        raise SystemExit("Configured backup directory must not be a symlink.")
     if source.is_symlink() or not source.is_file() or source.suffix != ".enc":
         raise SystemExit("Choose an existing SQLCipher .enc backup file.")
     resolved = source.resolve()
     if not resolved.is_relative_to(BACKUP_DIR.resolve()):
         raise SystemExit("Backup must be inside the configured AEGIS backups directory.")
+    metadata = key_manager.metadata_path(DATABASE)
+    if metadata.is_symlink() or not metadata.is_file():
+        raise SystemExit("Live SQLCipher key metadata is missing.")
     if not DATABASE.is_file():
         raise SystemExit("Live database is missing. Use the documented recovery procedure.")
-    if key_manager.metadata_state(DATABASE) != "active":
-        raise SystemExit("Live database key metadata is not active.")
+    try:
+        if key_manager.metadata_state(DATABASE) != "active":
+            raise SystemExit("Live database key metadata is not active.")
+    except key_manager.KeyManagementError as exc:
+        raise SystemExit(str(exc))
     print("STOP: confirm the AEGIS API and all other AEGIS processes are stopped.")
     try:
         key_manager.unlock_interactive(DATABASE)
