@@ -96,4 +96,14 @@ The device's Android lock-screen encryption remains an additional layer, not a s
 
 ## 9. Release status
 
-The current branch contains `aegis/key_manager.py` with fixed scrypt parameters, exclusive no-overwrite metadata publication, a keyed passphrase verifier, provisioning/active state, atomic state publication, file/directory permission checks and process-memory key caching. `aegis/database_provisioning.py` coordinates first-run setup, interrupted setup recovery and normal unlock through the isolated SQLCipher connector. Contract tests cover wrong-passphrase rejection before DB creation, resume behavior, active-metadata/missing-DB failure and legacy plaintext preservation. These components are not yet wired into the live `aegis/database.py` or API launcher. The module is an implementation checkpoint, not a production key lifecycle. No Android Keystore integration, encrypted migration, backup/restore integration, recovery or rotation has been implemented. Do not use client-sensitive data until all integration, migration, backup/restore, device drills and independent review pass.
+The current branch contains `aegis/key_manager.py` with fixed scrypt parameters, exclusive no-overwrite metadata publication, a keyed passphrase verifier, provisioning/active state, atomic state publication, file/directory permission checks and process-memory key caching. `aegis/database_provisioning.py` coordinates first-run setup, interrupted setup recovery and normal unlock through the isolated SQLCipher connector. Contract tests cover wrong-passphrase rejection before DB creation, resume behavior, active-metadata/missing-DB failure and legacy plaintext preservation. `scripts/sqlcipher_android_acceptance.py` exercises the installed real driver on Android/Termux using a disposable database, including encrypted WAL artifact checks and stdlib rejection. These components are not yet wired into the live `aegis/database.py` or API launcher. The module is an implementation checkpoint, not a production key lifecycle. No Android Keystore integration, encrypted migration, backup/restore integration, recovery or rotation has been implemented. Do not use client-sensitive data until all integration, migration, backup/restore, device drills and independent review pass.
+
+## Android/Termux acceptance command
+
+After installing the branch's SQLCipher driver into the active AEGIS virtual environment, run:
+
+```bash
+python scripts/sqlcipher_android_acceptance.py
+```
+
+Use a temporary test passphrase only. The script creates and removes a disposable database, checks the encrypted main file and live WAL/SHM artifacts for a canary, verifies reopen/integrity, checks the SQLCipher metadata verifier rejects a wrong passphrase, and confirms stdlib SQLite cannot read the encrypted database. It does not touch the configured AEGIS database and does not prove backup/restore or application integration.
