@@ -7,7 +7,9 @@ Flash storage may retain stale physical blocks; secure erasure is not promised.
 """
 import os
 import secrets
+import shutil
 import sqlite3
+import stat
 import tempfile
 from pathlib import Path
 
@@ -88,10 +90,26 @@ def migrate_plaintext_database(database_path, passphrase, confirmation=None, *, 
     path = Path(database_path)
     metadata = key_manager.metadata_path(path)
     rollback = path.with_name(path.name + ".plaintext-migration-rollback")
-    if path.is_symlink() or path.parent.is_symlink() or metadata.is_symlink():
-        raise MigrationError("Database, metadata and parent paths must not be symlinks.")
-    if not path.is_file():
-        raise MigrationError("Existing plaintext database file is required.")
+    current = path.parent
+    while current != current.parent:
+        if current.is_symlink():
+            raise MigrationError("Database path ancestry must not contain symlinks.")
+        current = current.parent
+    if path.is_symlink() or metadata.is_symlink():
+        raise MigrationError("Database and metadata paths must not be symlinks.")
+    if not path.is_file() or not stat.S_ISREG(path.stat().st_mode):
+        raise MigrationError("Existing regular plaintext database file is required.")
+    if path.stat().st_nlink != 1:
+        raise MigrationError("Database has unexpected hard links; migration requires manual review.")
+    for sidecar in _sidecars(path):
+        if sidecar.is_symlink():
+            raise MigrationError("Database sidecar must not be a symlink.")
+    if not metadata.exists():
+        try:
+            os.chmod(path.parent, 0o700)
+            os.chmod(path, 0o600)
+        except OSError as exc:
+            raise MigrationError("Could not secure plaintext database permissions.") from exc
     with path.open("rb") as existing:
         header = existing.read(16)
     metadata_exists = metadata.exists()
