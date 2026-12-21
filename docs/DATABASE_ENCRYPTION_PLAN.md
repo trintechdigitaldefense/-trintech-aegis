@@ -29,7 +29,7 @@ For an existing plaintext AEGIS database:
 3. Run `python scripts/migrate_plaintext_database.py` and create a new database passphrase. The utility validates source integrity, foreign keys, AEGIS tables and audit chain; exports into a separately keyed SQLCipher destination; verifies the encrypted file; and only then promotes it.
 4. If interrupted, rerun the migration command and use the same passphrase. Provisioning metadata and encrypted/rollback state allow safe recovery.
 5. Start with `bash scripts/run_api.sh`. Existing plaintext databases without metadata are never opened or silently replaced by the runtime.
-6. Create SQLCipher-native backups with `python scripts/backup_sqlcipher_database.py`. Restore offline with `python scripts/restore_sqlcipher_database.py backups/FILE.aegis.enc`.
+6. Stop the API before maintenance backup or restore. Create SQLCipher-native backups with `python scripts/backup_sqlcipher_database.py`. Restore offline with `python scripts/restore_sqlcipher_database.py backups/FILE.aegis.enc`. Both commands acquire the exclusive runtime lock.
 
 Migration requires additional free storage. The temporary plaintext rollback hard link is removed after successful verification, but flash storage may retain stale physical blocks. Secure erasure is not guaranteed.
 
