@@ -52,3 +52,16 @@ def test_sqlcipher_launcher_unlocks_before_importing_application():
     keywords = {item.arg: item.value for item in uvicorn_call.keywords}
     assert isinstance(keywords["workers"], ast.Constant) and keywords["workers"].value == 1
     assert isinstance(keywords["reload"], ast.Constant) and keywords["reload"].value is False
+
+
+def test_current_database_backend_is_explicitly_not_encrypted():
+    from aegis.database import DATABASE_ENCRYPTION_ENABLED
+
+    assert DATABASE_ENCRYPTION_ENABLED is False
+
+
+def test_sqlcipher_launcher_contains_backend_enablement_guard():
+    script = Path(__file__).parents[1] / "scripts" / "run_api_sqlcipher.py"
+    source = script.read_text(encoding="utf-8")
+    assert "if not DATABASE_ENCRYPTION_ENABLED" in source
+    assert "Refusing to start the application through the staged launcher" in source
