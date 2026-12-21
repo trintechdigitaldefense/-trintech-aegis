@@ -1,6 +1,6 @@
 # AEGIS database key management design
 
-**Status:** Proposed design for implementation and review. No key-management code is implemented by this document.
+**Status:** Initial key metadata/KDF module and unit tests are implemented on the SQLCipher acceptance branch. Runtime database integration, launcher unlock, encrypted migration, recovery and rotation remain unimplemented and unapproved.
 **Target:** Single-operator Android/Termux deployment.
 **Security objective:** Keep the SQLCipher raw key out of persistent configuration, source control, shell history, process arguments and logs.
 
@@ -25,7 +25,7 @@ Proposed initial parameters:
 - Salt: 16 cryptographically random bytes from secrets.token_bytes.
 - SQLCipher input: raw-key form, encoded as x'<64 lowercase hex characters>'.
 
-The parameters must be benchmarked on the target Android device and recorded before implementation approval. The memory requirement is approximately 32 MiB, excluding process overhead. Do not silently reduce the work factor on resource errors. If performance or memory use is unacceptable, stop and review alternatives.
+**Target-device benchmark (2026-12-21):** CPython 3.14.11 on Android 16/API 36, ARM64 Termux completed scrypt N=32768, r=8, p=1, dklen=32, maxmem=64 MiB in 0.207 seconds using a temporary test passphrase. This confirms derivation performance on that device only. It does not approve passphrase policy or the full lifecycle. The memory requirement is approximately 32 MiB, excluding process overhead. Do not silently reduce the work factor on resource errors.
 
 A future format version may increase the work factor. KDF name, parameters, salt and format version are public metadata, not secrets.
 
@@ -96,4 +96,4 @@ The device's Android lock-screen encryption remains an additional layer, not a s
 
 ## 9. Release status
 
-This is a design proposal only. No passphrase prompt, KDF, metadata file, Android Keystore integration or SQLCipher connection lifecycle has been implemented. Do not use client-sensitive data until implementation, migration, backup/restore, device drills and independent review pass.
+The current branch contains `aegis/key_manager.py` with fixed scrypt parameters, exclusive no-overwrite metadata publication, file/directory permission checks, metadata validation, process-memory key caching and interactive prompt helpers. `tests/test_key_manager.py` covers metadata permissions, exclusive creation, confirmation mismatch, KDF output, wrong-passphrase derivation, missing/malformed metadata and symlink rejection. These files have not yet been integrated into `aegis/database.py` or the API launcher, and no test run has yet been confirmed for this branch. The module is an implementation checkpoint, not a production key lifecycle. No Android Keystore integration, encrypted migration, backup/restore integration, recovery or rotation has been implemented. Do not use client-sensitive data until all integration, migration, backup/restore, device drills and independent review pass.
