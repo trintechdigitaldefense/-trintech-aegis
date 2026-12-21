@@ -91,7 +91,7 @@ def _verify_audit_chain(db, tables):
     ).fetchall()
     previous = _ZERO_HASH
     for row in rows:
-        payload = "\\0".join((
+        payload = "\0".join((
             str(row["id"]), row["created_at"], row["event_type"],
             row["details_json"], previous,
         )).encode("utf-8")
