@@ -26,7 +26,7 @@ For an existing plaintext AEGIS database:
 
 1. Stop all AEGIS processes. The supported launcher and maintenance commands share an exclusive runtime lock.
 2. Install the verified Termux SQLCipher wheel into the AEGIS virtual environment. The installer checks the exact SHA-256.
-3. Run `python scripts/migrate_plaintext_database.py` and create a new database passphrase. The utility validates source integrity, foreign keys, AEGIS tables and audit chain; exports into a separately keyed SQLCipher destination; verifies the encrypted file; and only then promotes it.
+3. Run `python scripts/migrate_plaintext_database.py` and create a new database passphrase. The utility validates source integrity, foreign keys, AEGIS tables and any existing audit hash chain; exports into a separately keyed SQLCipher destination; verifies the encrypted file; and only then promotes it. If a legacy source has no audit hash columns, the unlock-first launcher initializes and verifies the chain before serving.
 4. If interrupted, rerun the migration command and use the same passphrase. Provisioning metadata and encrypted/rollback state allow safe recovery.
 5. Start with `bash scripts/run_api.sh`. Existing plaintext databases without metadata are never opened or silently replaced by the runtime.
 6. Stop the API before maintenance backup or restore. Create SQLCipher-native backups with `python scripts/backup_sqlcipher_database.py`. Restore offline with `python scripts/restore_sqlcipher_database.py backups/FILE.aegis.enc`. Both commands acquire the exclusive runtime lock.
