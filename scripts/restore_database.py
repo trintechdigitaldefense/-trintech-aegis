@@ -4,10 +4,13 @@ import os, sys, tempfile
 from getpass import getpass
 from pathlib import Path
 from aegis.config import DATABASE, ROOT
+from aegis.key_manager import metadata_path
 from aegis.database import connect as db_connect, DatabaseError
 from aegis.secure_backup import BACKUP_DIR, BackupError, create_backup, decrypt_payload, validate_database_bytes
 
 def main():
+    if metadata_path(DATABASE).exists():
+        raise SystemExit("SQLCipher key metadata exists. Use scripts/restore_sqlcipher_database.py instead.")
     if len(sys.argv)!=2:
         raise SystemExit("Usage: python scripts/restore_database.py backups/FILE.aegis.enc")
     source=Path(sys.argv[1]).resolve()
