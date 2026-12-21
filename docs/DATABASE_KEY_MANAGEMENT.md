@@ -100,10 +100,27 @@ The current branch contains `aegis/key_manager.py` with fixed scrypt parameters,
 
 ## Android/Termux acceptance command
 
-After installing the branch's SQLCipher driver into the active AEGIS virtual environment, run:
+Install the already-built, device-validated wheel into the AEGIS virtual environment (adjust the path only if your wheelhouse is elsewhere):
 
 ```bash
+source .venv/bin/activate
+python -m pip install --no-deps ~/sqlcipher-spike/wheelhouse/sqlcipher3-0.7.0-cp314-cp314-android_24_arm64_v8a.whl
 python scripts/sqlcipher_android_acceptance.py
 ```
 
+Expected wheel SHA-256 from the earlier Termux build: `8dbbab4db4ad02c4bac18282e38719b4d8b51667a632509f0372a78e7bfe0b4d`. Verify it locally before installation. The wheel is not committed to this repository.
+
 Use a temporary test passphrase only. The script creates and removes a disposable database, checks the encrypted main file and live WAL/SHM artifacts for a canary, verifies reopen/integrity, checks the SQLCipher metadata verifier rejects a wrong passphrase, and confirms stdlib SQLite cannot read the encrypted database. It does not touch the configured AEGIS database and does not prove backup/restore or application integration.
+
+
+## SQLCipher-native backup and restore commands
+
+The staged commands are separate from the legacy plaintext-SQLite scripts:
+
+```bash
+python scripts/backup_sqlcipher_database.py
+# Stop the AEGIS API and every other AEGIS process before restore.
+python scripts/restore_sqlcipher_database.py backups/FILE.aegis.enc
+```
+
+The live database passphrase and independent backup passphrase are prompted separately. The restore command retains an encrypted pre-restore rollback file. Do not use the legacy `backup_database.py` or `restore_database.py` commands for a database with SQLCipher key metadata. The staged engine still requires real Android backup/restore and interruption testing before production approval.
