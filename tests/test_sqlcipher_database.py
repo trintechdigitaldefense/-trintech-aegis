@@ -54,7 +54,8 @@ def test_sqlcipher_key_is_first_statement_and_cipher_is_verified(tmp_path):
     wrapped = cipher_db.connect(path, driver=driver, key_pragma=KEY)
 
     assert raw.calls[:2] == ["PRAGMA key = " + KEY, "PRAGMA cipher_version"]
-    assert raw.calls[2:] == [
+    assert raw.calls[2:] == ["SELECT count(*) FROM sqlite_master"]
+    assert raw.calls[3:] == [
         "PRAGMA journal_mode=WAL",
         "PRAGMA foreign_keys=ON",
         "PRAGMA busy_timeout=30000",
@@ -75,10 +76,14 @@ def test_missing_cipher_version_fails_closed_and_closes_connection(tmp_path):
 
 
 def test_key_authentication_error_closes_connection_without_pragmas(tmp_path):
-    raw = FakeConnection(fail_on="PRAGMA cipher_version")
+    raw = FakeConnection(fail_on="SELECT count(*) FROM sqlite_master")
     with pytest.raises(RuntimeError, match="simulated"):
         cipher_db.connect(tmp_path / "aegis.sqlite3", driver=FakeDriver(raw), key_pragma=KEY)
-    assert raw.calls == ["PRAGMA key = " + KEY, "PRAGMA cipher_version"]
+    assert raw.calls == [
+        "PRAGMA key = " + KEY,
+        "PRAGMA cipher_version",
+        "SELECT count(*) FROM sqlite_master",
+    ]
     assert raw.closed
 
 
@@ -117,7 +122,11 @@ def test_symlink_database_path_is_rejected(tmp_path):
 def test_memory_connection_uses_same_key_and_cipher_gate():
     raw = FakeConnection()
     wrapped = cipher_db.connect(":memory:", driver=FakeDriver(raw), key_pragma=KEY)
-    assert raw.calls[:2] == ["PRAGMA key = " + KEY, "PRAGMA cipher_version"]
+    assert raw.calls[:3] == [
+        "PRAGMA key = " + KEY,
+        "PRAGMA cipher_version",
+        "SELECT count(*) FROM sqlite_master",
+    ]
     assert "PRAGMA journal_mode=WAL" not in raw.calls
     wrapped.close()
     assert raw.closed
