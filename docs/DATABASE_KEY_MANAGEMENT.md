@@ -120,6 +120,7 @@ Use four temporary test passphrases only, one each for the live database, indepe
 The supported SQLCipher commands are separate from the legacy plaintext-SQLite scripts:
 
 ```bash
+# Stop the AEGIS API before backup and restore.
 python scripts/backup_sqlcipher_database.py
 # Stop the AEGIS API and every other AEGIS process before restore.
 python scripts/restore_sqlcipher_database.py backups/FILE.aegis.enc
