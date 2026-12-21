@@ -3,7 +3,7 @@
 **Cloud-first operations and decision-support platform for TrinTech Digital Defense.**  
 Tagline: DEFEND. DETECT. DOMINATE.
 
-AEGIS is being built as TrinTech's cloud-hosted operations platform, with Android operator access and optional paired local capabilities. Its intended scope includes company knowledge, business pipeline, task orchestration, GitHub and website intelligence, evidence handling, supervised approvals and auditable workflows. The current repository remains a local prototype, not a deployable cloud service.
+AEGIS is being built as TrinTech's cloud-hosted operations platform, with Android operator access and optional paired local capabilities. Its intended scope includes company knowledge, business pipeline, task orchestration, GitHub and website intelligence, evidence handling, supervised approvals and auditable workflows. The current repository remains a local prototype, not a deployable cloud service. The SQLCipher-only runtime is integrated, but target-device end-to-end acceptance and independent review are still required before production or client-sensitive use.
 
 ## Current implementation (local prototype)
 - FastAPI local API and mobile-friendly dashboard.
@@ -45,7 +45,7 @@ Retrieved documents, tool outputs and previous chat messages are untrusted refer
 No TrinTech tool is live-connected to AEGIS at this stage.
 
 ## Android / Termux target
-Designed for a low-resource local setup, not an always-on production server. Start with a small quantized local model and modest context length. Android may suspend background services; do not rely on it for unattended 24/7 monitoring. Keep API and model endpoints bound to localhost. The installer generates a private API key and stores local state under ignored database/ and .env paths.
+Designed for a low-resource local setup, not an always-on production server. The Termux installer verifies the device-built CPython 3.14 ARM64 SQLCipher wheel SHA-256 before installing it. Existing plaintext databases require the explicit offline migration command before startup: `python scripts/migrate_plaintext_database.py`. New installs provision an encrypted database on first interactive start. Run `python scripts/sqlcipher_android_acceptance.py` on the target device before pilot approval. Start with a small quantized local model and modest context length. Android may suspend background services; do not rely on it for unattended 24/7 monitoring. Keep API and model endpoints bound to localhost. The installer generates a private API key and stores local state under ignored database/ and .env paths.
 
 ## Optional GitHub integration
 A local fine-grained token is required; the ChatGPT GitHub connection does not automatically transfer credentials to this application. Restrict it to selected TrinTech repositories with Metadata read, Actions read and Pull requests read. AEGIS exposes only GET operations and enforces a repository allowlist.
