@@ -1,6 +1,6 @@
 # SQLCipher backup and restore integration gap
 
-**Status:** Blocking design review. No runtime code is changed by this document.
+**Status:** A staged SQLCipher-native backup/restore engine and offline CLI commands now exist on the acceptance branch. They are not wired into the live application or approved for production. Real Android backup/restore acceptance and process-exclusion controls remain release blockers.
 
 ## Current implementation evidence
 
@@ -28,7 +28,7 @@ This means the snapshot payload is ordinary SQLite database content in process m
 
 That procedure is incompatible with SQLCipher. It would install plaintext SQLite bytes rather than restore an encrypted database, and file replacement plus sidecar deletion is not a safe substitute for a SQLCipher-aware restore operation.
 
-## Required SQLCipher design
+## Staged implementation added\n\n`aegis/sqlcipher_backup.py` now implements an independent-key SQLCipher backup format (`AEGISBK3`) and restore path. The file contains a public KDF salt and keyed verifier followed by an independently encrypted SQLCipher database. Backup uses the SQLCipher backup API from the live keyed connection into a destination opened with the backup key. Restore opens that encrypted backup, copies it through the SQLCipher backup API into a new database protected by the live key, verifies integrity, foreign keys, application tables and audit-chain continuity, checkpoints it, then atomically promotes it while retaining a hard-linked encrypted rollback copy.\n\nNew operator commands are `scripts/backup_sqlcipher_database.py` and `scripts/restore_sqlcipher_database.py`. The legacy plaintext SQLite backup/restore commands now refuse to operate when SQLCipher key metadata exists. Contract tests use an explicit fake DB-API driver; they test ordering, key separation, failure handling and rollback behavior, not cryptographic implementation. The Android Termux acceptance script still needs the real backup/restore round trip added and executed.\n\n## Required SQLCipher design
 
 Do not adapt this by merely swapping the import from `sqlite3` to `sqlcipher3`. The backup and restore semantics must be designed and tested explicitly.
 
@@ -54,4 +54,4 @@ Do not adapt this by merely swapping the import from `sqlite3` to `sqlcipher3`. 
 
 ## Release gate
 
-The existing application-level encrypted backup format may remain useful for protecting plaintext prototype backups, but it is not proof of live database encryption. Until a SQLCipher-aware backup/restore implementation and the tests above pass, live SQLCipher integration must remain blocked and AEGIS must remain restricted to non-sensitive internal data.
+The existing application-level encrypted backup format may remain useful for protecting plaintext prototype backups, but it is not proof of live database encryption. Until the staged backup/restore engine passes real Termux acceptance, process-exclusion, interruption and recovery drills, and independent review, live application SQLCipher integration must remain blocked and AEGIS must remain restricted to non-sensitive internal data.
