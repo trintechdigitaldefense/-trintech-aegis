@@ -4,12 +4,15 @@ import os, sys, tempfile
 from getpass import getpass
 from pathlib import Path
 from aegis.config import DATABASE, ROOT
+from aegis.database import DATABASE_ENCRYPTION_ENABLED
 from aegis.key_manager import metadata_path
 from aegis.runtime_lock import acquire_runtime_lock
 from aegis.database import connect as db_connect, DatabaseError
 from aegis.secure_backup import BACKUP_DIR, BackupError, create_backup, decrypt_payload, validate_database_bytes
 
 def _restore_locked():
+    if DATABASE_ENCRYPTION_ENABLED:
+        raise SystemExit("The SQLCipher backend is active. Use scripts/restore_sqlcipher_database.py.")
     if metadata_path(DATABASE).exists() or metadata_path(DATABASE).is_symlink():
         raise SystemExit("SQLCipher key metadata exists. Use scripts/restore_sqlcipher_database.py instead.")
     if len(sys.argv)!=2:
