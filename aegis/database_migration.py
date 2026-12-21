@@ -13,7 +13,7 @@ from pathlib import Path
 
 from . import key_manager
 from .sqlcipher_database import connect, SqlCipherDatabaseError
-from .sqlcipher_backup import _validate_database, _checkpoint
+from .sqlcipher_backup import _validate_database, _checkpoint, SqlCipherBackupError
 
 
 SQLITE_HEADER = b"SQLite format 3\x00"
@@ -225,8 +225,8 @@ def migrate_plaintext_database(database_path, passphrase, confirmation=None, *, 
 def _verify_encrypted_or_fail(path, driver):
     try:
         _verify_encrypted(path, driver)
-    except (SqlCipherDatabaseError, key_manager.KeyManagementError) as exc:
-        raise MigrationError("Encrypted database could not be authenticated; no migration was applied.") from exc
+    except Exception as exc:
+        raise MigrationError("Encrypted database could not be authenticated or validated.") from exc
 
 
 def migrate_interactive(database_path):
