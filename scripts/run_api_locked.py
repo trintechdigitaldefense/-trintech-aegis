@@ -17,14 +17,14 @@ def main():
     from aegis.key_manager import metadata_path
     from aegis.runtime_lock import acquire_runtime_lock
 
-    if metadata_path(DATABASE).exists():
+    if metadata_path(DATABASE).exists() or metadata_path(DATABASE).is_symlink():
         raise SystemExit(
             "SQLCipher key metadata exists. The current application database backend "
             "is still plaintext SQLite; refusing to start."
         )
 
     with acquire_runtime_lock(DATABASE):
-        if metadata_path(DATABASE).exists():
+        if metadata_path(DATABASE).exists() or metadata_path(DATABASE).is_symlink():
             raise SystemExit("SQLCipher metadata appeared during startup; refusing plaintext startup.")
         from aegis.main import app
         import uvicorn
