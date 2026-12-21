@@ -153,7 +153,7 @@ def main():
             with connect(legacy_db) as migrated:
                 assert migrated.execute("SELECT value FROM tasks").fetchone()[0] == CANARY.decode()
                 assert migrated.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
-            assert legacy_db.read_bytes()[:16] != b"SQLite format 3\\x00"
+            assert legacy_db.read_bytes()[:16] != b"SQLite format 3\x00"
             assert CANARY not in legacy_db.read_bytes()
             assert _stdlib_rejects(legacy_db)
             assert not legacy_db.with_name(
