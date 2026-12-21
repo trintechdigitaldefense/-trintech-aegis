@@ -21,22 +21,40 @@ def main():
     resolved = source.resolve()
     if not resolved.is_relative_to(BACKUP_DIR.resolve()):
         raise SystemExit("Backup must be inside the configured AEGIS backups directory.")
+
     metadata = key_manager.metadata_path(DATABASE)
-    if metadata.is_symlink() or not metadata.is_file():
-        raise SystemExit("Live SQLCipher key metadata is missing.")
-    if not DATABASE.is_file():
-        raise SystemExit("Live database is missing. Use the documented recovery procedure.")
-    try:
-        if key_manager.metadata_state(DATABASE) != "active":
-            raise SystemExit("Live database key metadata is not active.")
-    except key_manager.KeyManagementError as exc:
-        raise SystemExit(str(exc))
+    if metadata.is_symlink():
+        raise SystemExit("Database key metadata must not be a symlink.")
+    if not metadata.exists():
+        if DATABASE.exists() or any(
+            Path(str(DATABASE) + suffix).exists()
+            or Path(str(DATABASE) + suffix).is_symlink()
+            for suffix in ("-wal", "-shm", "-journal")
+        ):
+            raise SystemExit(
+                "Database exists without key metadata. Refusing to overwrite or guess its key."
+            )
+    else:
+        try:
+            if key_manager.metadata_state(DATABASE) not in {"active", "provisioning"}:
+                raise SystemExit("Database key metadata state is unsupported.")
+        except key_manager.KeyManagementError as exc:
+            raise SystemExit(str(exc))
+
     print("STOP: confirm the AEGIS API and all other AEGIS processes are stopped.")
+    live_first = live_second = backup_passphrase = None
     try:
         # The supported API launcher holds this same exclusive lock for its
         # lifetime. Restore therefore cannot race a running AEGIS process.
         with acquire_runtime_lock(DATABASE):
-            key_manager.unlock_interactive(DATABASE)
+            if metadata.exists():
+                key_manager.unlock_interactive(DATABASE)
+            else:
+                live_first = getpass("Create new live database passphrase for restored DB: ")
+                live_second = getpass("Confirm new live database passphrase: ")
+                key_manager.provision_metadata(live_first, live_second, DATABASE)
+                key_manager.unlock(live_first, DATABASE)
+
             backup_passphrase = getpass("Independent SQLCipher backup passphrase: ")
             result = restore_backup(source, backup_passphrase, DATABASE)
             print("SQLCipher restore completed and verified.")
@@ -44,10 +62,16 @@ def main():
                 print("Encrypted pre-restore rollback copy:", result["rollback_file"])
             else:
                 print("No previous database existed; no rollback copy was needed.")
-    except (key_manager.KeyManagementError, SqlCipherBackupError, RuntimeLockError) as exc:
+    except (
+        key_manager.KeyManagementError,
+        SqlCipherBackupError,
+        RuntimeLockError,
+    ) as exc:
         raise SystemExit(str(exc))
     finally:
         key_manager.clear_key()
+        live_first = None
+        live_second = None
         backup_passphrase = None
 
 
