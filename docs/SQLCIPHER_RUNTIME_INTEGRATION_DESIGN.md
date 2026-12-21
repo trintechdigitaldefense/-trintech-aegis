@@ -83,6 +83,6 @@ Before switching the backend:
 
 ## Current process exclusion
 
-The current supported launcher holds an exclusive `aegis.sqlite3.runtime.lock` for the entire API lifetime. Offline legacy restore and the staged SQLCipher restore command must acquire the same lock, so they cannot race a supported running API process. The lock file is private and persistent; the advisory lock is held by the open file descriptor, not by the file's existence. Backup remains online-capable through the SQLite/SQLCipher backup API.
+The current supported launcher holds an exclusive `aegis.sqlite3.runtime.lock` for the entire API lifetime. Offline legacy restore and the staged SQLCipher restore command must acquire the same lock, so they cannot race a supported running API process. The lock file is private and persistent; the advisory lock is held by the open file descriptor, not by the file's existence. The supported backup CLI also obtains the exclusive runtime lock and is intentionally offline, preventing races with migration and restore.
 
 The SQLCipher launcher checks `DATABASE_ENCRYPTION_ENABLED` before startup. The production module sets it true; the explicit CI fake backend sets it false. This prevents the application from starting through the SQLCipher launcher if the shared database module is ever reverted to a plaintext backend.
