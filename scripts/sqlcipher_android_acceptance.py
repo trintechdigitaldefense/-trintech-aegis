@@ -55,7 +55,17 @@ def main():
                 db.commit()
                 assert db.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"
                 cipher_version = db.execute("PRAGMA cipher_version").fetchone()[0]
-                assert cipher_version, "SQLCipher cipher_version is unavailable"
+                assert str(cipher_version).startswith("4.22.0"), (
+                    "Expected the accepted SQLCipher 4.22.0 runtime, got " + str(cipher_version)
+                )
+                sqlite_version = db.execute("SELECT sqlite_version()").fetchone()[0]
+                assert sqlite_version == "3.55.0", (
+                    "Expected the accepted SQLite 3.55.0 build, got " + str(sqlite_version)
+                )
+                maps = Path("/proc/self/maps").read_text(encoding="utf-8", errors="replace")
+                assert "/data/data/com.termux/files/usr/lib/libcrypto.so.4" in maps, (
+                    "Expected the accepted Termux libcrypto.so.4 runtime to be loaded"
+                )
                 assert db.execute("PRAGMA cipher_memory_security").fetchone()[0] == 1
                 assert db.execute("PRAGMA temp_store").fetchone()[0] == 2
                 assert db.execute("PRAGMA secure_delete").fetchone()[0] == 1
