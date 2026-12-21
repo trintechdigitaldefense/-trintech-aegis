@@ -39,6 +39,14 @@ def test_short_passphrase_rejected(tmp_path):
         key_manager.provision_metadata("too-short", "too-short", tmp_path / "aegis.sqlite3")
 
 
+@pytest.mark.parametrize("bad_passphrase", ["Aegis-test-passphrase\n2026!", "Aegis-test-passphrase\r2026!"])
+def test_line_breaks_in_passphrase_rejected(tmp_path, bad_passphrase):
+    with pytest.raises(key_manager.KeyManagementError, match="line breaks"):
+        key_manager.provision_metadata(
+            bad_passphrase, bad_passphrase, tmp_path / "aegis.sqlite3"
+        )
+
+
 def test_unlock_uses_metadata_salt_and_sets_process_key(tmp_path):
     database = tmp_path / "aegis.sqlite3"
     key_manager.provision_metadata(PASSPHRASE, PASSPHRASE, database)
