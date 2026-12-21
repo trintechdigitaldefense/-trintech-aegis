@@ -43,6 +43,9 @@ class FakeDriver:
 
     def connect(self, path, timeout):
         self.opened.append((path, timeout))
+        if path != ":memory:":
+            from pathlib import Path
+            Path(path).touch(exist_ok=True)
         return self.connection
 
 
