@@ -1,6 +1,6 @@
 # AEGIS database key management design
 
-**Status:** Initial key metadata/KDF module and unit tests are implemented on the SQLCipher acceptance branch. Runtime database integration, launcher unlock, encrypted migration, recovery and rotation remain unimplemented and unapproved.
+**Status:** Key metadata/KDF, passphrase verifier, provisioning-state tracking and an isolated SQLCipher provisioning orchestrator are implemented on the SQLCipher acceptance branch. The live application backend, launcher integration, encrypted backup/restore, migration, recovery drills and independent review remain incomplete.
 **Target:** Single-operator Android/Termux deployment.
 **Security objective:** Keep the SQLCipher raw key out of persistent configuration, source control, shell history, process arguments and logs.
 
@@ -47,7 +47,7 @@ The salt is not secret, but protecting metadata integrity prevents accidental KD
 ## 4. Startup and connection lifecycle
 
 1. The launcher checks that stdin is a TTY before attempting unlock.
-2. It obtains the passphrase with a hidden prompt. Do not accept it from command-line flags, URL parameters, ordinary environment variables, .env, stdin pipes or API requests.
+2. It obtains the passphrase with a hidden prompt. Do not accept it from command-line flags, URL parameters, ordinary environment variables, .env, stdin pipes or API requests.\n3. For a new database, metadata starts in `provisioning` state. A keyed verifier rejects incorrect passphrases before a missing database can be created. A successful SQLCipher open, authenticated schema read and integrity check transitions metadata to `active`. An active metadata record with a missing database is a hard failure, never an invitation to create an empty replacement.
 3. Derive the key using the parameters stored in the validated metadata.
 4. Open the configured SQLCipher database and apply the raw key as the first database operation, before schema reads, pragmas that access schema, migrations or application queries.
 5. Verify the cipher provider/version and force an authenticated page read. Wrong keys, absent keys, malformed metadata or a non-SQLCipher driver must fail closed.
@@ -96,4 +96,4 @@ The device's Android lock-screen encryption remains an additional layer, not a s
 
 ## 9. Release status
 
-The current branch contains `aegis/key_manager.py` with fixed scrypt parameters, exclusive no-overwrite metadata publication, file/directory permission checks, metadata validation, process-memory key caching and interactive prompt helpers. `tests/test_key_manager.py` covers metadata permissions, exclusive creation, confirmation mismatch, KDF output, wrong-passphrase derivation, missing/malformed metadata and symlink rejection. These files have not yet been integrated into `aegis/database.py` or the API launcher, and no test run has yet been confirmed for this branch. The module is an implementation checkpoint, not a production key lifecycle. No Android Keystore integration, encrypted migration, backup/restore integration, recovery or rotation has been implemented. Do not use client-sensitive data until all integration, migration, backup/restore, device drills and independent review pass.
+The current branch contains `aegis/key_manager.py` with fixed scrypt parameters, exclusive no-overwrite metadata publication, a keyed passphrase verifier, provisioning/active state, atomic state publication, file/directory permission checks and process-memory key caching. `aegis/database_provisioning.py` coordinates first-run setup, interrupted setup recovery and normal unlock through the isolated SQLCipher connector. Contract tests cover wrong-passphrase rejection before DB creation, resume behavior, active-metadata/missing-DB failure and legacy plaintext preservation. These components are not yet wired into the live `aegis/database.py` or API launcher. The module is an implementation checkpoint, not a production key lifecycle. No Android Keystore integration, encrypted migration, backup/restore integration, recovery or rotation has been implemented. Do not use client-sensitive data until all integration, migration, backup/restore, device drills and independent review pass.
