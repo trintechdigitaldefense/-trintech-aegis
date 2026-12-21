@@ -1,0 +1,47 @@
+# Termux SQLCipher Python wheel artifact checkpoint
+
+**Status:** A wheel has been packaged from the already-built Android extension on one target device. This is an artifact-preservation checkpoint, not an independently reproduced clean build or production driver approval.
+
+## Recorded target environment
+
+- Platform: Android 16 / API 36, ARM64 / aarch64.
+- Python: CPython 3.14.11 in Termux.
+- Binding: `sqlcipher3` 0.7.0.
+- SQLCipher runtime reported by the disposable acceptance tests: 4.22.0 community.
+- SQLite runtime reported by the disposable acceptance tests: 3.55.0.
+- Android extension filename: `_sqlite3.cpython-314-aarch64-linux-android.so`.
+- Extension SHA-256: `f43b6d1607d45f0f4c8f1959b57e92b1de61a963dfd67674a837c061e369ae94`.
+
+## Wheel artifact
+
+- Filename: `sqlcipher3-0.7.0-cp314-cp314-android_24_arm64_v8a.whl`
+- Device-local output path: `~/sqlcipher-spike/wheelhouse/`
+- Size: approximately 3.4 MiB.
+- SHA-256: `8dbbab4db4ad02c4bac18282e38719b4d8b51667a632509f0372a78e7bfe0b4d`.
+- The wheel contains the Python package, the Android ARM64 extension, package metadata and license.
+- The wheel was produced with `setup.py bdist_wheel` from the patched source tree after the extension had already been built. It packaged the existing extension; this step did not independently compile or reproduce it.
+
+## Build configuration evidence
+
+The inspected `setup.py` contains:
+- Conan setting `os=Android`.
+- Android API level from `SQLCIPHER3_ANDROID_API_LEVEL`.
+- Conan `os.api_level` setting.
+- `check=True` on the relevant Conan subprocess calls.
+
+The wheel tag is specific to CPython 3.14 and Android API 24+ ARM64. Do not use it on Linux, desktop Python, another Python minor version, another Android ABI, or an unsupported Termux runtime.
+
+## Reproduction and integrity checks still required
+
+1. Preserve the exact source patch as a reviewable patch file and record its SHA-256.
+2. Pin the source archive, Conan version, Conan dependency graph/lockfile, compiler, NDK/toolchain inputs, Termux OpenSSL package and all build dependencies.
+3. Rebuild from a clean source extraction and clean build directory, without relying on the existing extension in `build/`.
+4. Compare the rebuilt extension and wheel hashes. If nondeterministic metadata changes the wheel hash, compare normalized contents and explain the difference.
+5. Install the wheel into a separate disposable CPython 3.14 Termux virtual environment and verify distribution metadata, import, `PRAGMA cipher_version`, wrong-key rejection, stdlib SQLite rejection, WAL confidentiality, process restart, encrypted backup and restore.
+6. Retain the wheel and source patch in a private, access-controlled artifact store. Do not commit the binary wheel or private build outputs to the application repository.
+
+## Security boundary
+
+This wheel is a device-specific build artifact. A checksum establishes identity of the file that was recorded; it does not establish source provenance, independent reproducibility, absence of vulnerabilities, or compatibility with other devices.
+
+The AEGIS application still uses standard-library SQLite. The SQLCipher driver is not yet integrated into `aegis/database.py`, the launcher, migration, backup or restore paths. Do not place client-sensitive data in AEGIS. No production approval is implied by this checkpoint.
