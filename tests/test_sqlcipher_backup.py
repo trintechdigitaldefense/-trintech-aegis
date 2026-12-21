@@ -240,3 +240,22 @@ def test_valid_audit_chain_is_accepted_by_backup_validation(unlocked_database, t
         driver=ValidAuditDriver(),
     )
     assert result["format"] == "AEGISBK3"
+
+
+def test_restore_recovers_missing_live_database_without_plaintext_rollback(unlocked_database, tmp_path):
+    driver = FakeDriver()
+    backup_dir = tmp_path / "backups"
+    result = sqlcipher_backup.create_backup(
+        BACKUP_PASSWORD, unlocked_database, backup_dir, driver=driver
+    )
+    backup_file = backup_dir / Path(result["file"]).name
+    unlocked_database.unlink()
+
+    restored = sqlcipher_backup.restore_backup(
+        backup_file, BACKUP_PASSWORD, unlocked_database, driver=driver
+    )
+
+    assert restored["restored"] is True
+    assert restored["rollback_file"] is None
+    assert unlocked_database.read_bytes() == b"FAKE_SQLCIPHER_ENCRYPTED_DATABASE"
+    assert key_manager.metadata_state(unlocked_database) == "active"
