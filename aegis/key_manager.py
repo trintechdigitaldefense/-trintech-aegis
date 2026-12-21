@@ -229,6 +229,7 @@ def mark_metadata_active(database_path=None):
 def unlock(passphrase, database_path=None):
     """Derive and cache the raw SQLCipher key for this process only."""
     global _KEY
+    _KEY = None
     salt = load_metadata(database_path)
     derived = _derive(passphrase, salt)
     try:
