@@ -57,7 +57,7 @@ def backup(source, destination):
 def serialize(db):
     """Plaintext SQLite serialization is available only to the explicit CI fake."""
     if _TEST_DRIVER is not None:
-        return db.serialize()
+        return db._connection.serialize()
     raise DatabaseError(
         "Database serialization is disabled. Use the SQLCipher-native backup API."
     )
@@ -66,7 +66,7 @@ def serialize(db):
 def deserialize(db, payload):
     """Plaintext SQLite deserialization is available only to the explicit CI fake."""
     if _TEST_DRIVER is not None:
-        return db.deserialize(payload)
+        return db._connection.deserialize(payload)
     raise DatabaseError(
         "Database deserialization is disabled. Use the SQLCipher-native restore API."
     )
