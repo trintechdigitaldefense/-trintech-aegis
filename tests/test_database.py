@@ -68,8 +68,15 @@ def test_production_database_connections_use_shared_boundary():
         for source_path in directory.rglob("*.py"):
             # The Android acceptance harness deliberately opens the encrypted
             # artifact with stdlib SQLite to prove that plaintext access fails.
+            # The migration utility is the sole intentional plaintext SQLite
+            # reader; it is offline, explicit, and copies into a keyed SQLCipher DB.
             allowed_stdlib_probe = root / "scripts" / "sqlcipher_android_acceptance.py"
-            if source_path in {root / "aegis" / "database.py", allowed_stdlib_probe}:
+            allowed_migration = root / "aegis" / "database_migration.py"
+            if source_path in {
+                root / "aegis" / "database.py",
+                allowed_stdlib_probe,
+                allowed_migration,
+            }:
                 continue
             tree = ast.parse(source_path.read_text(encoding="utf-8"), filename=str(source_path))
             sqlite_modules = {"sqlite3"}
