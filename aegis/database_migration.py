@@ -10,12 +10,11 @@ import secrets
 import shutil
 import sqlite3
 import stat
-import tempfile
 from pathlib import Path
 
 from . import key_manager
-from .sqlcipher_database import connect, SqlCipherDatabaseError
-from .sqlcipher_backup import _validate_database, _checkpoint, SqlCipherBackupError
+from .sqlcipher_database import connect
+from .sqlcipher_backup import _validate_database, _checkpoint
 
 
 SQLITE_HEADER = b"SQLite format 3\x00"
