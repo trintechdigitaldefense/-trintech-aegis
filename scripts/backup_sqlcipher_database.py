@@ -8,10 +8,16 @@ from aegis.sqlcipher_backup import create_backup, SqlCipherBackupError
 
 
 def main():
+    metadata = key_manager.metadata_path(DATABASE)
+    if metadata.is_symlink() or not metadata.is_file():
+        raise SystemExit("Active SQLCipher key metadata is missing. Refusing to create a database during backup.")
     if not DATABASE.is_file():
         raise SystemExit("No existing AEGIS database. Refusing to create one during backup.")
-    if key_manager.metadata_state(DATABASE) != "active":
-        raise SystemExit("AEGIS database key metadata is not active.")
+    try:
+        if key_manager.metadata_state(DATABASE) != "active":
+            raise SystemExit("AEGIS database key metadata is not active.")
+    except key_manager.KeyManagementError as exc:
+        raise SystemExit(str(exc))
     try:
         key_manager.unlock_interactive(DATABASE)
         first = getpass("New independent AEGIS backup passphrase: ")
