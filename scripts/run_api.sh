@@ -2,4 +2,4 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source .venv/bin/activate
-exec python scripts/run_api_locked.py
+exec python scripts/run_api_sqlcipher.py
