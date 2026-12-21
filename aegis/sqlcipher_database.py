@@ -1,8 +1,7 @@
-"""Staged SQLCipher-only connection boundary.
+"""SQLCipher-only connection boundary used by the production AEGIS database layer.
 
-This module is intentionally not wired into the live application yet. It has no
-stdlib SQLite fallback. The production switch must wait for launcher, migration,
-backup/restore, and Android acceptance work to be complete.
+There is no stdlib SQLite fallback. The separate explicit CI fake driver is
+injected only by pytest and does not provide cryptographic evidence.
 """
 import os
 import re
@@ -110,8 +109,11 @@ def _prepare_path(path):
     if target.is_symlink():
         raise SqlCipherDatabaseError("AEGIS database path must not be a symbolic link.")
     parent = target.parent
-    if parent.is_symlink():
-        raise SqlCipherDatabaseError("AEGIS database directory must not be a symbolic link.")
+    current = parent
+    while current != current.parent:
+        if current.is_symlink():
+            raise SqlCipherDatabaseError("AEGIS database path ancestry must not contain symlinks.")
+        current = current.parent
     parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     try:
         os.chmod(parent, 0o700)
@@ -131,6 +133,8 @@ def connect(path=None, *, driver=None, key_pragma=None, key_provider=None):
     if key_pragma is not None and key_provider is not None:
         raise ValueError("Supply key_pragma or key_provider, not both.")
 
+    global _CIPHER_VERIFIED
+    _CIPHER_VERIFIED = False
     selected_driver = driver if driver is not None else _load_driver()
     if key_pragma is None:
         provider = key_provider if key_provider is not None else _load_key_pragma
@@ -170,7 +174,6 @@ def connect(path=None, *, driver=None, key_pragma=None, key_provider=None):
         db.execute("PRAGMA busy_timeout=30000")
         if hasattr(selected_driver, "Row"):
             db.row_factory = selected_driver.Row
-        global _CIPHER_VERIFIED
         _CIPHER_VERIFIED = True
         return ClosingConnection(db)
     except Exception as exc:
