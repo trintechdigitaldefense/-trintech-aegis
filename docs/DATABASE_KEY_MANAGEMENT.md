@@ -104,13 +104,14 @@ Install the already-built, device-validated wheel into the AEGIS virtual environ
 
 ```bash
 source .venv/bin/activate
+echo "8dbbab4db4ad02c4bac18282e38719b4d8b51667a632509f0372a78e7bfe0b4d  ~/sqlcipher-spike/wheelhouse/sqlcipher3-0.7.0-cp314-cp314-android_24_arm64_v8a.whl" | sha256sum -c -
 python -m pip install --no-deps ~/sqlcipher-spike/wheelhouse/sqlcipher3-0.7.0-cp314-cp314-android_24_arm64_v8a.whl
 python scripts/sqlcipher_android_acceptance.py
 ```
 
 Expected wheel SHA-256 from the earlier Termux build: `8dbbab4db4ad02c4bac18282e38719b4d8b51667a632509f0372a78e7bfe0b4d`. Verify it locally before installation. The wheel is not committed to this repository.
 
-Use a temporary test passphrase only. The script creates and removes disposable databases. It checks the encrypted main file and live WAL/SHM artifacts for a canary, rejects wrong live and backup passphrases, creates an independently keyed SQLCipher backup, restores into a third database with a third key, migrates a disposable plaintext SQLite database through SQLCipher export, checks integrity and audit/foreign-key invariants, and confirms stdlib SQLite cannot read encrypted databases. It does not touch the configured AEGIS database.
+Use four temporary test passphrases only, one each for the live database, independent backup, third-key restore and plaintext migration. The script creates and removes disposable databases. It checks the encrypted main file and live WAL/SHM artifacts for a canary, rejects wrong live and backup passphrases, creates an independently keyed SQLCipher backup, restores into a third database with a third key, migrates a disposable plaintext SQLite database through SQLCipher export, checks integrity and audit/foreign-key invariants, and confirms stdlib SQLite cannot read encrypted databases. It does not touch the configured AEGIS database.
 
 
 ## SQLCipher-native backup and restore commands
