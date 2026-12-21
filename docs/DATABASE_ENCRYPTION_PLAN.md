@@ -1,86 +1,83 @@
 # Live database encryption implementation plan
 
-**Status:** Design and implementation boundary documented. Live SQLCipher is not implemented.
-**Target:** Single-operator Android/Termux installation first.
-**Security decision:** Do not store client-sensitive data until the encrypted database, migration, backup/restore and Android validation gates pass.
+**Status:** SQLCipher-only runtime, key lifecycle, explicit plaintext migration, independent-key backup/restore and process exclusion are implemented on the acceptance branch. CI contract tests pass. The real Android end-to-end acceptance harness and independent review remain outstanding.
+**Target:** Single-operator Android/Termux deployment, interactive unlock, one Uvicorn worker.
+**Security decision:** Do not store client-sensitive data until the target-device acceptance, interruption/recovery drills and independent review pass.
+
+## Implemented architecture
+
+- `aegis/database.py` is the single production database boundary and uses the explicitly installed `sqlcipher3.dbapi2` driver. There is no stdlib SQLite production fallback.
+- Each connection applies the raw key before schema access, verifies `PRAGMA cipher_version`, forces an authenticated schema read, and then applies WAL, foreign-key, busy-timeout and private-file settings.
+- `aegis/key_manager.py` uses scrypt N=32768, r=8, p=1, 32-byte output, 16-byte salt, process-local key caching, keyed passphrase verifier, and `provisioning`/`active` metadata states.
+- `aegis/database_provisioning.py` provisions a new encrypted database only when no database or sidecars exist. It resumes interrupted setup safely and refuses active metadata with a missing database.
+- `scripts/run_api.sh` starts the unlock-first, single-process SQLCipher launcher. The launcher acquires an exclusive runtime lock, unlocks before importing the app, disables reload/multiple workers, checkpoints WAL on shutdown and clears the key reference.
+- `aegis/database_migration.py` and `scripts/migrate_plaintext_database.py` implement explicit offline plaintext migration using SQLCipher `sqlcipher_export`, source validation, encrypted temporary destination, verification and a temporary rollback hard link. There is no automatic migration.
+- `aegis/sqlcipher_backup.py` implements independent-key `AEGISBK3` backup and restore. Restore validates integrity, foreign keys, required tables and audit-chain continuity, promotes atomically and retains an encrypted pre-restore rollback copy.
+- Legacy plaintext snapshot/restore paths refuse to run under the SQLCipher backend. Evidence-payload encryption helpers remain separate from database encryption.
+- CI injects a fake DB-API driver explicitly. It tests connection ordering, application integration, migration/backup/restore contracts and fail-closed behavior; it does not claim cryptographic proof.
 
 ## Why this is a cross-cutting change
 
-The current application opens the same SQLite database through multiple paths:
+Workspace, audit, approvals, retention, evidence metadata and business operations all use the shared database boundary. Backup, restore and migration are separate SQLCipher-aware operations. No production module may open standard SQLite directly.
 
-- `aegis/workspace.py` creates the application tables and opens workspace connections.
-- `aegis/audit.py` opens separate connections to the same file for the tamper-evident audit chain.
-- `aegis/secure_backup.py` uses Python's standard SQLite driver to create a consistent snapshot and validate restored database bytes.
-- `aegis/retention.py` deletes records and checkpoints the WAL through workspace connections.
-- `scripts/restore_database.py` writes a restored database file and removes SQLite sidecars.
+## Operator migration and startup
 
-Changing only one connection path would leave unencrypted access paths or break the audit and recovery workflows.
+For an existing plaintext AEGIS database:
 
-## Required architecture
+1. Stop all AEGIS processes. The supported launcher and maintenance commands share an exclusive runtime lock.
+2. Install the verified Termux SQLCipher wheel into the AEGIS virtual environment. The installer checks the exact SHA-256.
+3. Run `python scripts/migrate_plaintext_database.py` and create a new database passphrase. The utility validates source integrity, foreign keys, AEGIS tables and audit chain; exports into a separately keyed SQLCipher destination; verifies the encrypted file; and only then promotes it.
+4. If interrupted, rerun the migration command and use the same passphrase. Provisioning metadata and encrypted/rollback state allow safe recovery.
+5. Start with `bash scripts/run_api.sh`. Existing plaintext databases without metadata are never opened or silently replaced by the runtime.
+6. Create SQLCipher-native backups with `python scripts/backup_sqlcipher_database.py`. Restore offline with `python scripts/restore_sqlcipher_database.py backups/FILE.aegis.enc`.
 
-1. Introduce one database-access module as the sole owner of database connections. Workspace, audit, retention, backup and restore must use this module or an explicitly documented offline encrypted-database API.
-2. Use a maintained SQLCipher-compatible SQLite driver that is demonstrably buildable and supportable on the target Android/Termux Python environment. Do not assume a desktop wheel or a package with a similar name is SQLCipher.
-3. Require encryption by default for any operator-pilot profile. If the encrypted driver or key is unavailable, fail closed; do not silently create or open a plaintext database.
-4. Apply the database key immediately after opening the connection and before schema access. Verify the active cipher/version and encrypted database header in an automated test. A successful `PRAGMA key` statement alone is not proof that encryption is active.
-5. Keep WAL, SHM, rollback-journal and temporary database files inside the private application directory with restrictive permissions. Test that WAL content is encrypted and that checkpoint/recovery works.
-6. Use a dedicated database key, separate from the backup passphrase and evidence-encryption password. Never log, display, commit, or pass keys in command-line arguments.
-7. Define key creation, file permissions, recovery, rotation and lost-key behavior before enabling encryption. A lost database key must be treated as unrecoverable unless a tested recovery mechanism exists.
-8. Keep the existing password-encrypted backup envelope only after adapting it to snapshot an encrypted database safely and proving restore behavior. A backup must not accidentally become plaintext SQLite bytes.
-9. Add explicit database format/version metadata and a controlled migration utility. Never overwrite the only copy of the source database during migration.
+Migration requires additional free storage. The temporary plaintext rollback hard link is removed after successful verification, but flash storage may retain stale physical blocks. Secure erasure is not guaranteed.
 
-## Migration and rollback procedure
+## Required automated and device tests
 
-1. Stop the API and all processes that can open the database.
-2. Create and verify an encrypted backup of the existing plaintext database using the currently supported backup path. Preserve the original file and all sidecars.
-3. Verify source integrity, schema version, audit hash chain and record counts.
-4. Create a new encrypted database at a separate temporary path using the selected SQLCipher implementation and a newly generated database key.
-5. Copy records transactionally; preserve primary keys, foreign keys, indexes, timestamps and audit-chain fields.
-6. Verify destination integrity, encryption state, schema, record counts, representative record hashes and the complete audit chain.
-7. Perform a controlled swap only after verification, retaining the original database in a restricted rollback location until the restore drill is accepted.
-8. Test rollback and interrupted migration. Do not delete the original plaintext database until the operator has independently confirmed encrypted restore and recovery.
-9. Record the migration version and outcome without logging key material or sensitive record contents.
+CI contract tests currently pass on GitHub Actions. The exact target-device test is:
 
-## Required automated tests
+```bash
+python scripts/sqlcipher_android_acceptance.py
+```
 
-- Encrypted database cannot be opened as ordinary plaintext SQLite.
-- Correct key opens the database; incorrect or missing key fails closed.
-- Database header and representative pages do not expose plaintext schema or seeded canary values.
-- Workspace and audit modules use the same encrypted connection policy.
-- WAL writes, checkpoint, process restart and recovery preserve encryption.
-- Backup creation and restore preserve encryption and pass integrity/audit-chain checks.
-- Wrong backup password, wrong database key, truncated backup and tampered backup fail safely.
-- Migration preserves schema, records, foreign keys and audit-chain verification.
-- Interrupted migration leaves the original database intact and recoverable.
-- Key rotation and lost-key procedures are exercised and documented.
-- No secret appears in logs, process arguments, exception messages or test output.
+It uses disposable databases and verifies live database/WAL/SHM canary absence, wrong live-key rejection, independent backup key, wrong backup-key rejection, standard SQLite rejection, restore into a third database with a third key, integrity checks, and plaintext-to-SQLCipher migration. Run it on the supported Android/Termux wheel before production approval.
 
-## Android / Termux acceptance
-
-Before operator-pilot approval, validate on the actual supported Android/Termux environment:
-
-- Install/build the selected SQLCipher driver from a reproducible, pinned source.
-- Confirm the compiled SQLite library is SQLCipher-enabled and record its version/build metadata.
-- Verify encrypted database, WAL and backup behavior on the device filesystem.
-- Test process termination, device restart, low storage, interrupted writes, backup/restore and migration rollback.
-- Measure memory, CPU, startup and query performance on the target 4 GB device.
-- Confirm key-file permissions and recovery after app data backup/restore.
-- Retain test logs and evidence with secrets and sensitive data removed.
+Additional release drills still required:
+- abrupt process termination during migration and restore;
+- low-storage and busy-WAL behavior;
+- interrupted atomic promotion and rollback;
+- Android process/device restart and backup/restore recovery;
+- key loss and rotation runbooks;
+- independent implementation review.
 
 ## Release gates
 
-Do not mark this work complete until all of the following are true:
+- [x] SQLCipher driver built and inspected on the target Termux device.
+- [x] Single production database boundary switched to SQLCipher-only.
+- [x] Fail-closed key provisioning and interactive unlock implemented.
+- [x] Explicit plaintext-to-encrypted migration and rollback implemented.
+- [x] SQLCipher-native backup/restore and legacy-path guards implemented.
+- [x] CI contract, security and application tests pass.
+- [ ] Full Android/Termux end-to-end acceptance script passes on the integrated AEGIS branch.
+- [ ] Interruption, low-storage, process-crash and recovery drills pass.
+- [ ] Independent review approves design and implementation.
+- [ ] Production acceptance checklist records the exact accepted commit and evidence.
 
-- [ ] Supported Android/Termux SQLCipher driver selected and reproducibly built.
-- [ ] Single database connection layer implemented and all SQLite call sites migrated.
-- [ ] Fail-closed encryption and key lifecycle implemented.
-- [ ] Safe plaintext-to-encrypted migration and rollback implemented.
-- [ ] Backup, restore, retention and audit-chain workflows adapted.
-- [ ] Automated encryption, migration, corruption and recovery tests pass.
-- [ ] Actual Android/Termux device validation passes.
-- [ ] Independent review approves the design and implementation.
-- [ ] Production acceptance checklist updated with exact tested commit and evidence.
+Until the remaining gates pass, AEGIS remains restricted to non-sensitive internal data. File permissions, Android device encryption and encrypted backups are not substitutes for verified live database encryption.
 
-Until then, the application remains a non-sensitive internal prototype. File permissions, Android device encryption, encrypted backups and encrypted evidence are not substitutes for live database encryption.
+## Target-device driver evidence (2026-12-21)
+
+The current Termux device is Android 16/API 36, ARM64, CPython 3.14.11. A local `sqlcipher3==0.7.0` source build was packaged as:
+
+- Wheel: `sqlcipher3-0.7.0-cp314-cp314-android_24_arm64_v8a.whl`
+- Wheel SHA-256: `8dbbab4db4ad02c4bac18282e38719b4d8b51667a632509f0372a78e7bfe0b4d`
+- Extension SHA-256: `f43b6d1607d45f0f4c8f1959b57e92b1de61a963dfd67674a837c061e369ae94`
+- SQLCipher CLI: 4.22.0 community; SQLite 3.55.0.
+- OpenSSL runtime: Termux `libcrypto.so.4`; process maps confirmed this library was loaded by the extension.
+- Disposable tests already completed on the device: correct/wrong key, stdlib SQLite rejection, encrypted main DB and WAL/SHM canary checks, cross-process reopen, independent-key SQLCipher backup and third-key restore, integrity checks, and scrypt benchmark.
+
+The packaged wheel was built from the already-built extension; it was not an independent reproducible rebuild. The wheel is specific to this device ABI/Python/Termux runtime and is not a universal Android artifact. The integrated `scripts/sqlcipher_android_acceptance.py` must still be run on the AEGIS branch to validate the new orchestration and migration/backup/restore modules end to end.
 
 ## Driver research checkpoint (2026-12-20)
 
