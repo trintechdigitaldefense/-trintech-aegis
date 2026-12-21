@@ -245,29 +245,9 @@ def unlock(passphrase, database_path=None):
 
 
 def unlock_interactive(database_path=None):
-    """Provision on first use only when no DB exists; otherwise require metadata."""
-    path = Path(database_path or DATABASE)
-    metadata = metadata_path(database_path)
-    if not metadata.exists():
-        if metadata.is_symlink() or path.exists() or Path(str(path) + "-wal").exists() or Path(str(path) + "-shm").exists():
-            raise KeyManagementError(
-                "Database exists without key metadata. Refusing plaintext access or automatic migration."
-            )
-        if not os.isatty(0) or not os.isatty(1):
-            raise KeyManagementError("First-time database setup requires an interactive terminal.")
-        first = getpass.getpass("Create AEGIS database passphrase: ")
-        second = getpass.getpass("Confirm AEGIS database passphrase: ")
-        provision_metadata(first, second, database_path)
-        passphrase = first
-    else:
-        if not os.isatty(0) or not os.isatty(1):
-            raise KeyManagementError("AEGIS database unlock requires an interactive terminal.")
-        passphrase = getpass.getpass("Unlock AEGIS database: ")
-    try:
-        unlock(passphrase, database_path)
-    finally:
-        passphrase = None
-    return True
+    """Compatibility entrypoint using the full encrypted provisioning workflow."""
+    from .database_provisioning import unlock_interactive as provision_and_unlock
+    return provision_and_unlock(database_path)
 
 
 def sqlcipher_key_pragma():
