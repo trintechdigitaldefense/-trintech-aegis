@@ -217,3 +217,8 @@ The following tests were run against temporary databases under Termux's private 
 - Add automated Linux CI coverage using an explicitly installed SQLCipher-capable driver where available, plus a dedicated Android/Termux acceptance procedure. CI cannot substitute for device testing.
 
 **Current AEGIS status remains non-sensitive internal prototype only.** The production `aegis/database.py` still uses standard-library SQLite and is not encrypted. No SQLCipher runtime dependency has been added, no AEGIS database has been migrated, and no client-sensitive data is approved. Do not enable a plaintext fallback if the SQLCipher driver or key is unavailable.
+
+
+## Key lifecycle design checkpoint (2026-12-20)
+
+A proposed first-release key lifecycle is documented in [DATABASE_KEY_MANAGEMENT.md](DATABASE_KEY_MANAGEMENT.md). The design requires an interactive operator unlock, standard-library scrypt derivation (proposed N=32768, r=8, p=1, 32-byte output), a random 16-byte salt in private metadata, and in-memory key use only. These parameters are provisional until benchmarked on the target Android device and reviewed. No key-management code has been implemented. The first encrypted release will not support unattended startup. Do not store the raw key or passphrase in .env, command-line arguments, logs, repository files or API requests. Android Keystore integration is not assumed or approved without a separately tested implementation.
