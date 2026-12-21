@@ -1,4 +1,8 @@
-"""Password-encrypted SQLite backups using OpenSSL AES-256-CBC + encrypt-then-MAC."""
+"""Evidence-payload encryption and legacy pre-SQLCipher backup helpers.
+
+Plaintext SQLite database snapshots are disabled when the production SQLCipher
+backend is active. Evidence payload encryption remains a separate feature.
+"""
 import hashlib, hmac, os, subprocess, tempfile
 from contextlib import contextmanager
 from pathlib import Path
