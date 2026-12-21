@@ -79,3 +79,104 @@ def test_invalid_plaintext_source_is_preserved_and_metadata_stays_resumable(tmp_
     assert database.read_bytes() == original
     assert key_manager.metadata_state(database) == "provisioning"
     key_manager.clear_key()
+
+
+class MigrationCursor:
+    def __init__(self, one=None, many=None):
+        self.one = one
+        self.many = many if many is not None else []
+
+    def fetchone(self):
+        return self.one
+
+    def fetchall(self):
+        return self.many
+
+
+class FakeMigrationConnection:
+    def __init__(self, path, fail_final=False, target=None):
+        self.path = __import__("pathlib").Path(path)
+        self.fail_final = fail_final
+        self.target = target
+        self.closed = False
+        self.row_factory = None
+
+    def execute(self, sql, parameters=()):
+        if sql == "PRAGMA cipher_version":
+            return MigrationCursor(("4.22.0",))
+        if sql == "PRAGMA integrity_check":
+            if self.fail_final and str(self.path) == str(self.target):
+                return MigrationCursor(("corrupt",))
+            return MigrationCursor(("ok",))
+        if sql == "PRAGMA foreign_key_check":
+            return MigrationCursor(many=[])
+        if sql.startswith("SELECT name FROM sqlite_master"):
+            return MigrationCursor(many=[("tasks",)])
+        if sql == "SELECT count(*) FROM sqlite_master":
+            return MigrationCursor((1,))
+        if sql.startswith("SELECT sqlcipher_export"):
+            self.path.write_bytes(b"FAKE_SQLCIPHER_ENCRYPTED_DATABASE")
+            return MigrationCursor((1,))
+        if sql.startswith("ATTACH DATABASE"):
+            self.attached_path = parameters[0]
+            return MigrationCursor((0,))
+        if sql == "PRAGMA wal_checkpoint(TRUNCATE)":
+            return MigrationCursor((0, 0, 0))
+        return MigrationCursor((0,))
+
+    def close(self):
+        self.closed = True
+
+
+class FakeMigrationDriver:
+    Row = object
+
+    def __init__(self, fail_final=False, target=None):
+        self.fail_final = fail_final
+        self.target = target
+        self.connections = []
+
+    def connect(self, path, timeout):
+        from pathlib import Path
+        target = Path(path)
+        target.touch(exist_ok=True)
+        connection = FakeMigrationConnection(
+            target, fail_final=self.fail_final, target=self.target
+        )
+        self.connections.append(connection)
+        return connection
+
+
+def test_migration_promotes_verified_encrypted_database_and_activates_metadata(tmp_path):
+    database = tmp_path / "aegis.sqlite3"
+    _plain_database(database)
+    driver = FakeMigrationDriver()
+
+    result = database_migration.migrate_plaintext_database(
+        database, PASSPHRASE, PASSPHRASE, driver=driver
+    )
+
+    assert result == {"migrated": True, "already_encrypted": False}
+    assert database.read_bytes() == b"FAKE_SQLCIPHER_ENCRYPTED_DATABASE"
+    assert key_manager.metadata_state(database) == "active"
+    assert not database.with_name(database.name + ".plaintext-migration-rollback").exists()
+    assert all(connection.closed for connection in driver.connections)
+    key_manager.clear_key()
+
+
+def test_migration_verification_failure_restores_original_plaintext_database(tmp_path):
+    database = tmp_path / "aegis.sqlite3"
+    _plain_database(database)
+    original = database.read_bytes()
+    driver = FakeMigrationDriver(fail_final=True, target=database)
+
+    with pytest.raises(Exception):
+        database_migration.migrate_plaintext_database(
+            database, PASSPHRASE, PASSPHRASE, driver=driver
+        )
+
+    assert database.read_bytes() == original
+    assert key_manager.metadata_state(database) == "provisioning"
+    assert not database.with_name(database.name + ".plaintext-migration-rollback").exists()
+    assert all(connection.closed for connection in driver.connections)
+    key_manager.clear_key()
