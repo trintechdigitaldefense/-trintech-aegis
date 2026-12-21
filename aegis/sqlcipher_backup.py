@@ -57,8 +57,11 @@ def _safe_directory(directory):
     if directory.is_symlink():
         raise SqlCipherBackupError("Backup directory must not be a symlink.")
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
-    if directory.resolve() != directory.absolute().resolve():
-        raise SqlCipherBackupError("Backup directory path failed validation.")
+    current = directory
+    while current != current.parent:
+        if current.is_symlink():
+            raise SqlCipherBackupError("Backup directory ancestry must not contain symlinks.")
+        current = current.parent
     try:
         os.chmod(directory, 0o700)
     except OSError as exc:
@@ -121,6 +124,7 @@ def _write_atomic(path, payload):
     if path.exists() or path.is_symlink():
         raise SqlCipherBackupError("Refusing to overwrite an existing backup file.")
     temporary = _new_temp_path(path.parent, ".aegis-backup-")
+    published = False
     try:
         fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "wb") as output:
@@ -128,16 +132,18 @@ def _write_atomic(path, payload):
             output.flush()
             os.fsync(output.fileno())
         os.link(temporary, path, follow_symlinks=False)
+        published = True
         dir_fd = os.open(path.parent, os.O_RDONLY)
         try:
             os.fsync(dir_fd)
         finally:
             os.close(dir_fd)
     except Exception:
-        try:
-            path.unlink()
-        except OSError:
-            pass
+        if published:
+            try:
+                path.unlink()
+            except OSError:
+                pass
         raise
     finally:
         try:
