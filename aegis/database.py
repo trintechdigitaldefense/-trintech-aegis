@@ -11,6 +11,8 @@ from pathlib import Path
 
 from .config import DATABASE
 
+# False until the shared production boundary is switched to SQLCipher.
+DATABASE_ENCRYPTION_ENABLED = False
 DatabaseError = sqlite3.DatabaseError
 
 
