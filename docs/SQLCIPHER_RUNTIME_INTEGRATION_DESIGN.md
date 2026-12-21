@@ -14,7 +14,7 @@
 
 ## Required startup order
 
-The eventual launcher must own the process lifecycle and perform these steps in order:
+The supported launcher owns the process lifecycle and performs these steps in order:
 
 1. Load non-secret configuration and validate the configured database path.
 2. Reject symlinked database, metadata and parent paths; verify directory/file permissions and reject ambiguous existing DB/WAL/SHM state.
@@ -86,4 +86,4 @@ Before switching the backend:
 
 The current supported launcher holds an exclusive `aegis.sqlite3.runtime.lock` for the entire API lifetime. Offline legacy restore and the staged SQLCipher restore command must acquire the same lock, so they cannot race a supported running API process. The lock file is private and persistent; the advisory lock is held by the open file descriptor, not by the file's existence. Backup remains online-capable through the SQLite/SQLCipher backup API.
 
-The SQLCipher launcher is intentionally blocked while `DATABASE_ENCRYPTION_ENABLED` is false in `aegis/database.py`. This prevents a user from accidentally starting an application whose imports still open standard SQLite after performing a SQLCipher unlock.
+The SQLCipher launcher checks `DATABASE_ENCRYPTION_ENABLED` before startup. The production module sets it true; the explicit CI fake backend sets it false. This prevents the application from starting through the SQLCipher launcher if the shared database module is ever reverted to a plaintext backend.
