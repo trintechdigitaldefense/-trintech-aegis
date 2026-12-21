@@ -191,7 +191,7 @@ def mark_metadata_active(database_path=None):
     load_metadata(database_path)
     data = json.loads(path.read_text(encoding="utf-8"))
     data["state"] = "active"
-    payload = (json.dumps(data, sort_keys=True) + "\\n").encode()
+    payload = (json.dumps(data, sort_keys=True) + "\n").encode()
     temporary = path.parent / (".keymeta-" + secrets.token_hex(12) + ".tmp")
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
     if hasattr(os, "O_NOFOLLOW"):
