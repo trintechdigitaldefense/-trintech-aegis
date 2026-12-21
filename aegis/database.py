@@ -3,6 +3,8 @@
 There is deliberately no stdlib SQLite production fallback. Tests inject an
 explicit fake DB-API driver; that test backend is not cryptographic evidence.
 """
+import sys
+
 from .config import DATABASE
 from .sqlcipher_database import (
     ClosingConnection,
@@ -23,6 +25,8 @@ def configure_test_backend(driver, key_pragma):
     """Explicit CI-only driver injection. Never called by production startup."""
     global _TEST_DRIVER, _TEST_KEY_PRAGMA, DATABASE_ENCRYPTION_ENABLED
     global DatabaseError
+    if "pytest" not in sys.modules:
+        raise RuntimeError("The fake SQLCipher backend is available only inside pytest.")
     if driver is None or not isinstance(key_pragma, str):
         raise ValueError("A test DB-API driver and explicit test key are required.")
     _TEST_DRIVER = driver
