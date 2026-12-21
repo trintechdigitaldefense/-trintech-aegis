@@ -37,11 +37,11 @@ The wheel tag is specific to CPython 3.14 and Android API 24+ ARM64. Do not use 
 2. Pin the source archive, Conan version, Conan dependency graph/lockfile, compiler, NDK/toolchain inputs, Termux OpenSSL package and all build dependencies.
 3. Rebuild from a clean source extraction and clean build directory, without relying on the existing extension in `build/`.
 4. Compare the rebuilt extension and wheel hashes. If nondeterministic metadata changes the wheel hash, compare normalized contents and explain the difference.
-5. Install the wheel into a separate disposable CPython 3.14 Termux virtual environment and verify distribution metadata, import, `PRAGMA cipher_version`, wrong-key rejection, stdlib SQLite rejection, WAL confidentiality, process restart, encrypted backup and restore.
+5. The wheel was installed in a separate disposable CPython 3.14 Termux virtual environment. Driver import, cipher version, wrong-key rejection, stdlib SQLite rejection, WAL confidentiality, cross-process reopen, independent-key backup and third-key restore passed there. The integrated AEGIS acceptance harness still must pass on the target device.
 6. Retain the wheel and source patch in a private, access-controlled artifact store. Do not commit the binary wheel or private build outputs to the application repository.
 
 ## Security boundary
 
 This wheel is a device-specific build artifact. A checksum establishes identity of the file that was recorded; it does not establish source provenance, independent reproducibility, absence of vulnerabilities, or compatibility with other devices.
 
-The AEGIS application still uses standard-library SQLite. The SQLCipher driver is not yet integrated into `aegis/database.py`, the launcher, migration, backup or restore paths. Do not place client-sensitive data in AEGIS. No production approval is implied by this checkpoint.
+The SQLCipher driver is now integrated into the production `aegis/database.py` boundary, unlock-first launcher, explicit migration and SQLCipher-native backup/restore paths on the acceptance branch. The earlier disposable driver tests passed, but the integrated AEGIS acceptance harness, interruption/recovery drills and independent review remain outstanding. Do not place client-sensitive data in AEGIS. No production approval is implied by this checkpoint.
