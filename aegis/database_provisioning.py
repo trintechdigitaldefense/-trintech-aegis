@@ -1,7 +1,8 @@
 """Explicit SQLCipher database provisioning and unlock orchestration.
 
-This module is not wired into the application launcher yet. It coordinates the
-metadata lifecycle and the staged SQLCipher connector without any plaintext path.
+The supported API launcher calls this module before importing the application.
+It coordinates metadata lifecycle and the SQLCipher-only connector without a
+plaintext path or automatic migration.
 """
 import os
 from pathlib import Path
@@ -21,9 +22,14 @@ def _artifacts(path):
 def _assert_paths_safe(path):
     path = Path(path)
     metadata = key_manager.metadata_path(path)
-    for candidate in (path, metadata, path.parent):
+    for candidate in (path, metadata):
         if candidate.is_symlink():
             raise DatabaseProvisioningError("Database and metadata paths must not be symlinks.")
+    current = path.parent
+    while current != current.parent:
+        if current.is_symlink():
+            raise DatabaseProvisioningError("Database path ancestry must not contain symlinks.")
+        current = current.parent
     return path
 
 
