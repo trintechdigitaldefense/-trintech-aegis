@@ -34,6 +34,8 @@ class RuntimeLock:
 def acquire_runtime_lock(database_path, *, blocking=False):
     """Acquire an exclusive non-inheritable lock tied to the database path."""
     database = Path(database_path)
+    if database.is_symlink():
+        raise RuntimeLockError("Database path must not be a symlink.")
     parent = database.parent
     current = parent
     while current != current.parent:
