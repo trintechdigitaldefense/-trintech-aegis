@@ -48,7 +48,8 @@ def main():
         # lifetime. Restore therefore cannot race a running AEGIS process.
         with acquire_runtime_lock(DATABASE):
             if metadata.exists():
-                key_manager.unlock_interactive(DATABASE)
+                live_first = getpass("Unlock live AEGIS database: ")
+                key_manager.unlock(live_first, DATABASE)
             else:
                 live_first = getpass("Create new live database passphrase for restored DB: ")
                 live_second = getpass("Confirm new live database passphrase: ")
@@ -56,6 +57,8 @@ def main():
                 key_manager.unlock(live_first, DATABASE)
 
             backup_passphrase = getpass("Independent SQLCipher backup passphrase: ")
+            if backup_passphrase == live_first:
+                raise SystemExit("Backup passphrase must differ from the live database passphrase.")
             result = restore_backup(source, backup_passphrase, DATABASE)
             print("SQLCipher restore completed and verified.")
             if result["rollback_file"]:
