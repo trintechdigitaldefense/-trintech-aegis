@@ -103,6 +103,9 @@ def connect(path=None, *, driver=None, key_pragma=None, key_provider=None):
             raise SqlCipherDatabaseError(
                 "The loaded SQLite driver does not expose SQLCipher; refusing plaintext access."
             )
+        # cipher_version proves the extension is present, not that this key is
+        # correct. Reading sqlite_master forces page decryption/authentication.
+        db.execute("SELECT count(*) FROM sqlite_master").fetchone()
         if not memory:
             try:
                 os.chmod(target, 0o600)
