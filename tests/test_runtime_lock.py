@@ -36,10 +36,13 @@ def test_sqlcipher_launcher_unlocks_before_importing_application():
     unlock_line = None
     app_import_line = None
     uvicorn_call = None
+    audit_verify_line = None
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
             if node.func.id == "unlock_interactive":
                 unlock_line = node.lineno
+            if node.func.id == "verify_chain":
+                audit_verify_line = node.lineno
         if isinstance(node, ast.ImportFrom) and node.module == "aegis.main":
             app_import_line = node.lineno
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
@@ -49,6 +52,8 @@ def test_sqlcipher_launcher_unlocks_before_importing_application():
     assert unlock_line is not None and app_import_line is not None
     assert unlock_line < app_import_line
     assert uvicorn_call is not None
+    assert audit_verify_line is not None
+    assert app_import_line < audit_verify_line < uvicorn_call.lineno
     keywords = {item.arg: item.value for item in uvicorn_call.keywords}
     assert isinstance(keywords["workers"], ast.Constant) and keywords["workers"].value == 1
     assert isinstance(keywords["reload"], ast.Constant) and keywords["reload"].value is False
