@@ -86,7 +86,7 @@ def test_missing_cipher_version_fails_closed_and_closes_connection(tmp_path):
 
 def test_key_authentication_error_closes_connection_without_pragmas(tmp_path):
     raw = FakeConnection(fail_on="SELECT count(*) FROM sqlite_master")
-    with pytest.raises(RuntimeError, match="simulated"):
+    with pytest.raises(cipher_db.SqlCipherDatabaseError, match="simulated"):
         cipher_db.connect(tmp_path / "aegis.sqlite3", driver=FakeDriver(raw), key_pragma=KEY)
     assert raw.calls == [
         "PRAGMA key = " + KEY,
