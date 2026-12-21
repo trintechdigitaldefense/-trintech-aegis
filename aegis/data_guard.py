@@ -7,11 +7,11 @@ class SensitiveDataError(ValueError):
     pass
 
 
-_EMAIL = re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", re.I)
-_PHONE = re.compile(r"(?<!\\d)(?:\\+?\\d{1,3}[\\s.-]?)?(?:\\(?\\d{3}\\)?[\\s.-]?)\\d{3}[\\s.-]?\\d{4}(?!\\d)")
-_SECRET = re.compile(r"(?i)\\b(password|passwd|api[_-]?key|secret|access[_-]?token|refresh[_-]?token|bearer)\\s*[:=]\\s*[^\\s,;]+")
-_IPV4 = re.compile(r"(?<![\\d.])(?:\\d{1,3}\\.){3}\\d{1,3}(?:/\\d{1,2})?(?![\\d.])")
-_IPV6 = re.compile(r"(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{0,4}:){2,}[0-9A-Fa-f:.]{0,}(?:/\\d{1,3})?(?![0-9A-Fa-f:])")
+_EMAIL = re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.I)
+_PHONE = re.compile(r"(?<!\d)(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{3}\)?[\s.-]?)\d{3}[\s.-]?\d{4}(?!\d)")
+_SECRET = re.compile(r"(?i)\b(password|passwd|api[_-]?key|secret|access[_-]?token|refresh[_-]?token|bearer)\s*[:=]\s*[^\s,;]+")
+_IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?:/\d{1,2})?(?![\d.])")
+_IPV6 = re.compile(r"(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{0,4}:){2,}[0-9A-Fa-f:.]{0,}(?:/\d{1,3})?(?![0-9A-Fa-f:])")
 _PRIVATE = (
     ipaddress.ip_network("10.0.0.0/8"),
     ipaddress.ip_network("172.16.0.0/12"),
