@@ -30,6 +30,8 @@ class ClosingConnection:
         self._connection = connection
 
     def __getattr__(self, name):
+        if name in {"serialize", "deserialize", "iterdump"}:
+            raise AttributeError("Plaintext database export is disabled.")
         return getattr(self._connection, name)
 
     def _call(self, name, *args, **kwargs):
@@ -58,14 +60,20 @@ class ClosingConnection:
         return self._call("rollback")
 
     def backup(self, destination, *args, **kwargs):
-        raw_destination = getattr(destination, "_connection", destination)
-        return self._call("backup", raw_destination, *args, **kwargs)
+        if not isinstance(destination, ClosingConnection):
+            raise SqlCipherDatabaseError(
+                "SQLCipher backup destination must be another keyed AEGIS connection."
+            )
+        return self._call("backup", destination._connection, *args, **kwargs)
 
     def serialize(self, *args, **kwargs):
-        return self._call("serialize", *args, **kwargs)
+        raise SqlCipherDatabaseError("Plaintext database serialization is disabled.")
 
     def deserialize(self, *args, **kwargs):
-        return self._call("deserialize", *args, **kwargs)
+        raise SqlCipherDatabaseError("Plaintext database deserialization is disabled.")
+
+    def iterdump(self):
+        raise SqlCipherDatabaseError("Plaintext SQL dumps are disabled.")
 
     def __enter__(self):
         return self
