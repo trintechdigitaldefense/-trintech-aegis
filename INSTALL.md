@@ -1,6 +1,6 @@
 # Android / Termux installation (4 GB RAM)
 
-AEGIS requires Python 3.10 or newer. The Termux installer installs only runtime dependencies; development and test tools stay out of the Android environment. Install Termux from one official source. In Termux run:
+AEGIS requires Python 3.10 or newer. The current verified SQLCipher wheel targets CPython 3.14, Android ARM64 and the Termux OpenSSL runtime. The Termux installer verifies the wheel SHA-256 and refuses to continue without it; this wheel is device/build-specific, not a portable universal artifact. Development and test tools stay out of the Android environment. Install Termux from one official source. In Termux run:
 
     pkg update && pkg upgrade -y
     pkg install -y git python clang cmake make
@@ -29,12 +29,35 @@ In another session:
     cd ./-trintech-aegis
     source .venv/bin/activate
     python scripts/doctor.py
+
+For an existing AEGIS installation with a plaintext SQLite database, stop every AEGIS process and migrate it before starting the new backend:
+
+    python scripts/migrate_plaintext_database.py
+
+The migration asks for a new database passphrase, validates the source, exports into SQLCipher, verifies the encrypted replacement, and only then promotes it. It requires additional free storage. Do not interrupt it. If migration was interrupted, rerun the same command and use the same passphrase to resume.
+
+For a new installation with no database, skip migration. Start AEGIS:
+
     bash scripts/run_api.sh
 
 Open http://127.0.0.1:8787/ for the dashboard. The generated API key is stored in database/aegis-api-key.txt. The installer does not print it. Keep it private. The interactive API documentation is at http://127.0.0.1:8787/docs.
 
-**Database security status:** The live application backend on this branch still uses standard SQLite and is not encrypted at rest. The legacy `scripts/backup_database.py` creates a separately encrypted backup envelope using OpenSSL AES-256-CBC/PBKDF2 plus HMAC; it does not encrypt the live database. Keep AEGIS restricted to non-sensitive internal prototype data. Do not store client-sensitive data, credentials, private network details or raw security findings in it.
+**Database security:** The live application database boundary on this branch is SQLCipher-only. The installer verifies the Termux wheel SHA-256 before installation. The API launcher obtains the database passphrase interactively before importing the application, holds an exclusive runtime lock, and refuses standard-SQLite fallback. The health endpoint reports `sqlcipher_verified` only after an unlocked connection has passed SQLCipher checks.
 
-SQLCipher driver, key management, encrypted backup/restore and Android acceptance work are staged on the `security/sqlcipher-termux-acceptance` branch. The SQLCipher-specific commands are not yet the supported production startup or recovery workflow. Do not run them against your live AEGIS data until the full integration release and migration procedure are approved.
+Create an encrypted backup with a separate backup passphrase:
+
+    python scripts/backup_sqlcipher_database.py
+
+For restore, stop the API first, then run:
+
+    python scripts/restore_sqlcipher_database.py backups/FILE.aegis.enc
+
+Restore verifies the backup and retains an encrypted pre-restore rollback copy. The legacy plaintext-oriented backup and restore commands refuse to run with the SQLCipher backend.
+
+**Acceptance gate:** Run the disposable Android end-to-end acceptance suite before production use:
+
+    python scripts/sqlcipher_android_acceptance.py
+
+It exercises the installed driver, WAL encryption, independent-key backup, restore into a third database with a third key, and plaintext-to-SQLCipher migration. CI's fake driver tests are contract tests, not cryptographic proof. Until the real Termux suite and independent operational review are complete, keep client-sensitive data, credentials, private network details and raw security findings out of AEGIS.
 
 This small model is a lightweight assistant, not a high-end autonomous reasoner. Android may kill background services. Do not expose either port publicly.
