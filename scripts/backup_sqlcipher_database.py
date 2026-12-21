@@ -37,7 +37,7 @@ def main():
             print("Size:", result["size_bytes"], "bytes")
             print("Format:", result["format"])
             print("Store this backup passphrase separately from the live database passphrase.")
-    except (key_manager.KeyManagementError, SqlCipherBackupError, RuntimeLockError) as exc:
+    except (key_manager.KeyManagementError, SqlCipherBackupError, RuntimeLockError, OSError) as exc:
         raise SystemExit(str(exc))
     finally:
         key_manager.clear_key()
