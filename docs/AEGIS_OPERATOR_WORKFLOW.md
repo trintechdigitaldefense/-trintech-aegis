@@ -80,7 +80,7 @@ Use AEGIS to help draft remediation priorities or an internal report outline. A 
 
 Update internal lead/task statuses and record the outcome. Follow the approved retention policy. Current retention controls cover chat, encrypted evidence and encrypted backups only, are disabled by default and perform logical deletion rather than guaranteed secure erasure.
 
-Create encrypted backups and periodically conduct a restore drill. Keep the backup password separate. Do not assume a backup is recoverable until a restore has been tested.
+Create SQLCipher-native backups with `python scripts/backup_sqlcipher_database.py`; use a backup passphrase separate from the live database passphrase. Restore offline with `python scripts/restore_sqlcipher_database.py backups/FILE.aegis.enc` after stopping the API. The restore command uses the exclusive runtime lock and retains an encrypted pre-restore rollback copy. Do not assume a backup is recoverable until the target-device restore acceptance and periodic restore drills pass.
 
 ## Current safe-use boundary
 
@@ -101,7 +101,7 @@ Until all release gates are passed:
 
 ### Internal operator pilot
 
-Requires live database encryption or an explicitly approved restricted-data design, key lifecycle, safe migration/rollback, verified encrypted backups and restores, Android/Termux validation, API-key rotation, operational drills, repository security controls and independent review.
+Requires successful real Android/Termux SQLCipher acceptance, verified migration/rollback, backup/restore and interruption drills, API-key rotation, operational drills, repository security controls and independent review. The SQLCipher-only runtime is implemented, but the target-device acceptance and review gates are still open.
 
 ### Client-sensitive or managed use
 
