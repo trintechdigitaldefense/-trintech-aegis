@@ -11,9 +11,16 @@ if str(ROOT) not in sys.path:
 
 def main():
     from aegis.config import DATABASE, HOST, PORT
+    from aegis.database import DATABASE_ENCRYPTION_ENABLED
     from aegis.runtime_lock import acquire_runtime_lock
     from aegis.database_provisioning import unlock_interactive
     from aegis.key_manager import clear_key
+
+    if not DATABASE_ENCRYPTION_ENABLED:
+        raise SystemExit(
+            "SQLCipher runtime is not enabled in aegis/database.py. "
+            "Refusing to start the application through the staged launcher."
+        )
 
     lock = acquire_runtime_lock(DATABASE)
     try:
