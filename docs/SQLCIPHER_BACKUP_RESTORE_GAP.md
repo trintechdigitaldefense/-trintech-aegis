@@ -1,34 +1,37 @@
 # SQLCipher backup and restore integration gap
 
-**Status:** A staged SQLCipher-native backup/restore engine and offline CLI commands now exist on the acceptance branch. They are not wired into the live application or approved for production. Real Android backup/restore acceptance and process-exclusion controls remain release blockers.
+**Status:** SQLCipher-native backup/restore engine and offline CLI commands are integrated with the SQLCipher-only runtime. The Android acceptance harness covers the full backup/restore flow, but it has not yet been executed on the target device. Interruption/recovery drills and independent review remain release blockers.
 
 ## Current implementation evidence
 
-The current application still uses standard-library SQLite in `aegis/database.py`. The present backup and restore pipeline is not compatible with an encrypted SQLCipher database and must not be reused unchanged after SQLCipher integration.
+### Legacy path retained but blocked
 
-### Backup path
+`aegis/secure_backup.py` still contains the older AES-256-CBC/HMAC envelope helpers used by the evidence-vault workflow. Its plaintext SQLite database snapshot path now refuses to run when the SQLCipher backend is active. `scripts/backup_database.py` and `scripts/restore_database.py` also refuse to operate under the SQLCipher backend or when key metadata exists.
 
-`aegis/secure_backup.py` currently:
+### SQLCipher-native backup
 
-1. Opens the live database through the shared database boundary.
-2. Backs it up into a standard in-memory SQLite connection.
-3. Calls `serialize()` on that in-memory connection.
-4. Encrypts the serialized bytes as an application-level AES-256-CBC plus HMAC backup envelope.
+`aegis/sqlcipher_backup.py` implements the independent-key `AEGISBK3` format:
 
-This means the snapshot payload is ordinary SQLite database content in process memory before application-level backup encryption. It is not a SQLCipher-encrypted database snapshot. Calling SQLCipher's `serialize()` must not be assumed to return encrypted pages.
+1. Derive an independent backup key from a separately prompted passphrase and random scrypt salt.
+2. Open the live database with its live key.
+3. Open a new SQLCipher destination with the independent backup key.
+4. Copy through the SQLCipher backup API.
+5. Verify integrity, foreign keys, required AEGIS tables and the full audit hash chain.
+6. Checkpoint WAL, close connections, and atomically publish a mode-0600 backup envelope.
 
-### Restore path
+The envelope contains a format marker, KDF salt, keyed passphrase verifier and encrypted SQLCipher database bytes. It does not contain plaintext serialized SQLite pages.
 
-`scripts/restore_database.py` currently:
+### SQLCipher-native restore
 
-1. Decrypts the application-level backup envelope into a plaintext SQLite payload.
-2. Validates those bytes by deserializing them into an in-memory standard SQLite connection.
-3. Writes the plaintext payload to a temporary file beside the live database.
-4. Replaces the live database file and removes WAL/SHM/journal sidecars.
+Restore validates the envelope and backup passphrase before opening the encrypted backup. It restores through SQLCipher into a new database protected by the live database key, verifies integrity, foreign keys, required tables and audit-chain continuity, checkpoints and closes it, then atomically promotes it. A hard-linked encrypted pre-restore rollback copy is retained.
 
-That procedure is incompatible with SQLCipher. It would install plaintext SQLite bytes rather than restore an encrypted database, and file replacement plus sidecar deletion is not a safe substitute for a SQLCipher-aware restore operation.
+The restore command obtains the exclusive runtime lock. The supported API launcher holds that same lock for its lifetime, preventing restore from racing a running API process.
 
-## Staged implementation added\n\n`aegis/sqlcipher_backup.py` now implements an independent-key SQLCipher backup format (`AEGISBK3`) and restore path. The file contains a public KDF salt and keyed verifier followed by an independently encrypted SQLCipher database. Backup uses the SQLCipher backup API from the live keyed connection into a destination opened with the backup key. Restore opens that encrypted backup, copies it through the SQLCipher backup API into a new database protected by the live key, verifies integrity, foreign keys, application tables and audit-chain continuity, checkpoints it, then atomically promotes it while retaining a hard-linked encrypted rollback copy.\n\nNew operator commands are `scripts/backup_sqlcipher_database.py` and `scripts/restore_sqlcipher_database.py`. The legacy plaintext SQLite backup/restore commands now refuse to operate when SQLCipher key metadata exists. Contract tests use an explicit fake DB-API driver; they test ordering, key separation, failure handling and rollback behavior, not cryptographic implementation. The Android Termux acceptance script still needs the real backup/restore round trip added and executed.\n\n## Required SQLCipher design
+### Android acceptance
+
+`scripts/sqlcipher_android_acceptance.py` now exercises independent-key backup, wrong backup key rejection, standard SQLite rejection, restore into a third database with a third independent key, and plaintext-to-SQLCipher migration using disposable temporary files. It has not yet been run against the target Termux wheel in the AEGIS repository environment.
+
+## Required SQLCipher design
 
 Do not adapt this by merely swapping the import from `sqlite3` to `sqlcipher3`. The backup and restore semantics must be designed and tested explicitly.
 
@@ -54,4 +57,4 @@ Do not adapt this by merely swapping the import from `sqlite3` to `sqlcipher3`. 
 
 ## Release gate
 
-The existing application-level encrypted backup format may remain useful for protecting plaintext prototype backups, but it is not proof of live database encryption. Until the staged backup/restore engine passes real Termux acceptance, process-exclusion, interruption and recovery drills, and independent review, live application SQLCipher integration must remain blocked and AEGIS must remain restricted to non-sensitive internal data.
+The existing application-level encrypted backup format may remain useful for protecting plaintext prototype backups, but it is not proof of live database encryption. Until the real Termux acceptance harness, process-exclusion, interruption and recovery drills, and independent review pass, AEGIS must remain restricted to non-sensitive internal data even though the SQLCipher runtime and backup/restore implementation are now integrated.
