@@ -56,6 +56,12 @@ def main():
                 assert db.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"
                 cipher_version = db.execute("PRAGMA cipher_version").fetchone()[0]
                 assert cipher_version, "SQLCipher cipher_version is unavailable"
+                assert db.execute("PRAGMA cipher_memory_security").fetchone()[0] == 1
+                assert db.execute("PRAGMA temp_store").fetchone()[0] == 2
+                assert db.execute("PRAGMA secure_delete").fetchone()[0] == 1
+                assert db.execute("PRAGMA synchronous").fetchone()[0] == 2
+                assert db.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+                assert db.execute("PRAGMA busy_timeout").fetchone()[0] == 30000
                 for candidate in (live_db, Path(str(live_db) + "-wal"), Path(str(live_db) + "-shm")):
                     if candidate.exists():
                         assert CANARY not in candidate.read_bytes(), (
