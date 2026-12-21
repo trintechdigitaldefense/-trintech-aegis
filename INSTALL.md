@@ -31,4 +31,10 @@ In another session:
     python scripts/doctor.py
     bash scripts/run_api.sh
 
-Open http://127.0.0.1:8787/ for the dashboard. The generated API key is stored in database/aegis-api-key.txt. The installer does not print it. Keep it private. The interactive API documentation is at http://127.0.0.1:8787/docs. Create an encrypted database backup with `python scripts/backup_database.py`. Restore offline only after stopping the API: `python scripts/restore_database.py backups/FILE.aegis.enc`. Backups use OpenSSL AES-256-CBC with PBKDF2 and an HMAC integrity check; keep the password separately. The restore script creates an encrypted pre-restore backup before replacing the database. This small model is a lightweight assistant, not a high-end autonomous reasoner. Android may kill background services. Do not expose either port publicly.
+Open http://127.0.0.1:8787/ for the dashboard. The generated API key is stored in database/aegis-api-key.txt. The installer does not print it. Keep it private. The interactive API documentation is at http://127.0.0.1:8787/docs.
+
+**Database security status:** The live application backend on this branch still uses standard SQLite and is not encrypted at rest. The legacy `scripts/backup_database.py` creates a separately encrypted backup envelope using OpenSSL AES-256-CBC/PBKDF2 plus HMAC; it does not encrypt the live database. Keep AEGIS restricted to non-sensitive internal prototype data. Do not store client-sensitive data, credentials, private network details or raw security findings in it.
+
+SQLCipher driver, key management, encrypted backup/restore and Android acceptance work are staged on the `security/sqlcipher-termux-acceptance` branch. The SQLCipher-specific commands are not yet the supported production startup or recovery workflow. Do not run them against your live AEGIS data until the full integration release and migration procedure are approved.
+
+This small model is a lightweight assistant, not a high-end autonomous reasoner. Android may kill background services. Do not expose either port publicly.
