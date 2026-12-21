@@ -65,3 +65,12 @@ def test_sqlcipher_launcher_contains_backend_enablement_guard():
     source = script.read_text(encoding="utf-8")
     assert "if not DATABASE_ENCRYPTION_ENABLED" in source
     assert "Refusing to start the application through the staged launcher" in source
+
+
+def test_runtime_lock_rejects_symlinked_database_path(tmp_path):
+    real = tmp_path / "real.sqlite3"
+    real.touch()
+    link = tmp_path / "linked.sqlite3"
+    link.symlink_to(real)
+    with pytest.raises(RuntimeLockError, match="Database path must not be a symlink"):
+        acquire_runtime_lock(link)
