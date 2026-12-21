@@ -132,3 +132,24 @@ This improves the feasibility of a native Termux build, but it does **not** prov
 6. If the Python binding cannot be built and verified reproducibly, do not force a fragile link. Evaluate a small, narrowly scoped native bridge or a separately maintained Termux package build, with independent review.
 
 **Status remains unchanged:** no Termux device test has been performed, no Python SQLCipher driver has been selected, no runtime dependency has been added, and live AEGIS data remains unencrypted. This checkpoint is research only.
+
+
+## Binding strategy clarification (2026-12-20)
+
+The native Termux package is useful evidence that a SQLCipher-enabled SQLite build is available for the platform, but it does not make the Python binding a trivial system-library link.
+
+The current `sqlcipher3` upstream build notes say SQLCipher 4.7+ no longer exposes the conventional `libsqlcipher` library expected by older `build_system` instructions. Its documented current route for a custom SQLCipher build is to replace the binding's vendored `sqlite3.c` and `sqlite3.h` amalgamation sources, then build the Python extension. [sqlcipher3 upstream build notes](https://pypi.org/project/sqlcipher3/0.7.0/)
+
+The Termux package may rename SQLCipher's SQLite library artifacts to avoid collisions with ordinary SQLite. Therefore, package names, CLI availability, library filenames and symlinks must be inspected on the actual device. A successful `pkg install sqlcipher` or CLI `PRAGMA cipher_version` is not proof that a Python extension links to the same SQLCipher implementation.
+
+### Safer binding decision tree
+
+1. First prove the Termux SQLCipher CLI works in isolation and record its exact version.
+2. Inspect the installed package's actual library files, symlink targets, headers, exported symbols and build metadata. Do not assume the library is named `libsqlcipher.so` or that a linker flag is valid.
+3. Prefer a reproducible Python extension build using a pinned SQLCipher amalgamation and cryptographic dependencies, rather than linking against an unverified renamed system library.
+4. If reusing the Termux package's own amalgamation/build recipe, pin the exact Termux package source revision and verify the resulting extension's `PRAGMA cipher_version`, binary linkage and provenance.
+5. If neither route can be reproduced and independently verified, stop. Do not patch symlinks manually, force linker flags, or silently fall back to ordinary SQLite.
+
+The 0.7.0 source distribution currently has no PyPI provenance attestation. Its published SHA-256 is `715dca2516237cd0511b0ba1e14ec2091cb32bf7f0b5988b04115b4f908d4b66`. Verify this digest when obtaining the archive, but do not mistake a checksum published by the same package index for independent source provenance. [PyPI 0.7.0 release metadata](https://pypi.org/project/sqlcipher3/0.7.0/)
+
+**No driver is approved by this research.** The Termux CLI and Python binding must be tested separately on the target Android device.
