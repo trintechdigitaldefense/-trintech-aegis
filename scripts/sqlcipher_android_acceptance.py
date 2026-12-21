@@ -36,6 +36,8 @@ def main():
                 db.execute("INSERT INTO acceptance(value) VALUES(?)", (CANARY.decode(),))
                 db.commit()
                 assert db.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"
+                cipher_version = db.execute("PRAGMA cipher_version").fetchone()[0]
+                assert cipher_version, "SQLCipher cipher_version is unavailable"
                 for candidate in (
                     database,
                     Path(str(database) + "-wal"),
@@ -72,17 +74,19 @@ def main():
             assert database.read_bytes()[:16] != b"SQLite format 3\x00"
 
             stdlib_rejected = False
-            legacy = sqlite3.connect(f"file:{database}?mode=ro", uri=True)
+            legacy = None
             try:
+                legacy = sqlite3.connect(f"file:{database}?mode=ro", uri=True)
                 legacy.execute("SELECT count(*) FROM sqlite_master").fetchone()
             except sqlite3.DatabaseError:
                 stdlib_rejected = True
             finally:
-                legacy.close()
+                if legacy is not None:
+                    legacy.close()
             assert stdlib_rejected, "stdlib sqlite3 unexpectedly read the encrypted database"
 
             print("SQLCipher Android driver acceptance: PASSED")
-            print("Cipher:", "4.22.0 expected; confirm with PRAGMA cipher_version")
+            print("Cipher:", cipher_version)
             print("Checks: key verifier, encrypted open, restart-style reopen, integrity,")
             print("        main/WAL/SHM canary absence, non-SQLite header, stdlib rejection")
         finally:
