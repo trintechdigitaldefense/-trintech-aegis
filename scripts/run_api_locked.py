@@ -14,9 +14,12 @@ if str(ROOT) not in sys.path:
 
 def main():
     from aegis.config import DATABASE, HOST, PORT
+    from aegis.database import DATABASE_ENCRYPTION_ENABLED
     from aegis.key_manager import metadata_path
     from aegis.runtime_lock import acquire_runtime_lock
 
+    if DATABASE_ENCRYPTION_ENABLED:
+        raise SystemExit("SQLCipher backend is enabled. Use scripts/run_api_sqlcipher.py.")
     if metadata_path(DATABASE).exists() or metadata_path(DATABASE).is_symlink():
         raise SystemExit(
             "SQLCipher key metadata exists. The current application database backend "
