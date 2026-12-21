@@ -20,6 +20,16 @@ class _FakeCursor:
             return self._cursor.fetchall()
         return []
 
+    def __iter__(self):
+        if self._cursor is not None:
+            return iter(self._cursor)
+        return iter([])
+
+    def __getattr__(self, name):
+        if self._cursor is None:
+            raise AttributeError(name)
+        return getattr(self._cursor, name)
+
 
 class _FakeSqlCipherConnection:
     def __init__(self, raw):
