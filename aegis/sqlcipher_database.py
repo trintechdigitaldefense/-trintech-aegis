@@ -167,9 +167,11 @@ def connect(path=None, *, driver=None, key_pragma=None, key_provider=None):
         finally:
             if isinstance(exc, SqlCipherDatabaseError):
                 raise
-            raise SqlCipherDatabaseError(
-                "SQLCipher connection initialization failed; database access was refused."
-            ) from exc
+            detail = str(exc).strip()[:240]
+            message = "SQLCipher connection initialization failed; database access was refused."
+            if detail:
+                message += " " + detail
+            raise SqlCipherDatabaseError(message) from exc
 
 
 def _default_database():
