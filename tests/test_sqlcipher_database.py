@@ -133,3 +133,29 @@ def test_memory_connection_uses_same_key_and_cipher_gate():
     assert "PRAGMA journal_mode=WAL" not in raw.calls
     wrapped.close()
     assert raw.closed
+
+
+def test_plaintext_export_and_dump_methods_are_blocked(tmp_path):
+    raw = FakeConnection()
+    wrapped = cipher_db.connect(tmp_path / "no-export.sqlite3", driver=FakeDriver(raw), key_pragma=KEY)
+    with pytest.raises(cipher_db.SqlCipherDatabaseError, match="serialization is disabled"):
+        wrapped.serialize()
+    with pytest.raises(cipher_db.SqlCipherDatabaseError, match="deserialization is disabled"):
+        wrapped.deserialize(b"plaintext")
+    with pytest.raises(cipher_db.SqlCipherDatabaseError, match="SQL dumps are disabled"):
+        wrapped.iterdump()
+    wrapped.close()
+
+
+def test_backup_refuses_non_sqlcipher_destination(tmp_path):
+    import sqlite3
+
+    raw = FakeConnection()
+    wrapped = cipher_db.connect(tmp_path / "source.sqlite3", driver=FakeDriver(raw), key_pragma=KEY)
+    plaintext_destination = sqlite3.connect(tmp_path / "plaintext.sqlite3")
+    try:
+        with pytest.raises(cipher_db.SqlCipherDatabaseError, match="keyed AEGIS connection"):
+            wrapped.backup(plaintext_destination)
+    finally:
+        plaintext_destination.close()
+        wrapped.close()
