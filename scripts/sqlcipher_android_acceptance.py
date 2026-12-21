@@ -10,7 +10,7 @@ import sqlite3
 import tempfile
 from pathlib import Path
 
-from aegis import database_provisioning, key_manager, sqlcipher_backup
+from aegis import database_provisioning, database_migration, key_manager, sqlcipher_backup
 from aegis.sqlcipher_database import connect, SqlCipherDatabaseError
 
 
@@ -36,7 +36,8 @@ def main():
     live_pass = getpass.getpass("Temporary live-database test passphrase: ")
     backup_pass = getpass.getpass("Independent temporary backup passphrase: ")
     third_pass = getpass.getpass("Third-database restore test passphrase: ")
-    if min(len(live_pass), len(backup_pass), len(third_pass)) < 16:
+    migration_pass = getpass.getpass("Plaintext migration test passphrase: ")
+    if min(len(live_pass), len(backup_pass), len(third_pass), len(migration_pass)) < 16:
         raise SystemExit("All temporary test passphrases must contain at least 16 characters.")
 
     with tempfile.TemporaryDirectory(prefix="aegis-sqlcipher-acceptance-") as temp:
@@ -133,16 +134,43 @@ def main():
             assert CANARY not in third_db.read_bytes()
             assert _stdlib_rejects(third_db)
 
-            print("SQLCipher Android database/backup/restore acceptance: PASSED")
+            # Exercise the exact offline migration engine against a disposable
+            # plaintext SQLite database, never the configured AEGIS database.
+            legacy_db = root / "legacy-plaintext.sqlite3"
+            legacy = sqlite3.connect(legacy_db)
+            try:
+                legacy.execute("CREATE TABLE tasks(value TEXT NOT NULL)")
+                legacy.execute("INSERT INTO tasks(value) VALUES(?)", (CANARY.decode(),))
+                legacy.commit()
+            finally:
+                legacy.close()
+            migration_result = database_migration.migrate_plaintext_database(
+                legacy_db, migration_pass, migration_pass
+            )
+            assert migration_result["migrated"] is True
+            assert key_manager.metadata_state(legacy_db) == "active"
+            key_manager.unlock(migration_pass, legacy_db)
+            with connect(legacy_db) as migrated:
+                assert migrated.execute("SELECT value FROM tasks").fetchone()[0] == CANARY.decode()
+                assert migrated.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+            assert legacy_db.read_bytes()[:16] != b"SQLite format 3\\x00"
+            assert CANARY not in legacy_db.read_bytes()
+            assert _stdlib_rejects(legacy_db)
+            assert not legacy_db.with_name(
+                legacy_db.name + ".plaintext-migration-rollback"
+            ).exists()
+
+            print("SQLCipher Android database/backup/restore/migration acceptance: PASSED")
             print("Cipher:", cipher_version)
             print("Checks: provisioning, wrong-key rejection, WAL/main-file encryption,")
             print("        independent backup key, wrong-backup-key rejection, stdlib rejection,")
-            print("        restore into a third database with a third independent key, integrity.")
+            print("        restore into a third key, plaintext-to-encrypted migration, integrity.")
         finally:
             key_manager.clear_key()
             live_pass = None
             backup_pass = None
             third_pass = None
+            migration_pass = None
 
 
 if __name__ == "__main__":
