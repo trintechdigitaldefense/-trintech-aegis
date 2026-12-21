@@ -153,6 +153,11 @@ def migrate_plaintext_database(database_path, passphrase, confirmation=None, *, 
                             raise MigrationError("Migration rollback artifact is not plaintext SQLite.")
                         _checkpoint_plaintext(rollback)
                         os.replace(rollback, path)
+                        dir_fd = os.open(path.parent, os.O_RDONLY)
+                        try:
+                            os.fsync(dir_fd)
+                        finally:
+                            os.close(dir_fd)
                     raise
                 if rollback.exists():
                     rollback.unlink()
