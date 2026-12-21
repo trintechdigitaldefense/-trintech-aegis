@@ -44,7 +44,7 @@ Open http://127.0.0.1:8787/ for the dashboard. The generated API key is stored i
 
 **Database security:** The live application database boundary on this branch is SQLCipher-only. The installer verifies the Termux wheel SHA-256 before installation. The API launcher obtains the database passphrase interactively before importing the application, holds an exclusive runtime lock, and refuses standard-SQLite fallback. The health endpoint reports `sqlcipher_verified` only after an unlocked connection has passed SQLCipher checks.
 
-Create an encrypted backup with a separate backup passphrase:
+Stop the AEGIS API, then create an encrypted backup with a separate backup passphrase:
 
     python scripts/backup_sqlcipher_database.py
 
