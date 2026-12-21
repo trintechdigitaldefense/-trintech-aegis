@@ -137,6 +137,8 @@ def migrate_plaintext_database(database_path, passphrase, confirmation=None, *, 
         promoted = False
         try:
             _validate_plaintext(source)
+            source.close()
+            source = None
             destination = connect(
                 temporary,
                 driver=driver,
