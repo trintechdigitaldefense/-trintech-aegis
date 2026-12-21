@@ -125,6 +125,10 @@ def migrate_plaintext_database(database_path, passphrase, confirmation=None, *, 
             raise MigrationError("Could not create migration key metadata.") from exc
 
     state = key_manager.metadata_state(path)
+    if header == SQLITE_HEADER:
+        free_bytes = shutil.disk_usage(path.parent).free
+        if free_bytes < max(16 * 1024 * 1024, path.stat().st_size * 3 // 2):
+            raise MigrationError("Insufficient free storage for a verified encrypted migration.")
     try:
         key_manager.unlock(passphrase, path)
         if header != SQLITE_HEADER:
@@ -179,10 +183,9 @@ def migrate_plaintext_database(database_path, passphrase, confirmation=None, *, 
             _checkpoint(destination)
             destination.close()
             destination = None
-            source.close()
-            source = None
 
-            encrypted_header = temporary.read_bytes()[:16]
+            with temporary.open("rb") as migrated_file:
+                encrypted_header = migrated_file.read(16)
             if encrypted_header == SQLITE_HEADER:
                 raise MigrationError("SQLCipher migration destination has a plaintext SQLite header.")
             for sidecar in _sidecars(path):
