@@ -80,7 +80,7 @@ def _checkpoint_plaintext(path):
 
 def _verify_encrypted(path, driver=None):
     with connect(path, driver=driver) as db:
-        _validate_database(db)
+        _validate_database(db, allow_legacy_audit=True)
         _checkpoint(db)
 
 
@@ -197,7 +197,7 @@ def migrate_plaintext_database(database_path, passphrase, confirmation=None, *, 
                 "SELECT sqlcipher_export('main', 'plaintext_source')"
             ).fetchone()
             destination.execute("DETACH DATABASE plaintext_source")
-            _validate_database(destination)
+            _validate_database(destination, allow_legacy_audit=True)
             _checkpoint(destination)
             destination.close()
             destination = None
@@ -217,7 +217,7 @@ def migrate_plaintext_database(database_path, passphrase, confirmation=None, *, 
             promoted = True
             os.chmod(path, 0o600)
             with connect(path, driver=driver) as verified:
-                _validate_database(verified)
+                _validate_database(verified, allow_legacy_audit=True)
                 _checkpoint(verified)
 
             # Remove the temporary plaintext hard link before publishing active
