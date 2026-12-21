@@ -96,29 +96,35 @@ def provision_metadata(passphrase, confirmation, database_path=None):
     # Validate that the selected KDF can run before committing metadata.
     _derive(passphrase, salt)
     payload = (json.dumps(_metadata(database_path, salt), sort_keys=True) + "\\n").encode()
+    temporary = parent / (".keymeta-" + secrets.token_hex(12) + ".tmp")
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
     if hasattr(os, "O_NOFOLLOW"):
         flags |= os.O_NOFOLLOW
-    try:
-        fd = os.open(path, flags, 0o600)
-    except FileExistsError as exc:
-        raise KeyManagementError(
-            "Database key metadata already exists; refusing to replace it."
-        ) from exc
+    fd = os.open(temporary, flags, 0o600)
     try:
         with os.fdopen(fd, "wb") as output:
             output.write(payload)
             output.flush()
             os.fsync(output.fileno())
-        os.chmod(path, 0o600)
+        # Hard-link publication is atomic and cannot replace an existing target.
+        os.link(temporary, path, follow_symlinks=False)
+        temporary.unlink()
         dir_fd = os.open(parent, os.O_RDONLY)
         try:
             os.fsync(dir_fd)
         finally:
             os.close(dir_fd)
+    except FileExistsError as exc:
+        try:
+            temporary.unlink()
+        except OSError:
+            pass
+        raise KeyManagementError(
+            "Database key metadata already exists; refusing to replace it."
+        ) from exc
     except Exception:
         try:
-            path.unlink()
+            temporary.unlink()
         except OSError:
             pass
         raise
