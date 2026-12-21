@@ -66,7 +66,10 @@ def test_production_database_connections_use_shared_boundary():
     violations = []
     for directory in (root / "aegis", root / "scripts"):
         for source_path in directory.rglob("*.py"):
-            if source_path == root / "aegis" / "database.py":
+            # The Android acceptance harness deliberately opens the encrypted
+            # artifact with stdlib SQLite to prove that plaintext access fails.
+            allowed_stdlib_probe = root / "scripts" / "sqlcipher_android_acceptance.py"
+            if source_path in {root / "aegis" / "database.py", allowed_stdlib_probe}:
                 continue
             tree = ast.parse(source_path.read_text(encoding="utf-8"), filename=str(source_path))
             sqlite_modules = {"sqlite3"}
