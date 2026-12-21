@@ -98,7 +98,14 @@ def migrate_plaintext_database(database_path, passphrase, confirmation=None, *, 
         raise MigrationError("Database and metadata paths must not be symlinks.")
     if not path.is_file() or not stat.S_ISREG(path.stat().st_mode):
         raise MigrationError("Existing regular plaintext database file is required.")
-    if path.stat().st_nlink != 1:
+    link_count = path.stat().st_nlink
+    resumable_rollback_link = (
+        link_count == 2
+        and rollback.exists()
+        and not rollback.is_symlink()
+        and os.path.samefile(path, rollback)
+    )
+    if link_count != 1 and not resumable_rollback_link:
         raise MigrationError("Database has unexpected hard links; migration requires manual review.")
     for sidecar in _sidecars(path):
         if sidecar.is_symlink():
