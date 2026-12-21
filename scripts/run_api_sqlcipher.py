@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Supported unlock-first, single-process SQLCipher API launcher."""
 from pathlib import Path
+import os
 import sys
 
 
@@ -10,6 +11,7 @@ if str(ROOT) not in sys.path:
 
 
 def main():
+    os.umask(0o077)
     from aegis.config import DATABASE, HOST, PORT
     from aegis.database import DATABASE_ENCRYPTION_ENABLED
     from aegis.runtime_lock import acquire_runtime_lock
