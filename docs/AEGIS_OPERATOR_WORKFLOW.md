@@ -80,7 +80,7 @@ Use AEGIS to help draft remediation priorities or an internal report outline. A 
 
 Update internal lead/task statuses and record the outcome. Follow the approved retention policy. Current retention controls cover chat, encrypted evidence and encrypted backups only, are disabled by default and perform logical deletion rather than guaranteed secure erasure.
 
-Create SQLCipher-native backups with `python scripts/backup_sqlcipher_database.py`; use a backup passphrase separate from the live database passphrase. Restore offline with `python scripts/restore_sqlcipher_database.py backups/FILE.aegis.enc` after stopping the API. The restore command uses the exclusive runtime lock and retains an encrypted pre-restore rollback copy. Do not assume a backup is recoverable until the target-device restore acceptance and periodic restore drills pass.
+Stop the API and create SQLCipher-native backups with `python scripts/backup_sqlcipher_database.py`; use a backup passphrase separate from the live database passphrase. Restore offline with `python scripts/restore_sqlcipher_database.py backups/FILE.aegis.enc` after stopping the API. The restore command uses the exclusive runtime lock and retains an encrypted pre-restore rollback copy. Do not assume a backup is recoverable until the target-device restore acceptance and periodic restore drills pass.
 
 ## Current safe-use boundary
 
