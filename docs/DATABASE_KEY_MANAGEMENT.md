@@ -1,6 +1,6 @@
 # AEGIS database key management design
 
-**Status:** Key metadata/KDF, passphrase verifier, provisioning-state tracking and an isolated SQLCipher provisioning orchestrator are implemented on the SQLCipher acceptance branch. The live application backend, launcher integration, encrypted backup/restore, migration, recovery drills and independent review remain incomplete.
+**Status:** SQLCipher-only shared database boundary, passphrase verifier, provisioning-state tracking, unlock-first launcher, offline migration, independent-key backup/restore and runtime lock are implemented on the acceptance branch. Real Android end-to-end acceptance and independent review remain outstanding.
 **Target:** Single-operator Android/Termux deployment.
 **Security objective:** Keep the SQLCipher raw key out of persistent configuration, source control, shell history, process arguments and logs.
 
@@ -31,7 +31,7 @@ A future format version may increase the work factor. KDF name, parameters, salt
 
 ## 3. Metadata and filesystem handling
 
-Store metadata in a dedicated file adjacent to the configured database, for example database/aegis-keymeta.json. It contains only format version, KDF identifier and parameters, random salt, and creation timestamp. It must never contain the passphrase or derived key.
+Store metadata in a dedicated file adjacent to the configured database, for example database/aegis.sqlite3.keymeta.json. It contains format version, KDF identifier and parameters, random salt, creation timestamp, a non-secret keyed passphrase verifier, and lifecycle state (`provisioning` or `active`). It never contains the raw key or passphrase. It must never contain the passphrase or derived key.
 
 Creation requirements:
 1. Require an interactive terminal and explicit confirmation of the new passphrase.
@@ -110,7 +110,7 @@ python scripts/sqlcipher_android_acceptance.py
 
 Expected wheel SHA-256 from the earlier Termux build: `8dbbab4db4ad02c4bac18282e38719b4d8b51667a632509f0372a78e7bfe0b4d`. Verify it locally before installation. The wheel is not committed to this repository.
 
-Use a temporary test passphrase only. The script creates and removes a disposable database, checks the encrypted main file and live WAL/SHM artifacts for a canary, verifies reopen/integrity, checks the SQLCipher metadata verifier rejects a wrong passphrase, and confirms stdlib SQLite cannot read the encrypted database. It does not touch the configured AEGIS database and does not prove backup/restore or application integration.
+Use a temporary test passphrase only. The script creates and removes disposable databases. It checks the encrypted main file and live WAL/SHM artifacts for a canary, rejects wrong live and backup passphrases, creates an independently keyed SQLCipher backup, restores into a third database with a third key, migrates a disposable plaintext SQLite database through SQLCipher export, checks integrity and audit/foreign-key invariants, and confirms stdlib SQLite cannot read encrypted databases. It does not touch the configured AEGIS database.
 
 
 ## SQLCipher-native backup and restore commands
