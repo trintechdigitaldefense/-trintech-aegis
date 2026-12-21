@@ -123,13 +123,13 @@ def migrate_plaintext_database(database_path, passphrase, confirmation=None, *, 
         if state == "active":
             raise MigrationError("Active SQLCipher metadata points to a plaintext SQLite database.")
 
+        _checkpoint_plaintext(path)
         if rollback.exists():
             if rollback.is_symlink() or not os.path.samefile(path, rollback):
                 raise MigrationError("A previous plaintext migration rollback artifact needs manual review.")
         else:
             os.link(path, rollback, follow_symlinks=False)
 
-        _checkpoint_plaintext(path)
         source = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=30)
         source.row_factory = sqlite3.Row
         temporary = path.with_name("." + path.name + ".sqlcipher-migration-" + secrets.token_hex(8))
