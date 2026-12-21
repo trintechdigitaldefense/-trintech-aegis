@@ -111,10 +111,15 @@ def migrate_plaintext_database(database_path, passphrase, confirmation=None, *, 
         key_manager.unlock(passphrase, path)
         if header != SQLITE_HEADER:
             if state == "active" or state == "provisioning":
-                _verify_encrypted_or_fail(path, driver)
+                if rollback.is_symlink():
+                    raise MigrationError("Plaintext migration rollback path is a symlink.")
+                try:
+                    _verify_encrypted_or_fail(path, driver)
+                except MigrationError:
+                    if state == "provisioning" and rollback.exists():
+                        os.replace(rollback, path)
+                    raise
                 if rollback.exists():
-                    if rollback.is_symlink():
-                        raise MigrationError("Plaintext migration rollback path is a symlink.")
                     rollback.unlink()
                 if state == "provisioning":
                     key_manager.mark_metadata_active(path)
@@ -130,7 +135,7 @@ def migrate_plaintext_database(database_path, passphrase, confirmation=None, *, 
         else:
             os.link(path, rollback, follow_symlinks=False)
 
-        source = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=30)
+        source = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=30)
         source.row_factory = sqlite3.Row
         temporary = path.with_name("." + path.name + ".sqlcipher-migration-" + secrets.token_hex(8))
         destination = None
