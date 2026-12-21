@@ -10,7 +10,7 @@ from aegis.database import connect as db_connect, DatabaseError
 from aegis.secure_backup import BACKUP_DIR, BackupError, create_backup, decrypt_payload, validate_database_bytes
 
 def _restore_locked():
-    if metadata_path(DATABASE).exists():
+    if metadata_path(DATABASE).exists() or metadata_path(DATABASE).is_symlink():
         raise SystemExit("SQLCipher key metadata exists. Use scripts/restore_sqlcipher_database.py instead.")
     if len(sys.argv)!=2:
         raise SystemExit("Usage: python scripts/restore_database.py backups/FILE.aegis.enc")
