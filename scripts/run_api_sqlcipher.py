@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Staged SQLCipher API launcher. Do not use until database.py is switched."""
+"""Supported unlock-first, single-process SQLCipher API launcher."""
 from pathlib import Path
 import sys
 
