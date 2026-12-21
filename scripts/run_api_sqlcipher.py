@@ -16,7 +16,7 @@ def main():
     from aegis.database import DATABASE_ENCRYPTION_ENABLED
     from aegis.runtime_lock import acquire_runtime_lock, RuntimeLockError
     from aegis.database_provisioning import unlock_interactive, DatabaseProvisioningError
-    from aegis.key_manager import clear_key, KeyManagementError
+    from aegis.key_manager import clear_key, is_unlocked, KeyManagementError
     from aegis.sqlcipher_database import connect as cipher_connect, SqlCipherDatabaseError
 
     if not DATABASE_ENCRYPTION_ENABLED:
@@ -29,10 +29,12 @@ def main():
         lock = acquire_runtime_lock(DATABASE)
     except RuntimeLockError as exc:
         raise SystemExit(str(exc))
+    database_ready = False
     try:
         # Unlock and authenticate the encrypted database before importing
         # aegis.main, whose imports load database-dependent application modules.
         unlock_interactive(DATABASE)
+        database_ready = True
         from aegis.main import app
         from aegis.audit import verify_chain
         import uvicorn
@@ -55,7 +57,7 @@ def main():
         raise SystemExit(str(exc))
     finally:
         try:
-            if DATABASE_ENCRYPTION_ENABLED:
+            if DATABASE_ENCRYPTION_ENABLED and database_ready and is_unlocked():
                 with cipher_connect(DATABASE) as db:
                     checkpoint = db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
                     if checkpoint and int(checkpoint[0]) != 0:
