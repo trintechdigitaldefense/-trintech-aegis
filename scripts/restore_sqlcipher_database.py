@@ -7,6 +7,7 @@ from pathlib import Path
 from aegis import key_manager
 from aegis.config import DATABASE
 from aegis.sqlcipher_backup import BACKUP_DIR, restore_backup, SqlCipherBackupError
+from aegis.runtime_lock import acquire_runtime_lock, RuntimeLockError
 
 
 def main():
@@ -32,15 +33,18 @@ def main():
         raise SystemExit(str(exc))
     print("STOP: confirm the AEGIS API and all other AEGIS processes are stopped.")
     try:
-        key_manager.unlock_interactive(DATABASE)
-        backup_passphrase = getpass("Independent SQLCipher backup passphrase: ")
-        result = restore_backup(source, backup_passphrase, DATABASE)
-        print("SQLCipher restore completed and verified.")
-        if result["rollback_file"]:
-            print("Encrypted pre-restore rollback copy:", result["rollback_file"])
-        else:
-            print("No previous database existed; no rollback copy was needed.")
-    except (key_manager.KeyManagementError, SqlCipherBackupError) as exc:
+        # The supported API launcher holds this same exclusive lock for its
+        # lifetime. Restore therefore cannot race a running AEGIS process.
+        with acquire_runtime_lock(DATABASE):
+            key_manager.unlock_interactive(DATABASE)
+            backup_passphrase = getpass("Independent SQLCipher backup passphrase: ")
+            result = restore_backup(source, backup_passphrase, DATABASE)
+            print("SQLCipher restore completed and verified.")
+            if result["rollback_file"]:
+                print("Encrypted pre-restore rollback copy:", result["rollback_file"])
+            else:
+                print("No previous database existed; no rollback copy was needed.")
+    except (key_manager.KeyManagementError, SqlCipherBackupError, RuntimeLockError) as exc:
         raise SystemExit(str(exc))
     finally:
         key_manager.clear_key()
