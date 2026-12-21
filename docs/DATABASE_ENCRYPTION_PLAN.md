@@ -167,3 +167,53 @@ bash scripts/termux_sqlcipher_probe.sh
 The script reports platform/package/library metadata, creates a disposable encrypted database under a private temporary directory, checks the cipher version, tests wrong-key rejection, verifies standard-library SQLite cannot read the encrypted database, checkpoints WAL, and checks the database/WAL bytes for its synthetic canary. It deletes its temporary directory on exit and does not access the AEGIS database.
 
 This is only a CLI/platform diagnostic. It does **not** prove the Python DB-API extension, AEGIS connection integration, key lifecycle, migration, backups or restore. Save its output with personal paths redacted, and do not treat a CLI pass as production acceptance.
+
+
+## Android SQLCipher Python binding acceptance checkpoint (2026-12-20)
+
+**Result: disposable driver acceptance passed on the target Android/Termux environment. This does not mean AEGIS integration or production acceptance is complete.**
+
+### Environment and build evidence
+
+- Device ABI: Android ARM64 / aarch64.
+- Android release/API: Android 16 / API 36.
+- Termux Python: CPython 3.14.11.
+- Termux SQLCipher CLI package: 4.22.0 community; SQLite core 3.55.0.
+- Python DB-API binding: `sqlcipher3` 0.7.0, built from the source distribution in an isolated virtual environment.
+- Source archive SHA-256 verified before build: `715dca2516237cd0511b0ba1e14ec2091cb32bf7f0b5988b04115b4f908d4b66`.
+- The upstream build script did not configure Android's API level and unconditionally redetected the Conan profile. A disposable source copy was patched to set Conan `os=Android` and `os.api_level=36`, and to fail on unsuccessful Conan subprocesses. The build produced an `android_24_arm64_v8a` CPython 3.14 wheel.
+- The extension reports SQLCipher 4.22.0 community and SQLite 3.55.0.
+- Extension SHA-256 on the tested device: `f43b6d1607d45f0f4c8f1959b57e92b1de61a963dfd67674a837c061e369ae94`.
+- ELF dependencies include `libcrypto.so.4`; `/proc/self/maps` confirmed the process loaded `/data/data/com.termux/files/usr/lib/libcrypto.so.4`. The Termux OpenSSL package reports 4.1.1.
+- The extension is built with its SQLCipher/SQLite sources; the fact that the Termux SQLCipher CLI has the same reported cipher version does not mean the Python extension dynamically links to the CLI package's SQLCipher library.
+
+### Disposable acceptance results
+
+The following tests were run against temporary databases under Termux's private temporary directory, not the AEGIS workspace:
+
+1. Encryption: SQLCipher created an encrypted database; its header was not the standard SQLite header; the seeded canary was absent from the main database file.
+2. Key rejection: a wrong key raised `DatabaseError`; the correct key reopened and retrieved the canary.
+3. Driver separation: Python standard-library SQLite could not read the encrypted database.
+4. WAL confidentiality: with WAL mode enabled and auto-checkpoint disabled, the canary was absent from the main database, WAL and SHM files.
+5. Restart: a separate Python process reopened the encrypted database with the correct key and recovered the committed record.
+6. Wrong-key restart/access: rejected.
+7. Encrypted backup: SQLCipher's DB-API backup API copied the live database to a destination encrypted under a distinct backup-database key; integrity check returned `ok`; the canary was absent from the backup file.
+8. Backup key separation: attempting to open the backup with the live database key was rejected.
+9. Restore: the encrypted backup was restored into a third database encrypted under a third independent key; integrity check returned `ok`; closing and reopening recovered the record.
+10. Driver separation on backup: standard-library SQLite could not read the encrypted backup.
+
+**Disposable driver gate: PASS.** These results establish that this particular locally built extension can perform the tested SQLCipher operations on this device.
+
+### Remaining blockers before the driver can be approved
+
+- Preserve and review the exact source patch and build recipe; reproduce the build from a clean environment and pin/verify all build inputs, including Conan dependencies and OpenSSL.
+- Review upstream maintenance, source provenance, license and vulnerability status for the exact 0.7.0 source and bundled SQLCipher amalgamation. The source archive checksum alone is not independent provenance.
+- Confirm the runtime package strategy for supported Termux installs. The locally built Android wheel is not a published upstream Android wheel and must not be assumed portable to other Python/Termux combinations.
+- Implement and test a dedicated database-key provisioning, storage, recovery and rotation design. Never place the key in command-line arguments, logs, repository files, ordinary environment dumps or the backup password file.
+- Integrate the encrypted driver through `aegis/database.py`; migrate every application connection, including approvals, audit, retention, backup and restore.
+- Rework backup/restore around SQLCipher-aware encrypted snapshots. Do not assume `serialize()` returns encrypted pages; test every byte-level artifact and sidecar.
+- Implement a safe plaintext-to-encrypted migration with independent source preservation, transactional copy, schema/record/audit-chain verification, atomic promotion, interrupted-migration recovery and rollback.
+- Test missing key, wrong key, corrupted DB, corrupted backup, low storage, abrupt process termination, Android device restart, key loss, rotation and restore on the actual device.
+- Add automated Linux CI coverage using an explicitly installed SQLCipher-capable driver where available, plus a dedicated Android/Termux acceptance procedure. CI cannot substitute for device testing.
+
+**Current AEGIS status remains non-sensitive internal prototype only.** The production `aegis/database.py` still uses standard-library SQLite and is not encrypted. No SQLCipher runtime dependency has been added, no AEGIS database has been migrated, and no client-sensitive data is approved. Do not enable a plaintext fallback if the SQLCipher driver or key is unavailable.
