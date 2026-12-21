@@ -34,7 +34,14 @@ def main():
         # aegis.main, whose imports load database-dependent application modules.
         unlock_interactive(DATABASE)
         from aegis.main import app
+        from aegis.audit import verify_chain
         import uvicorn
+
+        audit_status = verify_chain()
+        if not audit_status.get("verified"):
+            raise SystemExit(
+                "AEGIS audit hash chain verification failed. Restore from a verified backup before startup."
+            )
 
         uvicorn.run(
             app,
