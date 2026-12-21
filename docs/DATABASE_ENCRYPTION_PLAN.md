@@ -153,3 +153,17 @@ The Termux package may rename SQLCipher's SQLite library artifacts to avoid coll
 The 0.7.0 source distribution currently has no PyPI provenance attestation. Its published SHA-256 is `715dca2516237cd0511b0ba1e14ec2091cb32bf7f0b5988b04115b4f908d4b66`. Verify this digest when obtaining the archive, but do not mistake a checksum published by the same package index for independent source provenance. [PyPI 0.7.0 release metadata](https://pypi.org/project/sqlcipher3/0.7.0/)
 
 **No driver is approved by this research.** The Termux CLI and Python binding must be tested separately on the target Android device.
+
+
+### Disposable Termux CLI probe script
+
+The repository now includes `scripts/termux_sqlcipher_probe.sh`. Run it from Termux after installing the native diagnostic prerequisites and SQLCipher package:
+
+```sh
+pkg install sqlcipher openssl python
+bash scripts/termux_sqlcipher_probe.sh
+```
+
+The script reports platform/package/library metadata, creates a disposable encrypted database under a private temporary directory, checks the cipher version, tests wrong-key rejection, verifies standard-library SQLite cannot read the encrypted database, checkpoints WAL, and checks the database/WAL bytes for its synthetic canary. It deletes its temporary directory on exit and does not access the AEGIS database.
+
+This is only a CLI/platform diagnostic. It does **not** prove the Python DB-API extension, AEGIS connection integration, key lifecycle, migration, backups or restore. Save its output with personal paths redacted, and do not treat a CLI pass as production acceptance.
