@@ -1,16 +1,16 @@
 # SQLCipher runtime integration design
 
-**Status:** The SQLCipher connector, provisioning orchestrator, runtime lock and unlock-first single-process launcher are staged. The live shared database boundary still uses standard SQLite; the staged SQLCipher launcher has an explicit disabled guard and is not yet the supported start path.
+**Status:** The production shared database boundary is SQLCipher-only. Key provisioning, explicit plaintext migration, independent-key backup/restore, runtime lock and unlock-first single-process launcher are integrated. The actual Android end-to-end acceptance harness and independent review remain outstanding.
 **Target:** Single-operator Android/Termux runtime, one Uvicorn worker, no unattended startup.
 **Security rule:** No plaintext fallback. Until all release gates pass, AEGIS remains non-sensitive internal prototype only.
 
 ## Current code facts
 
-- `aegis/database.py` imports Python standard-library `sqlite3` and opens the configured database without a key.
-- `aegis/key_manager.py` derives and caches a process-local SQLCipher key, but does not open or verify a database.
+- `aegis/database.py` is SQLCipher-only in production. There is no stdlib SQLite fallback. An explicit fake DB-API driver is injected by `tests/conftest.py` for CI contract tests only; the test backend reports encryption disabled.
+- `aegis/key_manager.py` derives and caches the process-local key, tracks `provisioning`/`active` metadata state, verifies passphrases before database creation, and supports atomic activation after database authentication.
 - `scripts/run_api.sh` now uses `scripts/run_api_locked.py`, which acquires an exclusive database runtime lock, refuses to start when SQLCipher metadata exists, and only then imports the app. This remains the plaintext-prototype launcher.\n- `scripts/run_api_sqlcipher.py` acquires the same lock, performs interactive unlock before importing `aegis.main`, starts one Uvicorn worker without reload, checkpoints WAL on shutdown and clears the process key. It refuses to start while `aegis/database.py` reports encryption disabled.
 - Importing `aegis.main` imports audit, workspace, approvals, retention and other modules before application startup. Therefore an unlock operation added to a FastAPI startup event would be too late to satisfy the requirement that the key be available before any database access or schema initialization.
-- The current test suite expects stdlib SQLite behavior, including `serialize()` and `deserialize()`. Those tests describe the existing plaintext backend and must not be mistaken for SQLCipher acceptance.
+- The existing application tests run against an explicit fake DB-API adapter that wraps stdlib SQLite and simulates only the connection contract. Serialization/deserialization are available only in that test seam; production `aegis/database.py` refuses them and directs operators to SQLCipher-native backup/restore.
 
 ## Required startup order
 
