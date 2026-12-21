@@ -104,8 +104,9 @@ Install the already-built, device-validated wheel into the AEGIS virtual environ
 
 ```bash
 source .venv/bin/activate
-echo "8dbbab4db4ad02c4bac18282e38719b4d8b51667a632509f0372a78e7bfe0b4d  ~/sqlcipher-spike/wheelhouse/sqlcipher3-0.7.0-cp314-cp314-android_24_arm64_v8a.whl" | sha256sum -c -
-python -m pip install --no-deps ~/sqlcipher-spike/wheelhouse/sqlcipher3-0.7.0-cp314-cp314-android_24_arm64_v8a.whl
+WHEEL="$HOME/sqlcipher-spike/wheelhouse/sqlcipher3-0.7.0-cp314-cp314-android_24_arm64_v8a.whl"
+echo "8dbbab4db4ad02c4bac18282e38719b4d8b51667a632509f0372a78e7bfe0b4d  $WHEEL" | sha256sum -c -
+python -m pip install --no-deps "$WHEEL"
 python scripts/sqlcipher_android_acceptance.py
 ```
 
