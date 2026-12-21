@@ -25,7 +25,7 @@ The envelope contains a format marker, KDF salt, keyed passphrase verifier and e
 
 Restore validates the envelope and backup passphrase before opening the encrypted backup. It restores through SQLCipher into a new database protected by the live database key, verifies integrity, foreign keys, required tables and audit-chain continuity, checkpoints and closes it, then atomically promotes it. A hard-linked encrypted pre-restore rollback copy is retained.
 
-The restore command obtains the exclusive runtime lock. The supported API launcher holds that same lock for its lifetime, preventing restore from racing a running API process.
+The restore command obtains the exclusive runtime lock. The supported API launcher holds that same lock for its lifetime, preventing restore from racing a running API process. Disaster recovery is supported when the live database file is missing: existing active/provisioning metadata is reused, or a new live database passphrase and metadata record are created when both the database and metadata are missing. Existing plaintext databases without metadata are never overwritten. If sidecars remain without a main database, restore fails closed.
 
 ### Android acceptance
 
