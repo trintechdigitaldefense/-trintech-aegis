@@ -254,6 +254,7 @@ def restore_backup(backup_path, backup_password, database_path=None, *, driver=N
         os.chmod(target.parent, 0o700)
     except OSError as exc:
         raise SqlCipherBackupError("Could not secure database directory.") from exc
+    target_state = key_manager.metadata_state(target)
     live_pragma = key_manager.sqlcipher_key_pragma()
     encrypted_db, backup_pragma = _read_backup(backup_path, backup_password)
     if encrypted_db.startswith(b"SQLite format 3\\x00"):
@@ -310,6 +311,8 @@ def restore_backup(backup_path, backup_password, database_path=None, *, driver=N
         with connect(target, driver=driver, key_pragma=live_pragma) as verified:
             _validate_database(verified)
             _checkpoint(verified)
+        if target_state == "provisioning":
+            key_manager.mark_metadata_active(target)
         return {
             "restored": True,
             "rollback_file": str(rollback) if rollback else None,
