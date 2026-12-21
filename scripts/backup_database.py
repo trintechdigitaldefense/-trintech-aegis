@@ -2,6 +2,7 @@
 from getpass import getpass
 from aegis.secure_backup import create_backup, BackupError
 from aegis.config import DATABASE
+from aegis.database import DATABASE_ENCRYPTION_ENABLED
 from aegis.key_manager import metadata_path
 
 
