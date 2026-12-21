@@ -15,6 +15,7 @@ def main():
     from aegis.runtime_lock import acquire_runtime_lock
     from aegis.database_provisioning import unlock_interactive
     from aegis.key_manager import clear_key
+    from aegis.sqlcipher_database import connect as cipher_connect
 
     if not DATABASE_ENCRYPTION_ENABLED:
         raise SystemExit(
@@ -39,8 +40,15 @@ def main():
             access_log=False,
         )
     finally:
-        clear_key()
-        lock.close()
+        try:
+            if DATABASE_ENCRYPTION_ENABLED:
+                with cipher_connect(DATABASE) as db:
+                    checkpoint = db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+                    if checkpoint and int(checkpoint[0]) != 0:
+                        raise RuntimeError("SQLCipher WAL checkpoint remained busy during shutdown.")
+        finally:
+            clear_key()
+            lock.close()
 
 
 if __name__ == "__main__":
