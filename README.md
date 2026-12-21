@@ -16,7 +16,7 @@ AEGIS is being built as TrinTech's cloud-hosted operations platform, with Androi
 - Optional allowlisted read-only GitHub visibility for repository metadata, Actions runs and pull requests.
 - Read-only health probe for the TrinTech public homepage; it does not crawl or modify the website.
 - SQLCipher-only live database backend with scrypt-derived process-local key, interactive unlock, keyed metadata verifier and fail-closed provisioning/migration.
-- SQLCipher-native independent-key backup/restore with integrity, foreign-key and audit-chain verification:
+- SQLCipher-native independent-key backup/restore with integrity, foreign-key and audit-chain verification. Stop the API before running either maintenance command:
   - `python scripts/backup_sqlcipher_database.py`
   - `python scripts/restore_sqlcipher_database.py backups/FILE.aegis.enc`
 - Encrypted evidence vault for completed JSON, Markdown, text and PDF artifacts, with provenance labels and SHA-256 integrity checks. Operator-triggered CamGuard 0.7.x and FortifyOne JSON summaries are read-only and never auto-fed to the model.
