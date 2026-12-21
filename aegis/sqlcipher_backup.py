@@ -9,6 +9,7 @@ import hmac
 import os
 import secrets
 import shutil
+import stat
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -33,6 +34,13 @@ class SqlCipherBackupError(RuntimeError):
     """Safe-to-display SQLCipher backup or restore failure."""
 
 
+def _reject_symlink_ancestors(path):
+    candidate = Path(path)
+    for current in (candidate, *candidate.parents):
+        if current.is_symlink():
+            raise SqlCipherBackupError("Backup and database paths must not contain symlinks.")
+
+
 def _key_pragma(raw_key):
     if not isinstance(raw_key, bytes) or len(raw_key) != key_manager.KEY_BYTES:
         raise SqlCipherBackupError("Backup key derivation returned invalid key material.")
@@ -54,8 +62,7 @@ def _validate_password(password):
 
 def _safe_directory(directory):
     directory = Path(directory)
-    if directory.is_symlink():
-        raise SqlCipherBackupError("Backup directory must not be a symlink.")
+    _reject_symlink_ancestors(directory)
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     current = directory
     while current != current.parent:
@@ -121,6 +128,7 @@ def _validate_database(db):
 
 def _write_atomic(path, payload):
     path = Path(path)
+    _reject_symlink_ancestors(path.parent)
     if path.exists() or path.is_symlink():
         raise SqlCipherBackupError("Refusing to overwrite an existing backup file.")
     temporary = _new_temp_path(path.parent, ".aegis-backup-")
@@ -156,8 +164,9 @@ def create_backup(password, database_path=None, backup_dir=None, *, driver=None)
     """Create an independent-key SQLCipher backup without plaintext page files."""
     _validate_password(password)
     source_path = Path(database_path or DATABASE)
-    if source_path.is_symlink() or not source_path.is_file():
-        raise SqlCipherBackupError("The live SQLCipher database is missing or unsafe.")
+    _reject_symlink_ancestors(source_path)
+    if not source_path.is_file() or source_path.stat().st_nlink != 1:
+        raise SqlCipherBackupError("The live SQLCipher database is missing or has unsafe hard links.")
     directory = _safe_directory(backup_dir or BACKUP_DIR)
     salt = secrets.token_bytes(key_manager.SALT_BYTES)
     backup_key = key_manager._derive(password, salt)
@@ -211,9 +220,14 @@ def create_backup(password, database_path=None, backup_dir=None, *, driver=None)
 
 def _read_backup(path, password, directory=None):
     source = Path(path)
-    if source.is_symlink() or not source.is_file():
-        raise SqlCipherBackupError("Backup file is missing or unsafe.")
-    if source.stat().st_size > MAX_BACKUP_BYTES + HEADER_BYTES:
+    _reject_symlink_ancestors(source)
+    try:
+        info = source.lstat()
+    except OSError as exc:
+        raise SqlCipherBackupError("Backup file is missing or unsafe.") from exc
+    if not stat.S_ISREG(info.st_mode):
+        raise SqlCipherBackupError("Backup path must be a regular file.")
+    if info.st_size > MAX_BACKUP_BYTES + HEADER_BYTES:
         raise SqlCipherBackupError("Backup exceeds the 100 MB limit.")
     blob = source.read_bytes()
     if len(blob) <= HEADER_BYTES or not blob.startswith(MAGIC):
@@ -247,8 +261,9 @@ def restore_backup(backup_path, backup_password, database_path=None, *, driver=N
     exists. The caller must stop every AEGIS process before this offline action.
     """
     target = Path(database_path or DATABASE)
-    if target.is_symlink() or target.parent.is_symlink():
-        raise SqlCipherBackupError("Database and parent paths must not be symlinks.")
+    _reject_symlink_ancestors(target)
+    if target.exists() and (not target.is_file() or target.stat().st_nlink != 1):
+        raise SqlCipherBackupError("Existing database must be a regular file without extra hard links.")
     target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     try:
         os.chmod(target.parent, 0o700)
