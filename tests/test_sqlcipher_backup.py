@@ -207,7 +207,7 @@ def test_valid_audit_chain_is_accepted_by_backup_validation(unlocked_database, t
     created = "2026-12-21T00:00:00+00:00"
     event_type = "test"
     details = "{}"
-    payload = "\\0".join(("1", created, event_type, details, previous)).encode()
+    payload = "\0".join(("1", created, event_type, details, previous)).encode()
     digest = hashlib.sha256(payload).hexdigest()
     valid_row = {
         "id": 1,
