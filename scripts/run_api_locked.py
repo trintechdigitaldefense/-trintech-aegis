@@ -16,8 +16,6 @@ def main():
     from aegis.config import DATABASE, HOST, PORT
     from aegis.key_manager import metadata_path
     from aegis.runtime_lock import acquire_runtime_lock
-    from aegis.main import app
-    import uvicorn
 
     if metadata_path(DATABASE).exists():
         raise SystemExit(
@@ -26,6 +24,11 @@ def main():
         )
 
     with acquire_runtime_lock(DATABASE):
+        if metadata_path(DATABASE).exists():
+            raise SystemExit("SQLCipher metadata appeared during startup; refusing plaintext startup.")
+        from aegis.main import app
+        import uvicorn
+
         uvicorn.run(
             app,
             host=HOST,
