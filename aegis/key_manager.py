@@ -95,7 +95,7 @@ def provision_metadata(passphrase, confirmation, database_path=None):
     salt = secrets.token_bytes(SALT_BYTES)
     # Validate that the selected KDF can run before committing metadata.
     _derive(passphrase, salt)
-    payload = (json.dumps(_metadata(database_path, salt), sort_keys=True) + "\\n").encode()
+    payload = (json.dumps(_metadata(database_path, salt), sort_keys=True) + "\n").encode()
     temporary = parent / (".keymeta-" + secrets.token_hex(12) + ".tmp")
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
     if hasattr(os, "O_NOFOLLOW"):
@@ -133,7 +133,9 @@ def provision_metadata(passphrase, confirmation, database_path=None):
 
 def load_metadata(database_path=None):
     path = metadata_path(database_path)
-    if path.is_symlink() or not path.exists():
+    if path.is_symlink():
+        raise KeyManagementError("Database key metadata path must not be a symlink.")
+    if not path.exists():
         raise KeyManagementError(
             "Database key metadata is missing. Refusing to create or open a database."
         )
