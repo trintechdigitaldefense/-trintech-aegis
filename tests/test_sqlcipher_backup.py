@@ -38,6 +38,11 @@ class FakeConnection:
             return Cursor(("ok",))
         if sql == "PRAGMA foreign_key_check":
             return Cursor(many=[])
+        if sql == "PRAGMA table_info(audit_events)":
+            return Cursor(many=[
+                (0, "id"), (1, "created_at"), (2, "event_type"),
+                (3, "details_json"), (4, "prev_hash"), (5, "event_hash"),
+            ])
         if sql.startswith("SELECT name FROM sqlite_master"):
             return Cursor(many=[(name,) for name in sorted(self.tables)])
         if sql.startswith("SELECT id,created_at,event_type,details_json,prev_hash,event_hash"):
