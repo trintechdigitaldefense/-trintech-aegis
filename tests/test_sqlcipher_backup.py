@@ -198,3 +198,44 @@ def test_corrupt_source_audit_chain_blocks_backup(unlocked_database, tmp_path):
             BACKUP_PASSWORD, unlocked_database, tmp_path / "backups", driver=driver
         )
     assert all(connection.closed for connection in driver.connections)
+
+
+def test_valid_audit_chain_is_accepted_by_backup_validation(unlocked_database, tmp_path):
+    import hashlib
+
+    previous = "0" * 64
+    created = "2026-12-21T00:00:00+00:00"
+    event_type = "test"
+    details = "{}"
+    payload = "\\0".join(("1", created, event_type, details, previous)).encode()
+    digest = hashlib.sha256(payload).hexdigest()
+    valid_row = {
+        "id": 1,
+        "created_at": created,
+        "event_type": event_type,
+        "details_json": details,
+        "prev_hash": previous,
+        "event_hash": digest,
+    }
+
+    class ValidAuditConnection(FakeConnection):
+        def execute(self, sql):
+            if sql.startswith("SELECT id,created_at,event_type,details_json,prev_hash,event_hash"):
+                return Cursor(many=[valid_row])
+            return super().execute(sql)
+
+    class ValidAuditDriver(FakeDriver):
+        def connect(self, path, timeout):
+            path = Path(path)
+            path.touch(exist_ok=True)
+            connection = ValidAuditConnection(path, {"audit_events", "tasks"})
+            self.connections.append(connection)
+            return connection
+
+    result = sqlcipher_backup.create_backup(
+        BACKUP_PASSWORD,
+        unlocked_database,
+        tmp_path / "backups",
+        driver=ValidAuditDriver(),
+    )
+    assert result["format"] == "AEGISBK3"
