@@ -110,12 +110,11 @@ def migrate_plaintext_database(database_path, passphrase, confirmation=None, *, 
     for sidecar in _sidecars(path):
         if sidecar.is_symlink():
             raise MigrationError("Database sidecar must not be a symlink.")
-    if not metadata.exists():
-        try:
-            os.chmod(path.parent, 0o700)
-            os.chmod(path, 0o600)
-        except OSError as exc:
-            raise MigrationError("Could not secure plaintext database permissions.") from exc
+    try:
+        os.chmod(path.parent, 0o700)
+        os.chmod(path, 0o600)
+    except OSError as exc:
+        raise MigrationError("Could not secure database permissions before migration.") from exc
     with path.open("rb") as existing:
         header = existing.read(16)
     metadata_exists = metadata.exists()
