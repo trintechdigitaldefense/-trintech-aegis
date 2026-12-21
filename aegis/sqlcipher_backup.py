@@ -1,0 +1,345 @@
+"""SQLCipher-native backup and restore with independent backup keys.
+
+This staged implementation never serializes plaintext database pages. Backup
+files contain an independently keyed SQLCipher database plus a small public
+header carrying the KDF salt and keyed passphrase verifier.
+"""
+import hashlib
+import hmac
+import os
+import secrets
+import shutil
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+from . import key_manager
+from .config import DATABASE, ROOT
+from .sqlcipher_database import connect, SqlCipherDatabaseError
+
+
+MAGIC = b"AEGISBK3"
+HEADER_BYTES = len(MAGIC) + key_manager.SALT_BYTES + 32
+MAX_BACKUP_BYTES = 100 * 1024 * 1024
+BACKUP_DIR = ROOT / "backups"
+_REQUIRED_TABLES = {
+    "audit_events", "approval_requests", "chat_messages", "tasks",
+    "memories", "business_leads", "evidence_records",
+}
+_ZERO_HASH = "0" * 64
+
+
+class SqlCipherBackupError(RuntimeError):
+    """Safe-to-display SQLCipher backup or restore failure."""
+
+
+def _key_pragma(raw_key):
+    if not isinstance(raw_key, bytes) or len(raw_key) != key_manager.KEY_BYTES:
+        raise SqlCipherBackupError("Backup key derivation returned invalid key material.")
+    return "x'" + raw_key.hex() + "'"
+
+
+def _backup_key_check(raw_key):
+    return hmac.new(
+        raw_key, b"AEGIS SQLCipher backup verifier v3", hashlib.sha256
+    ).digest()
+
+
+def _validate_password(password):
+    try:
+        key_manager._validate_passphrase(password)
+    except key_manager.KeyManagementError as exc:
+        raise SqlCipherBackupError(str(exc)) from exc
+
+
+def _safe_directory(directory):
+    directory = Path(directory)
+    if directory.is_symlink():
+        raise SqlCipherBackupError("Backup directory must not be a symlink.")
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if directory.resolve() != directory.absolute().resolve():
+        raise SqlCipherBackupError("Backup directory path failed validation.")
+    try:
+        os.chmod(directory, 0o700)
+    except OSError as exc:
+        raise SqlCipherBackupError("Could not secure backup directory permissions.") from exc
+    return directory
+
+
+def _new_temp_path(directory, prefix):
+    fd, name = tempfile.mkstemp(prefix=prefix, dir=directory)
+    os.close(fd)
+    os.unlink(name)
+    return Path(name)
+
+
+def _checkpoint(db):
+    row = db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+    if row and int(row[0]) != 0:
+        raise SqlCipherBackupError("SQLCipher WAL checkpoint is busy; refusing promotion.")
+
+
+def _verify_audit_chain(db, tables):
+    if "audit_events" not in tables:
+        return
+    rows = db.execute(
+        "SELECT id,created_at,event_type,details_json,prev_hash,event_hash "
+        "FROM audit_events ORDER BY id"
+    ).fetchall()
+    previous = _ZERO_HASH
+    for row in rows:
+        payload = "\\0".join((
+            str(row["id"]), row["created_at"], row["event_type"],
+            row["details_json"], previous,
+        )).encode("utf-8")
+        expected = hashlib.sha256(payload).hexdigest()
+        if row["prev_hash"] != previous or row["event_hash"] != expected:
+            raise SqlCipherBackupError("Database audit hash chain verification failed.")
+        previous = expected
+
+
+def _validate_database(db):
+    result = db.execute("PRAGMA integrity_check").fetchone()
+    if not result or str(result[0]).lower() != "ok":
+        raise SqlCipherBackupError("SQLCipher database integrity check failed.")
+    foreign_key_errors = db.execute("PRAGMA foreign_key_check").fetchall()
+    if foreign_key_errors:
+        raise SqlCipherBackupError("SQLCipher database foreign-key validation failed.")
+    tables = {
+        row[0] for row in db.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        ).fetchall()
+    }
+    if not tables.intersection(_REQUIRED_TABLES):
+        raise SqlCipherBackupError("Backup does not contain an AEGIS application table.")
+    _verify_audit_chain(db, tables)
+    return tables
+
+
+def _write_atomic(path, payload):
+    path = Path(path)
+    if path.exists() or path.is_symlink():
+        raise SqlCipherBackupError("Refusing to overwrite an existing backup file.")
+    temporary = _new_temp_path(path.parent, ".aegis-backup-")
+    try:
+        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as output:
+            output.write(payload)
+            output.flush()
+            os.fsync(output.fileno())
+        os.link(temporary, path, follow_symlinks=False)
+        dir_fd = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
+    except Exception:
+        try:
+            path.unlink()
+        except OSError:
+            pass
+        raise
+    finally:
+        try:
+            temporary.unlink()
+        except OSError:
+            pass
+
+
+def create_backup(password, database_path=None, backup_dir=None, *, driver=None):
+    """Create an independent-key SQLCipher backup without plaintext page files."""
+    _validate_password(password)
+    source_path = Path(database_path or DATABASE)
+    if source_path.is_symlink() or not source_path.is_file():
+        raise SqlCipherBackupError("The live SQLCipher database is missing or unsafe.")
+    directory = _safe_directory(backup_dir or BACKUP_DIR)
+    salt = secrets.token_bytes(key_manager.SALT_BYTES)
+    backup_key = key_manager._derive(password, salt)
+    backup_pragma = _key_pragma(backup_key)
+    temporary_db = _new_temp_path(directory, ".aegis-sqlcipher-db-")
+    source = destination = None
+    try:
+        source = connect(source_path, driver=driver)
+        destination = connect(
+            temporary_db, driver=driver, key_pragma=backup_pragma
+        )
+        source._connection.backup(destination._connection)
+        _validate_database(destination)
+        _checkpoint(destination)
+        destination.close()
+        destination = None
+        source.close()
+        source = None
+        encrypted_db = temporary_db.read_bytes()
+        if not encrypted_db or len(encrypted_db) > MAX_BACKUP_BYTES:
+            raise SqlCipherBackupError("Encrypted database exceeds the 100 MB backup limit.")
+        if encrypted_db.startswith(b"SQLite format 3\\x00"):
+            raise SqlCipherBackupError("Backup destination is not SQLCipher-encrypted.")
+        verifier = _backup_key_check(backup_key)
+        blob = MAGIC + salt + verifier + encrypted_db
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        target = directory / (
+            "aegis-" + stamp + "-" + secrets.token_hex(4) + ".aegis.enc"
+        )
+        _write_atomic(target, blob)
+        return {
+            "file": str(target.relative_to(ROOT)) if target.is_relative_to(ROOT) else str(target),
+            "size_bytes": len(blob),
+            "format": "AEGISBK3",
+        }
+    except (SqlCipherDatabaseError, key_manager.KeyManagementError) as exc:
+        raise SqlCipherBackupError("SQLCipher backup could not be created safely.") from exc
+    finally:
+        if destination is not None:
+            destination.close()
+        if source is not None:
+            source.close()
+        for suffix in ("", "-wal", "-shm", "-journal"):
+            candidate = Path(str(temporary_db) + suffix)
+            try:
+                candidate.unlink()
+            except FileNotFoundError:
+                pass
+        backup_key = None
+
+
+def _read_backup(path, password, directory=None):
+    source = Path(path)
+    if source.is_symlink() or not source.is_file():
+        raise SqlCipherBackupError("Backup file is missing or unsafe.")
+    if source.stat().st_size > MAX_BACKUP_BYTES + HEADER_BYTES:
+        raise SqlCipherBackupError("Backup exceeds the 100 MB limit.")
+    blob = source.read_bytes()
+    if len(blob) <= HEADER_BYTES or not blob.startswith(MAGIC):
+        raise SqlCipherBackupError("Invalid or unsupported SQLCipher backup file.")
+    offset = len(MAGIC)
+    salt = blob[offset:offset + key_manager.SALT_BYTES]
+    verifier = blob[offset + key_manager.SALT_BYTES:HEADER_BYTES]
+    encrypted_db = blob[HEADER_BYTES:]
+    _validate_password(password)
+    backup_key = key_manager._derive(password, salt)
+    if not hmac.compare_digest(verifier, _backup_key_check(backup_key)):
+        raise SqlCipherBackupError("Backup passphrase is incorrect or backup metadata was altered.")
+    return encrypted_db, _key_pragma(backup_key)
+
+
+def _remove_sidecars(path):
+    for suffix in ("-wal", "-shm", "-journal"):
+        candidate = Path(str(path) + suffix)
+        if candidate.is_symlink():
+            raise SqlCipherBackupError("Database sidecar must not be a symlink.")
+        try:
+            candidate.unlink()
+        except FileNotFoundError:
+            pass
+
+
+def restore_backup(backup_path, backup_password, database_path=None, *, driver=None):
+    """Restore into a fresh live-key database, then atomically promote it.
+
+    A hard-linked encrypted rollback copy is retained when a previous database
+    exists. The caller must stop every AEGIS process before this offline action.
+    """
+    target = Path(database_path or DATABASE)
+    if target.is_symlink() or target.parent.is_symlink():
+        raise SqlCipherBackupError("Database and parent paths must not be symlinks.")
+    target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        os.chmod(target.parent, 0o700)
+    except OSError as exc:
+        raise SqlCipherBackupError("Could not secure database directory.") from exc
+    live_pragma = key_manager.sqlcipher_key_pragma()
+    encrypted_db, backup_pragma = _read_backup(backup_path, backup_password)
+    if encrypted_db.startswith(b"SQLite format 3\\x00"):
+        raise SqlCipherBackupError("Backup contains a plaintext SQLite database.")
+
+    backup_temp = _new_temp_path(target.parent, ".aegis-backup-source-")
+    restored_temp = _new_temp_path(target.parent, ".aegis-restore-target-")
+    source = destination = current = None
+    rollback = None
+    promoted = False
+    try:
+        fd = os.open(backup_temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as output:
+            output.write(encrypted_db)
+            output.flush()
+            os.fsync(output.fileno())
+
+        source = connect(backup_temp, driver=driver, key_pragma=backup_pragma)
+        _validate_database(source)
+        destination = connect(restored_temp, driver=driver, key_pragma=live_pragma)
+        source._connection.backup(destination._connection)
+        _validate_database(destination)
+        _checkpoint(destination)
+        destination.close()
+        destination = None
+        source.close()
+        source = None
+
+        if target.exists():
+            current = connect(target, driver=driver, key_pragma=live_pragma)
+            _validate_database(current)
+            _checkpoint(current)
+            current.close()
+            current = None
+            rollback = target.with_name(
+                target.name + ".pre-restore-" + secrets.token_hex(6)
+            )
+            try:
+                os.link(target, rollback, follow_symlinks=False)
+            except OSError:
+                shutil.copyfile(target, rollback)
+                os.chmod(rollback, 0o600)
+            _remove_sidecars(target)
+
+        os.replace(restored_temp, target)
+        os.chmod(target, 0o600)
+        dir_fd = os.open(target.parent, os.O_RDONLY)
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
+        promoted = True
+
+        with connect(target, driver=driver, key_pragma=live_pragma) as verified:
+            _validate_database(verified)
+            _checkpoint(verified)
+        return {
+            "restored": True,
+            "rollback_file": str(rollback) if rollback else None,
+            "database": str(target),
+        }
+    except Exception as exc:
+        if current is not None:
+            current.close()
+        if destination is not None:
+            destination.close()
+        if source is not None:
+            source.close()
+        if promoted:
+            try:
+                _remove_sidecars(target)
+                if rollback and rollback.exists():
+                    os.replace(rollback, target)
+                else:
+                    target.unlink()
+                dir_fd = os.open(target.parent, os.O_RDONLY)
+                try:
+                    os.fsync(dir_fd)
+                finally:
+                    os.close(dir_fd)
+            except OSError as rollback_exc:
+                raise SqlCipherBackupError(
+                    "Restore verification failed and automatic rollback also failed; preserve the rollback file."
+                ) from rollback_exc
+        if isinstance(exc, (SqlCipherBackupError, key_manager.KeyManagementError)):
+            raise
+        raise SqlCipherBackupError("SQLCipher restore failed; the original database was preserved.") from exc
+    finally:
+        for path in (backup_temp, restored_temp):
+            for suffix in ("", "-wal", "-shm", "-journal"):
+                candidate = Path(str(path) + suffix)
+                try:
+                    candidate.unlink()
+                except FileNotFoundError:
+                    pass
