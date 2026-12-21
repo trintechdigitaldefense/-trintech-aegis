@@ -49,8 +49,8 @@ def main():
             database_provisioning.provision_or_unlock(live_pass, live_pass, live_db)
             with connect(live_db) as db:
                 db.execute("PRAGMA wal_autocheckpoint=0")
-                db.execute("CREATE TABLE acceptance(value TEXT NOT NULL)")
-                db.execute("INSERT INTO acceptance(value) VALUES(?)", (CANARY.decode(),))
+                db.execute("CREATE TABLE tasks(value TEXT NOT NULL)")
+                db.execute("INSERT INTO tasks(value) VALUES(?)", (CANARY.decode(),))
                 db.commit()
                 assert db.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"
                 cipher_version = db.execute("PRAGMA cipher_version").fetchone()[0]
@@ -74,7 +74,7 @@ def main():
 
             key_manager.unlock(live_pass, live_db)
             with connect(live_db) as db:
-                assert db.execute("SELECT value FROM acceptance").fetchone()[0] == CANARY.decode()
+                assert db.execute("SELECT value FROM tasks").fetchone()[0] == CANARY.decode()
                 assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
             assert live_db.read_bytes()[:16] != b"SQLite format 3\x00"
             assert _stdlib_rejects(live_db), "stdlib SQLite unexpectedly read the live encrypted database"
@@ -113,7 +113,7 @@ def main():
 
             with connect(backup_db, key_pragma=backup_pragma) as verified_backup:
                 assert verified_backup.execute(
-                    "SELECT value FROM acceptance"
+                    "SELECT value FROM tasks"
                 ).fetchone()[0] == CANARY.decode()
                 assert verified_backup.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
 
@@ -127,7 +127,7 @@ def main():
             assert key_manager.metadata_state(third_db) == "active"
             with connect(third_db) as restored:
                 assert restored.execute(
-                    "SELECT value FROM acceptance"
+                    "SELECT value FROM tasks"
                 ).fetchone()[0] == CANARY.decode()
                 assert restored.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
             assert CANARY not in third_db.read_bytes()
