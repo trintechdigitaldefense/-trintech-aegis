@@ -54,7 +54,7 @@ def test_sqlcipher_key_is_first_statement_and_cipher_is_verified(tmp_path):
     wrapped = cipher_db.connect(path, driver=driver, key_pragma=KEY)
 
     assert raw.calls[:2] == ["PRAGMA key = " + KEY, "PRAGMA cipher_version"]
-    assert raw.calls[2:] == ["SELECT count(*) FROM sqlite_master"]
+    assert raw.calls[2] == "SELECT count(*) FROM sqlite_master"
     assert raw.calls[3:] == [
         "PRAGMA journal_mode=WAL",
         "PRAGMA foreign_keys=ON",
