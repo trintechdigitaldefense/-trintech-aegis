@@ -10,7 +10,7 @@
 
 ### SQLCipher-native backup
 
-`aegis/sqlcipher_backup.py` implements the independent-key `AEGISBK3` format:
+The supported backup CLI obtains the exclusive runtime lock, so it cannot race a running API, migration or restore. `aegis/sqlcipher_backup.py` implements the independent-key `AEGISBK3` format:
 
 1. Derive an independent backup key from a separately prompted passphrase and random scrypt salt.
 2. Open the live database with its live key.
