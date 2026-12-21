@@ -114,3 +114,21 @@ A fresh package review identified `sqlcipher3` as a viable candidate for a contr
 **Decision:** Do not add `sqlcipher3` to runtime requirements yet. The candidate needs a pinned-version review, source/build provenance review, ABI inspection, and a disposable Termux build/runtime test. No Android test was performed and no device was modified.
 
 The first integration test must verify `PRAGMA cipher_version`, encrypted file header/page behavior, failure to open the encrypted file with stdlib SQLite, wrong-key rejection, WAL/checkpoint/restart, backup/restore through the shared driver, and absence of plaintext temporary artifacts. The driver must be selected explicitly and the application must fail closed if the encrypted backend cannot be loaded. No plaintext fallback is permitted.
+
+
+## Termux native SQLCipher availability checkpoint (2026-12-20)
+
+A further review found that Termux maintains a native `sqlcipher` package. The Termux package issue history records the package being added to the repository, and a 2026 package-conflict report shows an installed Termux `sqlcipher` package at version 4.12.0. The packaging conflict was subsequently addressed in Termux package maintenance. Sources: https://github.com/termux/termux-packages/issues/5096 and https://github.com/termux/termux-packages/issues/27877
+
+This improves the feasibility of a native Termux build, but it does **not** prove that the Python `sqlcipher3` extension can safely link against the installed Termux library. The `sqlcipher3` upstream documentation notes that SQLCipher 4.7+ changed its build model and does not provide the conventional `libsqlcipher` shared-library arrangement expected by older build instructions. Source: https://pypi.org/project/sqlcipher3/
+
+### Revised disposable Termux spike
+
+1. On a disposable Termux environment, inspect `pkg show sqlcipher`, installed package version, package file list, headers, library names and symlink targets. Do not assume the CLI executable alone is enough.
+2. Run the Termux SQLCipher CLI against a disposable database and record `PRAGMA cipher_version`. Verify that ordinary SQLite cannot read its schema and that an incorrect key fails.
+3. Inspect the installed package's headers, symbols, compile options and crypto provider. Record the exact package version and ABI.
+4. Separately attempt a pinned Python DB-API binding build. Determine whether it can use the packaged native library or must build its own bundled SQLCipher sources. Do not mix the two libraries or assume ABI compatibility.
+5. Run the full Python binding proof: correct/wrong key, stdlib SQLite rejection, encrypted main database and WAL, checkpoint/restart, backup/restore and absence of plaintext temporary artifacts.
+6. If the Python binding cannot be built and verified reproducibly, do not force a fragile link. Evaluate a small, narrowly scoped native bridge or a separately maintained Termux package build, with independent review.
+
+**Status remains unchanged:** no Termux device test has been performed, no Python SQLCipher driver has been selected, no runtime dependency has been added, and live AEGIS data remains unencrypted. This checkpoint is research only.
