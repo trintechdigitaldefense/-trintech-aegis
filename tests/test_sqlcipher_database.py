@@ -1,0 +1,123 @@
+import pytest
+
+from aegis import sqlcipher_database as cipher_db
+
+
+KEY = "x'" + ("ab" * 32) + "'"
+
+
+class FakeCursor:
+    def __init__(self, row):
+        self.row = row
+
+    def fetchone(self):
+        return self.row
+
+
+class FakeConnection:
+    def __init__(self, cipher_version=("4.22.0",), fail_on=None):
+        self.calls = []
+        self.closed = False
+        self.cipher_version = cipher_version
+        self.fail_on = fail_on
+        self.row_factory = None
+
+    def execute(self, sql):
+        self.calls.append(sql)
+        if sql == self.fail_on:
+            raise RuntimeError("simulated SQLCipher failure")
+        if sql == "PRAGMA cipher_version":
+            return FakeCursor(self.cipher_version)
+        return FakeCursor((0,))
+
+    def close(self):
+        self.closed = True
+
+
+class FakeDriver:
+    Row = object
+
+    def __init__(self, connection):
+        self.connection = connection
+        self.opened = []
+
+    def connect(self, path, timeout):
+        self.opened.append((path, timeout))
+        return self.connection
+
+
+def test_sqlcipher_key_is_first_statement_and_cipher_is_verified(tmp_path):
+    raw = FakeConnection()
+    driver = FakeDriver(raw)
+    path = tmp_path / "db" / "aegis.sqlite3"
+
+    wrapped = cipher_db.connect(path, driver=driver, key_pragma=KEY)
+
+    assert raw.calls[:2] == ["PRAGMA key = " + KEY, "PRAGMA cipher_version"]
+    assert raw.calls[2:] == [
+        "PRAGMA journal_mode=WAL",
+        "PRAGMA foreign_keys=ON",
+        "PRAGMA busy_timeout=30000",
+    ]
+    assert driver.opened == [(str(path), 30)]
+    assert path.stat().st_mode & 0o777 == 0o600
+    assert path.parent.stat().st_mode & 0o777 == 0o700
+    wrapped.close()
+    assert raw.closed
+
+
+def test_missing_cipher_version_fails_closed_and_closes_connection(tmp_path):
+    raw = FakeConnection(cipher_version=(None,))
+    with pytest.raises(cipher_db.SqlCipherDatabaseError, match="does not expose SQLCipher"):
+        cipher_db.connect(tmp_path / "aegis.sqlite3", driver=FakeDriver(raw), key_pragma=KEY)
+    assert raw.calls[:2] == ["PRAGMA key = " + KEY, "PRAGMA cipher_version"]
+    assert raw.closed
+
+
+def test_key_authentication_error_closes_connection_without_pragmas(tmp_path):
+    raw = FakeConnection(fail_on="PRAGMA cipher_version")
+    with pytest.raises(RuntimeError, match="simulated"):
+        cipher_db.connect(tmp_path / "aegis.sqlite3", driver=FakeDriver(raw), key_pragma=KEY)
+    assert raw.calls == ["PRAGMA key = " + KEY, "PRAGMA cipher_version"]
+    assert raw.closed
+
+
+def test_invalid_key_material_is_rejected_before_open(tmp_path):
+    driver = FakeDriver(FakeConnection())
+    with pytest.raises(cipher_db.SqlCipherDatabaseError, match="malformed"):
+        cipher_db.connect(tmp_path / "aegis.sqlite3", driver=driver, key_pragma="not-a-key")
+    assert driver.opened == []
+
+
+def test_unlocked_key_provider_is_required(tmp_path):
+    driver = FakeDriver(FakeConnection())
+    with pytest.raises(RuntimeError, match="locked"):
+        cipher_db.connect(
+            tmp_path / "aegis.sqlite3",
+            driver=driver,
+            key_provider=lambda: (_ for _ in ()).throw(RuntimeError("locked")),
+        )
+    assert driver.opened == []
+
+
+def test_symlink_database_path_is_rejected(tmp_path):
+    real = tmp_path / "real.sqlite3"
+    real.touch()
+    link = tmp_path / "linked.sqlite3"
+    try:
+        link.symlink_to(real)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symlinks unavailable")
+    driver = FakeDriver(FakeConnection())
+    with pytest.raises(cipher_db.SqlCipherDatabaseError, match="symbolic link"):
+        cipher_db.connect(link, driver=driver, key_pragma=KEY)
+    assert driver.opened == []
+
+
+def test_memory_connection_uses_same_key_and_cipher_gate():
+    raw = FakeConnection()
+    wrapped = cipher_db.connect(":memory:", driver=FakeDriver(raw), key_pragma=KEY)
+    assert raw.calls[:2] == ["PRAGMA key = " + KEY, "PRAGMA cipher_version"]
+    assert "PRAGMA journal_mode=WAL" not in raw.calls
+    wrapped.close()
+    assert raw.closed
