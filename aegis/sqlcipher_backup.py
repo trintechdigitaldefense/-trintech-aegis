@@ -255,6 +255,13 @@ def restore_backup(backup_path, backup_password, database_path=None, *, driver=N
     except OSError as exc:
         raise SqlCipherBackupError("Could not secure database directory.") from exc
     target_state = key_manager.metadata_state(target)
+    if not target.exists():
+        for suffix in ("-wal", "-shm", "-journal"):
+            sidecar = Path(str(target) + suffix)
+            if sidecar.exists() or sidecar.is_symlink():
+                raise SqlCipherBackupError(
+                    "Database sidecars exist without the main database; refusing unsafe restore."
+                )
     live_pragma = key_manager.sqlcipher_key_pragma()
     encrypted_db, backup_pragma = _read_backup(backup_path, backup_password)
     if encrypted_db.startswith(b"SQLite format 3\\x00"):
@@ -343,6 +350,11 @@ def restore_backup(backup_path, backup_password, database_path=None, *, driver=N
                 raise SqlCipherBackupError(
                     "Restore verification failed and automatic rollback also failed; preserve the rollback file."
                 ) from rollback_exc
+        elif rollback and rollback.exists():
+            try:
+                rollback.unlink()
+            except OSError:
+                pass
         if isinstance(exc, (SqlCipherBackupError, key_manager.KeyManagementError)):
             raise
         raise SqlCipherBackupError("SQLCipher restore failed; the original database was preserved.") from exc
