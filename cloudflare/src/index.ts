@@ -89,6 +89,7 @@ function containsSensitiveMaterial(value: string): boolean {
     /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(value) ||
     /\b(?:\+?\d[\d ()-]{7,}\d)\b/.test(value) ||
     /\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b/.test(value) ||
+    /(?:^|[^0-9a-f])(?:(?:fc|fd)[0-9a-f]{2}|fe[89ab][0-9a-f])(?::[0-9a-f]{0,4}){1,7}(?:\/\d{1,3})?(?=$|[^0-9a-f])/i.test(value) ||
     /\b(?:password|passwd|secret|api[_-]?key|access[_-]?token)\s*[:=]\s*["']?[^ "'\n]{6,}/i.test(value) ||
     /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/.test(value)
   );
