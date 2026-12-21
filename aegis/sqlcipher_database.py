@@ -13,6 +13,13 @@ class SqlCipherDatabaseError(RuntimeError):
     """SQLCipher connection could not be safely initialized."""
 
 
+_CIPHER_VERIFIED = False
+
+
+def cipher_runtime_verified():
+    return _CIPHER_VERIFIED
+
+
 _KEY_RE = re.compile(r"^x'[0-9a-f]{64}'$")
 
 
@@ -24,6 +31,37 @@ class ClosingConnection:
 
     def __getattr__(self, name):
         return getattr(self._connection, name)
+
+    def _call(self, name, *args, **kwargs):
+        try:
+            return getattr(self._connection, name)(*args, **kwargs)
+        except Exception as exc:
+            raise SqlCipherDatabaseError("SQLCipher database operation failed.") from exc
+
+    def execute(self, *args, **kwargs):
+        return self._call("execute", *args, **kwargs)
+
+    def executemany(self, *args, **kwargs):
+        return self._call("executemany", *args, **kwargs)
+
+    def executescript(self, *args, **kwargs):
+        return self._call("executescript", *args, **kwargs)
+
+    def commit(self):
+        return self._call("commit")
+
+    def rollback(self):
+        return self._call("rollback")
+
+    def backup(self, destination, *args, **kwargs):
+        raw_destination = getattr(destination, "_connection", destination)
+        return self._call("backup", raw_destination, *args, **kwargs)
+
+    def serialize(self, *args, **kwargs):
+        return self._call("serialize", *args, **kwargs)
+
+    def deserialize(self, *args, **kwargs):
+        return self._call("deserialize", *args, **kwargs)
 
     def __enter__(self):
         return self
@@ -116,6 +154,8 @@ def connect(path=None, *, driver=None, key_pragma=None, key_provider=None):
         db.execute("PRAGMA busy_timeout=30000")
         if hasattr(selected_driver, "Row"):
             db.row_factory = selected_driver.Row
+        global _CIPHER_VERIFIED
+        _CIPHER_VERIFIED = True
         return ClosingConnection(db)
     except Exception:
         try:
