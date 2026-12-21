@@ -89,9 +89,16 @@ def _checkpoint(db):
         raise SqlCipherBackupError("SQLCipher WAL checkpoint is busy; refusing promotion.")
 
 
-def _verify_audit_chain(db, tables):
+def _verify_audit_chain(db, tables, *, allow_legacy=False):
     if "audit_events" not in tables:
         return
+    columns = {
+        row[1] for row in db.execute("PRAGMA table_info(audit_events)").fetchall()
+    }
+    if not {"prev_hash", "event_hash"} <= columns:
+        if allow_legacy:
+            return
+        raise SqlCipherBackupError("Audit hash-chain schema is not initialized.")
     rows = db.execute(
         "SELECT id,created_at,event_type,details_json,prev_hash,event_hash "
         "FROM audit_events ORDER BY id"
@@ -108,7 +115,7 @@ def _verify_audit_chain(db, tables):
         previous = expected
 
 
-def _validate_database(db):
+def _validate_database(db, *, allow_legacy_audit=False):
     result = db.execute("PRAGMA integrity_check").fetchone()
     if not result or str(result[0]).lower() != "ok":
         raise SqlCipherBackupError("SQLCipher database integrity check failed.")
@@ -122,7 +129,7 @@ def _validate_database(db):
     }
     if not tables.intersection(_REQUIRED_TABLES):
         raise SqlCipherBackupError("Backup does not contain an AEGIS application table.")
-    _verify_audit_chain(db, tables)
+    _verify_audit_chain(db, tables, allow_legacy=allow_legacy_audit)
     return tables
 
 
