@@ -139,6 +139,13 @@ def migrate_plaintext_database(database_path, passphrase, confirmation=None, *, 
                     _verify_encrypted_or_fail(path, driver)
                 except MigrationError:
                     if state == "provisioning" and rollback.exists():
+                        if rollback.is_symlink() or not rollback.is_file():
+                            raise MigrationError("Migration rollback artifact is unsafe.")
+                        with rollback.open("rb") as rollback_file:
+                            rollback_header = rollback_file.read(16)
+                        if rollback_header != SQLITE_HEADER:
+                            raise MigrationError("Migration rollback artifact is not plaintext SQLite.")
+                        _checkpoint_plaintext(rollback)
                         os.replace(rollback, path)
                     raise
                 if rollback.exists():
