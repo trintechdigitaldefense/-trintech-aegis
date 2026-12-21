@@ -5,6 +5,7 @@ from getpass import getpass
 from aegis import key_manager
 from aegis.config import DATABASE
 from aegis.sqlcipher_backup import create_backup, SqlCipherBackupError
+from aegis.audit import verify_chain
 from aegis.runtime_lock import acquire_runtime_lock, RuntimeLockError
 
 
@@ -26,6 +27,9 @@ def main():
                 raise SystemExit("AEGIS database key metadata is not active.")
             live_passphrase = getpass("Unlock live AEGIS database: ")
             key_manager.unlock(live_passphrase, DATABASE)
+            audit_status = verify_chain()
+            if not audit_status.get("verified"):
+                raise SystemExit("AEGIS audit hash chain failed verification; backup was not created.")
             first = getpass("New independent AEGIS backup passphrase: ")
             second = getpass("Confirm backup passphrase: ")
             if first != second:
