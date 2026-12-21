@@ -32,6 +32,7 @@ def test_backup_and_restore_scripts_compile():
         "backup_database.py", "restore_database.py", "doctor.py",
         "backup_sqlcipher_database.py", "restore_sqlcipher_database.py",
         "sqlcipher_android_acceptance.py", "run_api_locked.py", "run_api_sqlcipher.py",
+        "migrate_plaintext_database.py",
     ):
         source=(root/"scripts"/name).read_text(encoding="utf-8")
         compile(source,str(root/"scripts"/name),"exec")
