@@ -117,3 +117,11 @@ def test_context_managed_connection_is_closed_after_block(tmp_path):
         db.execute("SELECT 1")
     with database.connect(db_path) as reopened:
         assert reopened.execute("SELECT value FROM sample").fetchone()[0] == "saved"
+
+
+def test_fake_database_backend_cannot_be_enabled_outside_pytest(monkeypatch):
+    import sys
+
+    monkeypatch.delitem(sys.modules, "pytest", raising=False)
+    with pytest.raises(RuntimeError, match="only inside pytest"):
+        database.configure_test_backend(object(), "x'" + ("ab" * 32) + "'")
