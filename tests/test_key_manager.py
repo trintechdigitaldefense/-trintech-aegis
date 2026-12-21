@@ -67,6 +67,8 @@ def test_wrong_passphrase_derives_different_key(tmp_path):
     expected = key_manager._derive(PASSPHRASE, salt)
     actual = key_manager._derive("Different-test-passphrase-2026!", salt)
     assert actual != expected
+    key_manager.unlock(PASSPHRASE, database)
+    assert key_manager.is_unlocked()
     with pytest.raises(key_manager.KeyManagementError, match="incorrect"):
         key_manager.unlock("Different-test-passphrase-2026!", database)
     assert not key_manager.is_unlocked()
