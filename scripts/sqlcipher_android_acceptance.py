@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Run real SQLCipher acceptance against the installed driver on Android/Termux.
+"""Run real SQLCipher database, backup and restore acceptance on Android/Termux.
 
-Run from the repository root after installing the pinned sqlcipher3 wheel in
-the active virtual environment. This uses only a disposable temporary database.
+All files are created under a disposable temporary directory. This does not
+open, migrate, or modify the configured AEGIS database.
 """
 import getpass
 import os
@@ -10,27 +10,44 @@ import sqlite3
 import tempfile
 from pathlib import Path
 
-from aegis import database_provisioning, key_manager
-from aegis.sqlcipher_database import connect
+from aegis import database_provisioning, key_manager, sqlcipher_backup
+from aegis.sqlcipher_database import connect, SqlCipherDatabaseError
 
 
 CANARY = b"AEGIS_SQLCIPHER_ANDROID_ACCEPTANCE_CANARY_2026"
 
 
+def _stdlib_rejects(path):
+    legacy = None
+    try:
+        legacy = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        legacy.execute("SELECT count(*) FROM sqlite_master").fetchone()
+    except sqlite3.DatabaseError:
+        return True
+    finally:
+        if legacy is not None:
+            legacy.close()
+    return False
+
+
 def main():
     if not os.isatty(0) or not os.isatty(1):
         raise SystemExit("Run this acceptance script from an interactive terminal.")
-    first = getpass.getpass("Temporary SQLCipher acceptance passphrase: ")
-    if len(first) < 16:
-        raise SystemExit("Use at least 16 characters for the temporary test passphrase.")
+    live_pass = getpass.getpass("Temporary live-database test passphrase: ")
+    backup_pass = getpass.getpass("Independent temporary backup passphrase: ")
+    third_pass = getpass.getpass("Third-database restore test passphrase: ")
+    if min(len(live_pass), len(backup_pass), len(third_pass)) < 16:
+        raise SystemExit("All temporary test passphrases must contain at least 16 characters.")
 
     with tempfile.TemporaryDirectory(prefix="aegis-sqlcipher-acceptance-") as temp:
-        database = Path(temp) / "acceptance.sqlite3"
+        root = Path(temp)
+        live_db = root / "live.sqlite3"
+        backup_dir = root / "backups"
+        backup_db = root / "extracted-backup.sqlite3"
+        third_db = root / "restored-third-key.sqlite3"
         try:
-            database_provisioning.provision_or_unlock(
-                first, first, database
-            )
-            with connect(database) as db:
+            database_provisioning.provision_or_unlock(live_pass, live_pass, live_db)
+            with connect(live_db) as db:
                 db.execute("PRAGMA wal_autocheckpoint=0")
                 db.execute("CREATE TABLE acceptance(value TEXT NOT NULL)")
                 db.execute("INSERT INTO acceptance(value) VALUES(?)", (CANARY.decode(),))
@@ -38,60 +55,94 @@ def main():
                 assert db.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"
                 cipher_version = db.execute("PRAGMA cipher_version").fetchone()[0]
                 assert cipher_version, "SQLCipher cipher_version is unavailable"
-                for candidate in (
-                    database,
-                    Path(str(database) + "-wal"),
-                    Path(str(database) + "-shm"),
-                ):
+                for candidate in (live_db, Path(str(live_db) + "-wal"), Path(str(live_db) + "-shm")):
                     if candidate.exists():
-                        payload = candidate.read_bytes()
-                        assert CANARY not in payload, f"Plaintext canary found in {candidate.name}"
-                assert Path(str(database) + "-wal").exists(), "WAL file was not created"
+                        assert CANARY not in candidate.read_bytes(), (
+                            f"Plaintext canary found in {candidate.name}"
+                        )
+                assert Path(str(live_db) + "-wal").exists(), "WAL file was not created"
 
+            live_pragma = key_manager.sqlcipher_key_pragma()
             key_manager.clear_key()
             try:
-                key_manager.unlock("deliberately-wrong-test-passphrase", database)
+                key_manager.unlock("deliberately-wrong-test-passphrase", live_db)
             except key_manager.KeyManagementError:
                 pass
             else:
-                raise AssertionError("Wrong passphrase was accepted.")
+                raise AssertionError("Wrong live-database passphrase was accepted.")
             assert not key_manager.is_unlocked()
 
-            key_manager.unlock(first, database)
-            with connect(database) as db:
-                row = db.execute("SELECT value FROM acceptance").fetchone()
-                assert row[0] == CANARY.decode()
+            key_manager.unlock(live_pass, live_db)
+            with connect(live_db) as db:
+                assert db.execute("SELECT value FROM acceptance").fetchone()[0] == CANARY.decode()
                 assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+            assert live_db.read_bytes()[:16] != b"SQLite format 3\x00"
+            assert _stdlib_rejects(live_db), "stdlib SQLite unexpectedly read the live encrypted database"
 
-            for candidate in (
-                database,
-                Path(str(database) + "-wal"),
-                Path(str(database) + "-shm"),
-            ):
-                if candidate.exists():
-                    payload = candidate.read_bytes()
-                    assert CANARY not in payload, f"Plaintext canary found in {candidate.name}"
-            assert database.read_bytes()[:16] != b"SQLite format 3\x00"
+            backup_result = sqlcipher_backup.create_backup(
+                backup_pass, live_db, backup_dir
+            )
+            backup_file = backup_dir / Path(backup_result["file"]).name
+            blob = backup_file.read_bytes()
+            assert blob.startswith(sqlcipher_backup.MAGIC)
+            assert CANARY not in blob, "Plaintext canary found in backup envelope"
+            encrypted_backup, backup_pragma = sqlcipher_backup._read_backup(
+                backup_file, backup_pass
+            )
+            backup_db.write_bytes(encrypted_backup)
+            assert backup_db.read_bytes()[:16] != b"SQLite format 3\x00"
+            assert CANARY not in backup_db.read_bytes()
+            assert _stdlib_rejects(backup_db), "stdlib SQLite unexpectedly read the encrypted backup DB"
 
-            stdlib_rejected = False
-            legacy = None
             try:
-                legacy = sqlite3.connect(f"file:{database}?mode=ro", uri=True)
-                legacy.execute("SELECT count(*) FROM sqlite_master").fetchone()
-            except sqlite3.DatabaseError:
-                stdlib_rejected = True
-            finally:
-                if legacy is not None:
-                    legacy.close()
-            assert stdlib_rejected, "stdlib sqlite3 unexpectedly read the encrypted database"
+                sqlcipher_backup._read_backup(
+                    backup_file, "deliberately-wrong-backup-passphrase"
+                )
+            except sqlcipher_backup.SqlCipherBackupError:
+                pass
+            else:
+                raise AssertionError("Wrong backup passphrase was accepted.")
 
-            print("SQLCipher Android driver acceptance: PASSED")
+            try:
+                with connect(backup_db, key_pragma=live_pragma) as wrong_key:
+                    wrong_key.execute("SELECT count(*) FROM sqlite_master").fetchone()
+            except Exception:
+                pass
+            else:
+                raise AssertionError("Live database key unexpectedly opened backup database.")
+
+            with connect(backup_db, key_pragma=backup_pragma) as verified_backup:
+                assert verified_backup.execute(
+                    "SELECT value FROM acceptance"
+                ).fetchone()[0] == CANARY.decode()
+                assert verified_backup.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+
+            key_manager.clear_key()
+            key_manager.provision_metadata(third_pass, third_pass, third_db)
+            key_manager.unlock(third_pass, third_db)
+            restore_result = sqlcipher_backup.restore_backup(
+                backup_file, backup_pass, third_db
+            )
+            assert restore_result["restored"] is True
+            assert key_manager.metadata_state(third_db) == "active"
+            with connect(third_db) as restored:
+                assert restored.execute(
+                    "SELECT value FROM acceptance"
+                ).fetchone()[0] == CANARY.decode()
+                assert restored.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+            assert CANARY not in third_db.read_bytes()
+            assert _stdlib_rejects(third_db)
+
+            print("SQLCipher Android database/backup/restore acceptance: PASSED")
             print("Cipher:", cipher_version)
-            print("Checks: key verifier, encrypted open, restart-style reopen, integrity,")
-            print("        main/WAL/SHM canary absence, non-SQLite header, stdlib rejection")
+            print("Checks: provisioning, wrong-key rejection, WAL/main-file encryption,")
+            print("        independent backup key, wrong-backup-key rejection, stdlib rejection,")
+            print("        restore into a third database with a third independent key, integrity.")
         finally:
             key_manager.clear_key()
-            first = None
+            live_pass = None
+            backup_pass = None
+            third_pass = None
 
 
 if __name__ == "__main__":
