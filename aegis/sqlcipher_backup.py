@@ -324,14 +324,13 @@ def restore_backup(backup_path, backup_password, database_path=None, *, driver=N
             _remove_sidecars(target)
 
         os.replace(restored_temp, target)
+        promoted = True
         os.chmod(target, 0o600)
         dir_fd = os.open(target.parent, os.O_RDONLY)
         try:
             os.fsync(dir_fd)
         finally:
             os.close(dir_fd)
-        promoted = True
-
         with connect(target, driver=driver, key_pragma=live_pragma) as verified:
             _validate_database(verified)
             _checkpoint(verified)
