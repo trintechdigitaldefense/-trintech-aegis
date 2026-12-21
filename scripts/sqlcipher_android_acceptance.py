@@ -35,6 +35,16 @@ def main():
                 db.execute("CREATE TABLE acceptance(value TEXT NOT NULL)")
                 db.execute("INSERT INTO acceptance(value) VALUES(?)", (CANARY.decode(),))
                 db.commit()
+                assert db.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"
+                for candidate in (
+                    database,
+                    Path(str(database) + "-wal"),
+                    Path(str(database) + "-shm"),
+                ):
+                    if candidate.exists():
+                        payload = candidate.read_bytes()
+                        assert CANARY not in payload, f"Plaintext canary found in {candidate.name}"
+                assert Path(str(database) + "-wal").exists(), "WAL file was not created"
 
             key_manager.clear_key()
             try:
