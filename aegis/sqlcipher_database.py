@@ -155,13 +155,17 @@ def connect(path=None, *, driver=None, key_pragma=None, key_provider=None):
             )
         # cipher_version proves the extension is present, not that this key is
         # correct. Reading sqlite_master forces page decryption/authentication.
+        db.execute("PRAGMA cipher_memory_security=ON")
         db.execute("SELECT count(*) FROM sqlite_master").fetchone()
+        db.execute("PRAGMA temp_store=MEMORY")
+        db.execute("PRAGMA secure_delete=ON")
         if not memory:
             try:
                 os.chmod(target, 0o600)
             except OSError as exc:
                 raise SqlCipherDatabaseError("Could not secure the database file.") from exc
             db.execute("PRAGMA journal_mode=WAL")
+        db.execute("PRAGMA synchronous=FULL")
         db.execute("PRAGMA foreign_keys=ON")
         db.execute("PRAGMA busy_timeout=30000")
         if hasattr(selected_driver, "Row"):
