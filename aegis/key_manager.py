@@ -5,6 +5,7 @@ the application; aegis.database applies it to every new SQLCipher connection.
 """
 import getpass
 import hashlib
+import hmac
 import json
 import os
 import secrets
@@ -66,7 +67,7 @@ def _derive(passphrase, salt):
         ) from exc
 
 
-def _metadata(database_path, salt):
+def _metadata(database_path, salt, key):
     return {
         "format_version": FORMAT_VERSION,
         "kdf": KDF_NAME,
@@ -77,6 +78,7 @@ def _metadata(database_path, salt):
         "salt": salt.hex(),
         "created_at": datetime.now(timezone.utc).isoformat(),
         "state": "provisioning",
+        "key_check": hmac.new(key, b"AEGIS SQLCipher metadata verifier v1", hashlib.sha256).hexdigest(),
     }
 
 
@@ -95,8 +97,8 @@ def provision_metadata(passphrase, confirmation, database_path=None):
         raise KeyManagementError("Database key metadata directory failed containment.")
     salt = secrets.token_bytes(SALT_BYTES)
     # Validate that the selected KDF can run before committing metadata.
-    _derive(passphrase, salt)
-    payload = (json.dumps(_metadata(database_path, salt), sort_keys=True) + "\n").encode()
+    derived_key = _derive(passphrase, salt)
+    payload = (json.dumps(_metadata(database_path, salt, derived_key), sort_keys=True) + "\n").encode()
     temporary = parent / (".keymeta-" + secrets.token_hex(12) + ".tmp")
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
     if hasattr(os, "O_NOFOLLOW"):
@@ -169,6 +171,13 @@ def load_metadata(database_path=None):
         raise KeyManagementError("Database key metadata timestamp is invalid.")
     if data.get("state") not in {"provisioning", "active"}:
         raise KeyManagementError("Database key metadata state is invalid.")
+    verifier = data.get("key_check")
+    if not isinstance(verifier, str) or len(verifier) != 64:
+        raise KeyManagementError("Database key metadata verifier is invalid.")
+    try:
+        bytes.fromhex(verifier)
+    except ValueError as exc:
+        raise KeyManagementError("Database key metadata verifier is invalid.") from exc
     return salt
 
 
@@ -221,7 +230,17 @@ def unlock(passphrase, database_path=None):
     """Derive and cache the raw SQLCipher key for this process only."""
     global _KEY
     salt = load_metadata(database_path)
-    _KEY = _derive(passphrase, salt)
+    derived = _derive(passphrase, salt)
+    try:
+        data = json.loads(metadata_path(database_path).read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise KeyManagementError("Database key metadata is unreadable or malformed.") from exc
+    expected = hmac.new(
+        derived, b"AEGIS SQLCipher metadata verifier v1", hashlib.sha256
+    ).hexdigest()
+    if not hmac.compare_digest(expected, data["key_check"]):
+        raise KeyManagementError("Database passphrase is incorrect.")
+    _KEY = derived
     return True
 
 
