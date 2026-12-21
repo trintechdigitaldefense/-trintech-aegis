@@ -14,10 +14,10 @@ def main():
     os.umask(0o077)
     from aegis.config import DATABASE, HOST, PORT
     from aegis.database import DATABASE_ENCRYPTION_ENABLED
-    from aegis.runtime_lock import acquire_runtime_lock
-    from aegis.database_provisioning import unlock_interactive
-    from aegis.key_manager import clear_key
-    from aegis.sqlcipher_database import connect as cipher_connect
+    from aegis.runtime_lock import acquire_runtime_lock, RuntimeLockError
+    from aegis.database_provisioning import unlock_interactive, DatabaseProvisioningError
+    from aegis.key_manager import clear_key, KeyManagementError
+    from aegis.sqlcipher_database import connect as cipher_connect, SqlCipherDatabaseError
 
     if not DATABASE_ENCRYPTION_ENABLED:
         raise SystemExit(
@@ -25,7 +25,10 @@ def main():
             "Refusing to start the application through the staged launcher."
         )
 
-    lock = acquire_runtime_lock(DATABASE)
+    try:
+        lock = acquire_runtime_lock(DATABASE)
+    except RuntimeLockError as exc:
+        raise SystemExit(str(exc))
     try:
         # Unlock and authenticate the encrypted database before importing
         # aegis.main, whose imports load database-dependent application modules.
@@ -41,6 +44,8 @@ def main():
             reload=False,
             access_log=False,
         )
+    except (RuntimeLockError, DatabaseProvisioningError, KeyManagementError, SqlCipherDatabaseError) as exc:
+        raise SystemExit(str(exc))
     finally:
         try:
             if DATABASE_ENCRYPTION_ENABLED:
