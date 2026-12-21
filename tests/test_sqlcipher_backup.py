@@ -172,7 +172,14 @@ def test_corrupt_source_audit_chain_blocks_backup(unlocked_database, tmp_path):
     class CorruptAuditConnection(FakeConnection):
         def execute(self, sql):
             if sql.startswith("SELECT id,created_at,event_type,details_json,prev_hash,event_hash"):
-                return Cursor(many=[(1, "now", "test", "{}", "wrong", "wrong")])
+                return Cursor(many=[{
+                    "id": 1,
+                    "created_at": "now",
+                    "event_type": "test",
+                    "details_json": "{}",
+                    "prev_hash": "wrong",
+                    "event_hash": "wrong",
+                }])
             return super().execute(sql)
 
     class CorruptAuditDriver(FakeDriver):
