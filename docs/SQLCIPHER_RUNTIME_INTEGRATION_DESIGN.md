@@ -64,14 +64,12 @@ Before switching the backend:
 
 ## Sequenced implementation plan
 
-1. Add driver-independent tests for the connection-factory contract and import-time no-I/O invariant.
-2. Refactor `aegis/database.py` behind an explicit driver seam while keeping the current runtime behavior unchanged until the full SQLCipher path is ready. Do not advertise encryption during this interim.
-3. Implement a SQLCipher-only production connector with key-before-schema ordering and explicit cipher-version verification.
-4. The staged unlock-first launcher and exclusive runtime lock now exist. Change the supported start command only when the shared database backend and backup/restore integration land together.
-5. Migrate all backup/restore code to the separate SQLCipher-aware design in `SQLCIPHER_BACKUP_RESTORE_GAP.md`.
-6. Implement an offline, explicit plaintext-to-encrypted migration with immutable source preservation, exclusive process lock, encrypted destination, schema/data/foreign-key/audit-chain checks, atomic promotion and rollback.
-7. Run Linux contract/integration CI, then the complete target Android/Termux test matrix.
-8. Obtain independent review before changing the product's data classification or enabling client-sensitive data.
+1. Driver-independent connection contract tests and an explicit CI fake-driver seam are implemented.
+2. SQLCipher-only production connector and shared database boundary are implemented.
+3. Unlock-first launcher, exclusive runtime lock and shutdown WAL checkpoint are implemented.
+4. SQLCipher-native independent-key backup/restore and explicit offline plaintext migration are implemented.
+5. Run the complete target Android/Termux acceptance harness.
+6. Complete interruption, low-storage, busy-WAL, process-crash, restore rollback and independent review drills before sensitive-data approval.
 
 ## Explicit non-goals for the first encrypted release
 
