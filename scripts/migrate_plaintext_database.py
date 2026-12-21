@@ -27,6 +27,8 @@ def main():
         key_manager.KeyManagementError,
         SqlCipherDatabaseError,
         SqlCipherBackupError,
+        OSError,
+        sqlite3.DatabaseError,
     ) as exc:
         raise SystemExit(str(exc))
     finally:
