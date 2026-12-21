@@ -180,3 +180,43 @@ def test_migration_verification_failure_restores_original_plaintext_database(tmp
     assert not database.with_name(database.name + ".plaintext-migration-rollback").exists()
     assert all(connection.closed for connection in driver.connections)
     key_manager.clear_key()
+
+
+def test_migration_resumes_own_hardlink_after_interruption_before_promotion(tmp_path):
+    import os
+
+    database = tmp_path / "aegis.sqlite3"
+    _plain_database(database)
+    key_manager.provision_metadata(PASSPHRASE, PASSPHRASE, database)
+    rollback = database.with_name(database.name + ".plaintext-migration-rollback")
+    os.link(database, rollback)
+    driver = FakeMigrationDriver()
+
+    result = database_migration.migrate_plaintext_database(
+        database, PASSPHRASE, driver=driver
+    )
+
+    assert result["migrated"] is True
+    assert database.read_bytes() == b"FAKE_SQLCIPHER_ENCRYPTED_DATABASE"
+    assert not rollback.exists()
+    assert key_manager.metadata_state(database) == "active"
+    key_manager.clear_key()
+
+
+def test_migration_rejects_unrelated_plaintext_hardlink(tmp_path):
+    import os
+
+    database = tmp_path / "aegis.sqlite3"
+    _plain_database(database)
+    other = tmp_path / "other.sqlite3"
+    os.link(database, other)
+    original = database.read_bytes()
+
+    with pytest.raises(database_migration.MigrationError, match="unexpected hard links"):
+        database_migration.migrate_plaintext_database(
+            database, PASSPHRASE, PASSPHRASE
+        )
+
+    assert database.read_bytes() == original
+    assert other.read_bytes() == original
+    assert not key_manager.metadata_path(database).exists()
