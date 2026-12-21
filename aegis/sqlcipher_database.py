@@ -157,11 +157,15 @@ def connect(path=None, *, driver=None, key_pragma=None, key_provider=None):
         global _CIPHER_VERIFIED
         _CIPHER_VERIFIED = True
         return ClosingConnection(db)
-    except Exception:
+    except Exception as exc:
         try:
             db.close()
         finally:
-            raise
+            if isinstance(exc, SqlCipherDatabaseError):
+                raise
+            raise SqlCipherDatabaseError(
+                "SQLCipher connection initialization failed; database access was refused."
+            ) from exc
 
 
 def _default_database():
