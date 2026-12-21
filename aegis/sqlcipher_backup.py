@@ -285,7 +285,9 @@ def restore_backup(backup_path, backup_password, database_path=None, *, driver=N
 
         if target.exists():
             current = connect(target, driver=driver, key_pragma=live_pragma)
-            _validate_database(current)
+            # The old database may be the reason restore is needed. Authenticate
+            # its key and checkpoint WAL, but do not require its audit chain to
+            # be healthy before restoring a separately verified backup.
             _checkpoint(current)
             current.close()
             current = None
