@@ -73,11 +73,7 @@ def test_production_database_connections_use_shared_boundary():
             # reader; it is offline, explicit, and copies into a keyed SQLCipher DB.
             allowed_stdlib_probe = root / "scripts" / "sqlcipher_android_acceptance.py"
             allowed_migration = root / "aegis" / "database_migration.py"
-            if source_path in {
-                root / "aegis" / "database.py",
-                allowed_stdlib_probe,
-                allowed_migration,
-            }:
+            if source_path in {allowed_stdlib_probe, allowed_migration}:
                 continue
             tree = ast.parse(source_path.read_text(encoding="utf-8"), filename=str(source_path))
             sqlite_modules = {"sqlite3"}
