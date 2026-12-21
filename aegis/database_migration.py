@@ -92,7 +92,8 @@ def migrate_plaintext_database(database_path, passphrase, confirmation=None, *, 
         raise MigrationError("Database, metadata and parent paths must not be symlinks.")
     if not path.is_file():
         raise MigrationError("Existing plaintext database file is required.")
-    header = path.read_bytes()[:16]
+    with path.open("rb") as existing:
+        header = existing.read(16)
     metadata_exists = metadata.exists()
 
     if not metadata_exists and header != SQLITE_HEADER:
@@ -141,7 +142,14 @@ def migrate_plaintext_database(database_path, passphrase, confirmation=None, *, 
                 driver=driver,
                 key_pragma=key_manager.sqlcipher_key_pragma(),
             )
-            source.backup(destination._connection)
+            destination.execute(
+                "ATTACH DATABASE ? AS plaintext_source KEY ''",
+                (str(path),),
+            )
+            destination.execute(
+                "SELECT sqlcipher_export('main', 'plaintext_source')"
+            ).fetchone()
+            destination.execute("DETACH DATABASE plaintext_source")
             _validate_database(destination)
             _checkpoint(destination)
             destination.close()
