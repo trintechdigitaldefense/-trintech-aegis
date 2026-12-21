@@ -130,6 +130,7 @@ def test_restore_uses_backup_key_then_live_key_and_keeps_rollback(unlocked_datab
     rollback = Path(restored["rollback_file"])
     assert rollback.read_bytes() == before
     assert unlocked_database.read_bytes() == b"FAKE_SQLCIPHER_ENCRYPTED_DATABASE"
+    assert key_manager.metadata_state(unlocked_database) == "active"
     assert all(connection.closed for connection in driver.connections)
 
 
