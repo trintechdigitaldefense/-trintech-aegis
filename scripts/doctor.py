@@ -19,6 +19,17 @@ def main():
         try: version=subprocess.run([openssl,"version"],capture_output=True,text=True,timeout=5).stdout.strip()[:120]
         except Exception: version="present; version query failed"
     checks.append(("OpenSSL CLI",bool(openssl),version))
+    try:
+        import sqlcipher3.dbapi2 as sqlcipher
+        connection=sqlcipher.connect(":memory:")
+        try:
+            cipher=connection.execute("PRAGMA cipher_version").fetchone()
+            cipher_version=str(cipher[0]) if cipher and cipher[0] else "unavailable"
+        finally:
+            connection.close()
+        checks.append(("SQLCipher runtime",bool(cipher_version and cipher_version!="unavailable"),cipher_version))
+    except Exception:
+        checks.append(("SQLCipher runtime",False,"driver import or cipher_version check failed"))
     env=ROOT/".env"
     checks.append(("Local .env exists",env.is_file(),f"permissions {mode(env)}" if env.exists() else "not created"))
     key=ROOT/"database"/"aegis-api-key.txt"
@@ -45,7 +56,7 @@ def main():
     print("Project:",ROOT)
     for name,ok,detail in checks:
         print(("PASS" if ok else "CHECK"),"-",name,"-",detail)
-    critical=[name for name,ok,_ in checks if name in {"Python >= 3.10","OpenSSL CLI","Local .env exists","Local API key file","API key file matches .env","Database path contained in project"} and not ok]
+    critical=[name for name,ok,_ in checks if name in {"Python >= 3.10","OpenSSL CLI","SQLCipher runtime","Local .env exists","Local API key file","API key file matches .env","Database path contained in project"} and not ok]
     return 1 if critical else 0
 
 if __name__=="__main__":
