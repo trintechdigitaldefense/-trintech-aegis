@@ -44,7 +44,7 @@ def _validate_passphrase(passphrase):
         raise KeyManagementError(
             "Database passphrase must contain 16 to 1024 characters."
         )
-    if "\\n" in passphrase or "\\r" in passphrase:
+    if "\n" in passphrase or "\r" in passphrase:
         raise KeyManagementError("Database passphrase must not contain line breaks.")
 
 
