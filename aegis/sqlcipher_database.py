@@ -36,7 +36,11 @@ class ClosingConnection:
         try:
             return getattr(self._connection, name)(*args, **kwargs)
         except Exception as exc:
-            raise SqlCipherDatabaseError("SQLCipher database operation failed.") from exc
+            detail = str(exc).strip()[:240]
+            message = "SQLCipher database operation failed."
+            if detail:
+                message += " " + detail
+            raise SqlCipherDatabaseError(message) from exc
 
     def execute(self, *args, **kwargs):
         return self._call("execute", *args, **kwargs)
