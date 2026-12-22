@@ -1,9 +1,21 @@
-"""Password-encrypted SQLite backups using OpenSSL AES-256-CBC + encrypt-then-MAC."""
+"""Evidence-payload encryption and legacy pre-SQLCipher backup helpers.
+
+Plaintext SQLite database snapshots are disabled when the production SQLCipher
+backend is active. Evidence payload encryption remains a separate feature.
+"""
 import hashlib, hmac, os, subprocess, tempfile
 from contextlib import contextmanager
 from pathlib import Path
 from .config import DATABASE, ROOT
-from .database import connect as db_connect, backup as db_backup, serialize as db_serialize, deserialize as db_deserialize, integrity_check, DatabaseError
+from .database import (
+    DATABASE_ENCRYPTION_ENABLED,
+    connect as db_connect,
+    backup as db_backup,
+    serialize as db_serialize,
+    deserialize as db_deserialize,
+    integrity_check,
+    DatabaseError,
+)
 
 MAGIC=b"AEGISBK2"
 ITERATIONS=600_000
@@ -78,6 +90,8 @@ def decrypt_payload(blob,password):
     return _openssl(encrypted,password,decrypt=True)
 
 def database_snapshot():
+    if DATABASE_ENCRYPTION_ENABLED:
+        raise BackupError("Plaintext SQLite snapshots are disabled. Use the SQLCipher-native backup command.")
     if not DATABASE.exists():
         raise BackupError("No AEGIS database exists yet.")
     source=db_connect(DATABASE)

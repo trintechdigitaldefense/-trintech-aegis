@@ -1,4 +1,4 @@
-import sqlite3, uuid, os
+import uuid, os
 from .database import connect as open_database
 from datetime import datetime, timezone
 from .config import DATABASE
@@ -25,7 +25,6 @@ def list_requests(limit=50):
     with open_database(DATABASE) as db:
         try: os.chmod(DATABASE,0o600)
         except OSError: pass
-        db.row_factory=sqlite3.Row
         _init(db)
         rows=db.execute("SELECT * FROM approval_requests ORDER BY created_at DESC LIMIT ?",(max(1,min(int(limit),100)),)).fetchall()
     return [dict(row) for row in rows]
@@ -40,7 +39,6 @@ def review_request(request_id,status,note=""):
         cur=db.execute("UPDATE approval_requests SET status=?,reviewer_note=? WHERE id=? AND status='pending'",
           (status,note[:1000],request_id))
         if not cur.rowcount: return None
-        db.row_factory=sqlite3.Row
         row=db.execute("SELECT * FROM approval_requests WHERE id=?",(request_id,)).fetchone()
     result=dict(row)
     result["execution"]="disabled"

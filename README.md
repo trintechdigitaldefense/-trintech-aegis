@@ -3,21 +3,22 @@
 **Cloud-first operations and decision-support platform for TrinTech Digital Defense.**  
 Tagline: DEFEND. DETECT. DOMINATE.
 
-AEGIS is being built as TrinTech's cloud-hosted operations platform, with Android operator access and optional paired local capabilities. Its intended scope includes company knowledge, business pipeline, task orchestration, GitHub and website intelligence, evidence handling, supervised approvals and auditable workflows. The current repository remains a local prototype, not a deployable cloud service.
+AEGIS is being built as TrinTech's cloud-hosted operations platform, with Android operator access and optional paired local capabilities. Its intended scope includes company knowledge, business pipeline, task orchestration, GitHub and website intelligence, evidence handling, supervised approvals and auditable workflows. The current repository remains a local prototype, not a deployable cloud service. The SQLCipher-only runtime is integrated, but target-device end-to-end acceptance and independent review are still required before production or client-sensitive use.
 
 ## Current implementation (local prototype)
 - FastAPI local API and mobile-friendly dashboard.
 - Local OpenAI-compatible inference endpoint restricted to loopback HTTP, with bounded context for small models.
-- Contextual chat sessions persisted in SQLite, with local conversation deletion.
+- Contextual chat sessions persisted in the encrypted SQLCipher database, with local conversation deletion.
 - Markdown knowledge retrieval and operator-reviewed memory.
-- SQLite audit events with a SHA-256 hash chain, proposed tasks and human-reviewed approval records. Approval never executes an action.
+- SQLCipher-backed audit events with a SHA-256 hash chain, proposed tasks and human-reviewed approval records. Approval never executes an action.
 - Local operations briefing summarizing leads, tasks, approvals, evidence and audit-chain status.
 - Business workspace for organization-level leads, follow-up dates, TT-dollar proposal drafts and marketing drafts. Chat responses can be prepared as unsaved marketing drafts or internal tasks for operator review. It intentionally has no contact-person fields.
 - Optional allowlisted read-only GitHub visibility for repository metadata, Actions runs and pull requests.
 - Read-only health probe for the TrinTech public homepage; it does not crawl or modify the website.
-- Password-encrypted SQLite backups and offline integrity-checked restore:
-  - `python scripts/backup_database.py`
-  - `python scripts/restore_database.py backups/FILE.aegis.enc`
+- SQLCipher-only live database backend with scrypt-derived process-local key, interactive unlock, keyed metadata verifier and fail-closed provisioning/migration.
+- SQLCipher-native independent-key backup/restore with integrity, foreign-key and audit-chain verification. Stop the API before running either maintenance command:
+  - `python scripts/backup_sqlcipher_database.py`
+  - `python scripts/restore_sqlcipher_database.py backups/FILE.aegis.enc`
 - Encrypted evidence vault for completed JSON, Markdown, text and PDF artifacts, with provenance labels and SHA-256 integrity checks. Operator-triggered CamGuard 0.7.x and FortifyOne JSON summaries are read-only and never auto-fed to the model.
 - Authorization readiness checklist that fails closed and requires human document verification.
 - Local API key authentication, per-response nonce CSP, streamed request-body limits, authenticated API/model rate limits and a high-confidence tracked-secret scan in CI.
@@ -45,12 +46,12 @@ Retrieved documents, tool outputs and previous chat messages are untrusted refer
 No TrinTech tool is live-connected to AEGIS at this stage.
 
 ## Android / Termux target
-Designed for a low-resource local setup, not an always-on production server. Start with a small quantized local model and modest context length. Android may suspend background services; do not rely on it for unattended 24/7 monitoring. Keep API and model endpoints bound to localhost. The installer generates a private API key and stores local state under ignored database/ and .env paths.
+Designed for a low-resource local setup, not an always-on production server. The Termux installer verifies the device-built CPython 3.14 ARM64 SQLCipher wheel SHA-256 before installing it. Existing plaintext databases require the explicit offline migration command before startup: `python scripts/migrate_plaintext_database.py`. New installs provision an encrypted database on first interactive start. After installing the verified wheel in the isolated Termux test environment, run `~/sqlcipher-spike/wheel-test/bin/python scripts/accept_sqlcipher_termux.py` from the repository root. This exercises the actual AEGIS provisioning, connection, migration and backup/restore paths against the installed driver; complete separate interruption/recovery drills before pilot approval. Start with a small quantized local model and modest context length. Android may suspend background services; do not rely on it for unattended 24/7 monitoring. Keep API and model endpoints bound to localhost. The installer generates a private API key and stores local state under ignored database/ and .env paths.
 
 ## Optional GitHub integration
 A local fine-grained token is required; the ChatGPT GitHub connection does not automatically transfer credentials to this application. Restrict it to selected TrinTech repositories with Metadata read, Actions read and Pull requests read. AEGIS exposes only GET operations and enforces a repository allowlist.
 
 ## Status
-**Early operational prototype, not production-ready and not ready for sensitive client data.** The live SQLite database is not application-encrypted at rest. AEGIS blocks several common sensitive-data patterns in selected plaintext inputs, but that filter is not comprehensive and does not make the database safe for client data. Business workspace intentionally omits personal contact fields. Authentication is single local API-key access, not staff RBAC. Manual retention controls exist for chat, evidence and backups, but are disabled by default and do not guarantee secure erasure. Parser fixtures/provenance verification, Sentinel/Mirage read-only adapters, Android operational drills, independent security review and managed OIDC/MFA/RBAC/tenant isolation remain outstanding.
+**Early operational prototype, not production-ready and not ready for sensitive client data.** The SQLCipher-only backend, unlock-first launcher, explicit migration and SQLCipher-native backup/restore paths are integrated on this branch. The real Termux integration harness has been added but still must pass on the target device, and interruption/recovery drills plus independent security review remain outstanding. Do not store client-sensitive data until those gates pass. AEGIS also blocks several common sensitive-data patterns in selected inputs, but that filter is not comprehensive and is not a substitute for encryption. Business workspace intentionally omits personal contact fields. Authentication is single local API-key access, not staff RBAC. Manual retention controls exist for chat, evidence and backups, but are disabled by default and do not guarantee secure erasure. Parser fixtures/provenance verification, Sentinel/Mirage read-only adapters, Android operational drills, independent security review and managed OIDC/MFA/RBAC/tenant isolation remain outstanding.
 
-The latest successful CI run executes 99 Python tests, Cloudflare Worker type-checking and security tests (including local D1 route integration), a high-confidence tracked-secret scan, medium-and-higher severity Bandit analysis, pip-audit and CycloneDX SBOM generation. GitHub Actions are pinned to immutable commit SHAs and Dependabot checks for weekly dependency updates. Direct Python and npm dependencies are pinned, but fully transitive hash-verified lockfiles remain outstanding. Passing CI validates these checks only; it is not production acceptance.
+The last completed successful CI run (#684, before the latest integration-harness changes) executed 153 Python tests, Cloudflare Worker type-checking and security tests (including local D1 route integration), a high-confidence tracked-secret scan, medium-and-higher severity Bandit analysis, pip-audit and CycloneDX SBOM generation. GitHub Actions are pinned to immutable commit SHAs and Dependabot checks for weekly dependency updates. Direct Python and npm dependencies are pinned, but fully transitive hash-verified lockfiles remain outstanding. Passing CI validates these checks only; it is not production acceptance.

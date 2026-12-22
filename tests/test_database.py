@@ -64,9 +64,19 @@ def test_production_database_connections_use_shared_boundary():
 
     root = Path(__file__).parents[1]
     violations = []
+    sqlite_imports = []
     for directory in (root / "aegis", root / "scripts"):
         for source_path in directory.rglob("*.py"):
-            if source_path == root / "aegis" / "database.py":
+            # The Android acceptance harness deliberately opens the encrypted
+            # artifact with stdlib SQLite to prove that plaintext access fails.
+            # The migration utility is the sole intentional plaintext SQLite
+            # reader; it is offline, explicit, and copies into a keyed SQLCipher DB.
+            allowed_stdlib_probes = {
+                root / "scripts" / "sqlcipher_android_acceptance.py",
+                root / "scripts" / "accept_sqlcipher_termux.py",
+            }
+            allowed_migration = root / "aegis" / "database_migration.py"
+            if source_path in allowed_stdlib_probes | {allowed_migration}:
                 continue
             tree = ast.parse(source_path.read_text(encoding="utf-8"), filename=str(source_path))
             sqlite_modules = {"sqlite3"}
@@ -76,7 +86,11 @@ def test_production_database_connections_use_shared_boundary():
                     for alias in node.names:
                         if alias.name == "sqlite3":
                             sqlite_modules.add(alias.asname or alias.name)
+                            if source_path != allowed_migration and source_path not in allowed_stdlib_probes:
+                                sqlite_imports.append(f"{source_path.relative_to(root)}:{node.lineno}")
                 elif isinstance(node, ast.ImportFrom) and node.module == "sqlite3":
+                    if source_path != allowed_migration and source_path != allowed_stdlib_probe:
+                        sqlite_imports.append(f"{source_path.relative_to(root)}:{node.lineno}")
                     for alias in node.names:
                         if alias.name == "connect":
                             sqlite_connect_names.add(alias.asname or alias.name)
@@ -95,6 +109,7 @@ def test_production_database_connections_use_shared_boundary():
                 )
                 if direct_module_call or imported_function_call:
                     violations.append(f"{source_path.relative_to(root)}:{node.lineno}")
+    assert sqlite_imports == [], "Production modules must not import stdlib sqlite3: " + ", ".join(sqlite_imports)
     assert violations == [], "Direct sqlite3 connections bypass aegis/database.py: " + ", ".join(violations)
 
 
@@ -107,3 +122,11 @@ def test_context_managed_connection_is_closed_after_block(tmp_path):
         db.execute("SELECT 1")
     with database.connect(db_path) as reopened:
         assert reopened.execute("SELECT value FROM sample").fetchone()[0] == "saved"
+
+
+def test_fake_database_backend_cannot_be_enabled_outside_pytest(monkeypatch):
+    import sys
+
+    monkeypatch.delitem(sys.modules, "pytest", raising=False)
+    with pytest.raises(RuntimeError, match="only inside pytest"):
+        database.configure_test_backend(object(), "x'" + ("ab" * 32) + "'")
