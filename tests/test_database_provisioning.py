@@ -58,7 +58,7 @@ def test_first_run_provisions_and_activates_only_after_cipher_integrity(tmp_path
     assert key_manager.metadata_state(database) == "active"
     assert key_manager.is_unlocked()
     assert driver.connections[0].calls[:4] == [
-        "PRAGMA key = " + key_manager.sqlcipher_key_pragma(),
+        'PRAGMA key = "' + key_manager.sqlcipher_key_pragma() + '"',
         "PRAGMA cipher_version",
         "PRAGMA cipher_memory_security=ON",
         "SELECT count(*) FROM sqlite_master",
@@ -120,3 +120,4 @@ def test_existing_plaintext_database_without_metadata_is_never_replaced(tmp_path
         )
     assert database.read_bytes() == b"legacy plaintext marker"
     assert driver.connections == []
+}
