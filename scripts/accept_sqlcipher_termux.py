@@ -142,7 +142,14 @@ def main():
             require(db.execute("SELECT value FROM tasks").fetchone()[0] == CANARY.decode(),
                     "Migrated canary mismatch")
         require(stdlib_rejects(plaintext), "stdlib sqlite3 opened migrated SQLCipher DB")
-        print("PASS: explicit plaintext migration, data preservation and stdlib rejection")
+        assert_no_canary(root.rglob("*"))
+        for artifact in root.rglob("*"):
+            if artifact.is_file():
+                require(
+                    not artifact.read_bytes().startswith(b"SQLite format 3\x00"),
+                    "Plaintext SQLite artifact remains after migration: " + artifact.name,
+                )
+        print("PASS: explicit plaintext migration, data preservation, artifact cleanup and stdlib rejection")
 
         key_manager.clear_key()
         print("TERMUX SQLCIPHER INTEGRATED ACCEPTANCE: PASSED")
