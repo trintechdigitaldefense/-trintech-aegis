@@ -185,6 +185,9 @@ def test_migration_verification_failure_restores_original_plaintext_database(tmp
 def test_migration_resumes_own_hardlink_after_interruption_before_promotion(tmp_path):
     import os
 
+    if not callable(getattr(os, "link", None)):
+        pytest.skip("Hard links are unavailable on this platform.")
+
     database = tmp_path / "aegis.sqlite3"
     _plain_database(database)
     key_manager.provision_metadata(PASSPHRASE, PASSPHRASE, database)
@@ -205,6 +208,9 @@ def test_migration_resumes_own_hardlink_after_interruption_before_promotion(tmp_
 
 def test_migration_rejects_unrelated_plaintext_hardlink(tmp_path):
     import os
+
+    if not callable(getattr(os, "link", None)):
+        pytest.skip("Hard links are unavailable on this platform.")
 
     database = tmp_path / "aegis.sqlite3"
     _plain_database(database)
