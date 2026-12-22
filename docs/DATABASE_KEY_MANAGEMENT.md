@@ -107,7 +107,7 @@ source .venv/bin/activate
 WHEEL="$HOME/sqlcipher-spike/wheelhouse/sqlcipher3-0.7.0-cp314-cp314-android_24_arm64_v8a.whl"
 echo "8dbbab4db4ad02c4bac18282e38719b4d8b51667a632509f0372a78e7bfe0b4d  $WHEEL" | sha256sum -c -
 python -m pip install --no-deps "$WHEEL"
-python scripts/sqlcipher_android_acceptance.py
+~/sqlcipher-spike/wheel-test/bin/python scripts/accept_sqlcipher_termux.py
 ```
 
 Expected wheel SHA-256 from the earlier Termux build: `8dbbab4db4ad02c4bac18282e38719b4d8b51667a632509f0372a78e7bfe0b4d`. Verify it locally before installation. The wheel is not committed to this repository.
