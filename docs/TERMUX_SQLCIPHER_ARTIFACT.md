@@ -68,3 +68,40 @@ or modifies the configured AEGIS database.
 A successful run is required before treating the Android runtime integration
 as device-accepted. CI uses explicit fake DB-API drivers and is not a substitute
 for this real-driver test.
+
+## Recovery acceptance on the target device
+
+Run the recovery harness only from the AEGIS checkout and the isolated
+Termux wheel-test environment:
+
+```sh
+cd "$HOME/-trintech-aegis"
+~/sqlcipher-spike/wheel-test/bin/python scripts/accept_sqlcipher_recovery_termux.py
+```
+
+The harness uses the installed real SQLCipher driver and actual AEGIS
+connection, migration and backup/restore modules. Every database is created
+under a fresh `TemporaryDirectory`; the configured AEGIS database is never
+opened. It tests:
+
+- abrupt child-process termination after a committed WAL transaction and
+  during a subsequent uncommitted transaction;
+- recovery of committed data, rollback of the uncommitted transaction and
+  integrity after restart;
+- a pinned WAL reader that makes a truncating checkpoint report busy;
+- the migration free-space preflight with a deterministic simulated zero-free-
+  space result, verifying the plaintext source remains byte-for-byte unchanged;
+- automatic preservation of the previous encrypted live database when
+  post-promotion restore verification is deliberately made to fail.
+
+The low-storage case simulates the disk-usage result at the migration boundary.
+It does not fill device storage or prove behavior under every filesystem-level
+ENOSPC condition. The restore case injects a post-promotion verification
+failure and exercises the code's rollback handler; it is not a physical
+power-loss test between filesystem operations. Do not describe these checks
+as power-loss acceptance.
+
+A successful run is required on the target Android/Termux device. CI's fake
+DB-API tests and this harness serve different purposes: CI checks deterministic
+logic, while this harness checks the installed SQLCipher runtime and real
+filesystem behavior in disposable storage.
