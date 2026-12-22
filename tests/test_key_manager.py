@@ -108,3 +108,17 @@ def test_unsupported_or_malformed_metadata_rejected(tmp_path):
     os.chmod(path, 0o600)
     with pytest.raises(key_manager.KeyManagementError, match="unsupported"):
         key_manager.load_metadata(database)
+
+def test_metadata_publication_without_os_link_is_exclusive(tmp_path, monkeypatch):
+    database = tmp_path / "aegis.sqlite3"
+    monkeypatch.setattr(key_manager.os, "link", None, raising=False)
+
+    path = key_manager.provision_metadata(PASSPHRASE, PASSPHRASE, database)
+
+    assert path.is_file()
+    assert path.stat().st_mode & 0o777 == 0o600
+    assert key_manager.load_metadata(database)
+    original = path.read_bytes()
+    with pytest.raises(key_manager.KeyManagementError, match="already exists"):
+        key_manager.provision_metadata(PASSPHRASE, PASSPHRASE, database)
+    assert path.read_bytes() == original
