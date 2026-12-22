@@ -18,7 +18,7 @@
 - Database and local data directory permissions are restricted to the owner where the platform supports POSIX permissions.
 - Encrypted database backups use OpenSSL AES-256-CBC with PBKDF2 key derivation and an HMAC-SHA256 encrypt-then-MAC integrity check. Restore is an offline operator command and creates a pre-restore encrypted backup.
 - Business lead records intentionally omit personal contact fields. Do not put personal contact details, credentials, health data, client secrets or sensitive assessment evidence into notes, chat or drafts.
-- The live SQLite database is not application-encrypted at rest. Device encryption and a protected Android user profile are recommended, but do not treat them as a substitute for application-level encrypted storage.
+- The local application database now uses SQLCipher at rest when started through the supported unlock-first launcher. This branch is not yet approved for client-sensitive data because real-device integrated acceptance, recovery drills and independent review remain outstanding. Device encryption and a protected Android user profile remain defense-in-depth, not substitutes for application-level encryption.
 - Imported evidence files are encrypted before storage with the password-protected AEGIS envelope. Evidence metadata stored in SQLite is limited to source tool, timestamp, size and content hash. Engagement reference, authorization reference, scope and file content remain inside the encrypted envelope.
 - Evidence is not automatically indexed or supplied to the model. Decryption is a separate authenticated operator action.
 - No automated cloud sync is configured.
