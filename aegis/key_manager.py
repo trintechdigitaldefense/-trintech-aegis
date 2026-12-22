@@ -109,9 +109,32 @@ def provision_metadata(passphrase, confirmation, database_path=None):
             output.write(payload)
             output.flush()
             os.fsync(output.fileno())
-        # Hard-link publication is atomic and cannot replace an existing target.
-        os.link(temporary, path, follow_symlinks=False)
-        temporary.unlink()
+        link = getattr(os, "link", None)
+        if callable(link):
+            # Hard-link publication is atomic and cannot replace an existing target.
+            link(temporary, path, follow_symlinks=False)
+            temporary.unlink()
+        else:
+            # Android Python builds may omit os.link(). Reserve the destination
+            # with O_EXCL, then atomically replace our own reservation with the
+            # fully written file. A crash before replacement leaves an invalid
+            # placeholder, which load_metadata() rejects rather than trusting.
+            reserve_flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+            if hasattr(os, "O_NOFOLLOW"):
+                reserve_flags |= os.O_NOFOLLOW
+            reserve_fd = os.open(path, reserve_flags, 0o600)
+            reserved = os.fstat(reserve_fd)
+            os.close(reserve_fd)
+            try:
+                os.replace(temporary, path)
+            except Exception:
+                try:
+                    current = path.lstat()
+                    if (current.st_dev, current.st_ino) == (reserved.st_dev, reserved.st_ino):
+                        path.unlink()
+                except OSError:
+                    pass
+                raise
         dir_fd = os.open(parent, os.O_RDONLY)
         try:
             os.fsync(dir_fd)
