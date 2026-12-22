@@ -38,7 +38,7 @@ Migration requires additional free storage. The temporary plaintext rollback har
 CI contract tests currently pass on GitHub Actions. The exact target-device test is:
 
 ```bash
-python scripts/sqlcipher_android_acceptance.py
+~/sqlcipher-spike/wheel-test/bin/python scripts/accept_sqlcipher_termux.py
 ```
 
 It uses disposable databases and verifies live database/WAL/SHM canary absence, wrong live-key rejection, independent backup key, wrong backup-key rejection, standard SQLite rejection, restore into a third database with a third key, integrity checks, and plaintext-to-SQLCipher migration. Run it on the supported Android/Termux wheel before production approval.
@@ -77,7 +77,7 @@ The current Termux device is Android 16/API 36, ARM64, CPython 3.14.11. A local 
 - OpenSSL runtime: Termux `libcrypto.so.4`; process maps confirmed this library was loaded by the extension.
 - Disposable tests already completed on the device: correct/wrong key, stdlib SQLite rejection, encrypted main DB and WAL/SHM canary checks, cross-process reopen, independent-key SQLCipher backup and third-key restore, integrity checks, and scrypt benchmark.
 
-The packaged wheel was built from the already-built extension; it was not an independent reproducible rebuild. The wheel is specific to this device ABI/Python/Termux runtime and is not a universal Android artifact. The integrated `scripts/sqlcipher_android_acceptance.py` must still be run on the AEGIS branch to validate the new orchestration and migration/backup/restore modules end to end.
+The packaged wheel was built from the already-built extension; it was not an independent reproducible rebuild. The wheel is specific to this device ABI/Python/Termux runtime and is not a universal Android artifact. The integrated `scripts/accept_sqlcipher_termux.py` must still be run on the target device to validate the orchestration and migration/backup/restore modules end to end.
 
 ## Driver research checkpoint (2026-12-20)
 
@@ -213,7 +213,7 @@ The following tests were run against temporary databases under Termux's private 
 - Test missing key, wrong key, corrupted DB, corrupted backup, low storage, abrupt process termination, Android device restart, key loss, rotation and restore on the actual device.
 - Add automated Linux CI coverage using an explicitly installed SQLCipher-capable driver where available, plus a dedicated Android/Termux acceptance procedure. CI cannot substitute for device testing.
 
-**Current AEGIS status remains non-sensitive internal prototype only.** The production `aegis/database.py` still uses standard-library SQLite and is not encrypted. No SQLCipher runtime dependency has been added, no AEGIS database has been migrated, and no client-sensitive data is approved. Do not enable a plaintext fallback if the SQLCipher driver or key is unavailable.
+**Current AEGIS status remains non-sensitive internal prototype only.** The production `aegis/database.py` now uses the SQLCipher-only connector, and the unlock-first launcher, explicit migration and SQLCipher-native backup/restore are integrated on this branch. The real-driver AEGIS acceptance harness has been added but must still pass on the target device; interruption/recovery drills and independent review remain outstanding. No client-sensitive data is approved. Do not enable a plaintext fallback if the SQLCipher driver or key is unavailable.
 
 
 ## Key lifecycle design checkpoint (2026-12-20)
