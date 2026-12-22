@@ -195,7 +195,7 @@ def create_backup(password, database_path=None, backup_dir=None, *, driver=None)
         encrypted_db = temporary_db.read_bytes()
         if not encrypted_db or len(encrypted_db) > MAX_BACKUP_BYTES:
             raise SqlCipherBackupError("Encrypted database exceeds the 100 MB backup limit.")
-        if encrypted_db.startswith(b"SQLite format 3\\x00"):
+        if encrypted_db.startswith(b"SQLite format 3\x00"):
             raise SqlCipherBackupError("Backup destination is not SQLCipher-encrypted.")
         verifier = _backup_key_check(backup_key)
         blob = MAGIC + salt + verifier + encrypted_db
@@ -286,7 +286,7 @@ def restore_backup(backup_path, backup_password, database_path=None, *, driver=N
                 )
     live_pragma = key_manager.sqlcipher_key_pragma()
     encrypted_db, backup_pragma = _read_backup(backup_path, backup_password)
-    if encrypted_db.startswith(b"SQLite format 3\\x00"):
+    if encrypted_db.startswith(b"SQLite format 3\x00"):
         raise SqlCipherBackupError("Backup contains a plaintext SQLite database.")
 
     backup_temp = _new_temp_path(target.parent, ".aegis-backup-source-")
