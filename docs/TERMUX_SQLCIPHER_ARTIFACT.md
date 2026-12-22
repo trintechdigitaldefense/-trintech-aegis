@@ -45,3 +45,26 @@ The wheel tag is specific to CPython 3.14 and Android API 24+ ARM64. Do not use 
 This wheel is a device-specific build artifact. A checksum establishes identity of the file that was recorded; it does not establish source provenance, independent reproducibility, absence of vulnerabilities, or compatibility with other devices.
 
 The SQLCipher driver is now integrated into the production `aegis/database.py` boundary, unlock-first launcher, explicit migration and SQLCipher-native backup/restore paths on the acceptance branch. The earlier disposable driver tests passed, but the integrated AEGIS acceptance harness, interruption/recovery drills and independent review remain outstanding. Do not place client-sensitive data in AEGIS. No production approval is implied by this checkpoint.
+
+
+## Integrated AEGIS acceptance on the target device
+
+After installing the verified wheel into the isolated Termux test environment,
+run the repository integration harness from the AEGIS checkout:
+
+```sh
+cd /path/to/-trintech-aegis
+~/sqlcipher-spike/wheel-test/bin/python scripts/accept_sqlcipher_termux.py
+```
+
+The harness creates only disposable databases under a temporary directory. It
+exercises the repository's actual key manager, SQLCipher connection boundary,
+first-run provisioning, independent-key backup, restore into a separately
+keyed database, explicit plaintext migration, integrity checks, wrong-key
+rejection and standard-library SQLite rejection. It checks a plaintext canary
+against the live database, WAL/SHM sidecars and backup artifact. It never opens
+or modifies the configured AEGIS database.
+
+A successful run is required before treating the Android runtime integration
+as device-accepted. CI uses explicit fake DB-API drivers and is not a substitute
+for this real-driver test.
