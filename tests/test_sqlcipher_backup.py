@@ -264,3 +264,35 @@ def test_restore_recovers_missing_live_database_without_plaintext_rollback(unloc
     assert restored["rollback_file"] is None
     assert unlocked_database.read_bytes() == b"FAKE_SQLCIPHER_ENCRYPTED_DATABASE"
     assert key_manager.metadata_state(unlocked_database) == "active"
+
+
+
+def test_android_without_os_link_can_publish_backup_and_restore(unlocked_database, tmp_path, monkeypatch):
+    monkeypatch.setattr(sqlcipher_backup.os, "link", None, raising=False)
+    driver = FakeDriver()
+    backup_dir = tmp_path / "backups"
+
+    result = sqlcipher_backup.create_backup(
+        BACKUP_PASSWORD, unlocked_database, backup_dir, driver=driver
+    )
+    backup_file = backup_dir / Path(result["file"]).name
+    assert backup_file.read_bytes().startswith(sqlcipher_backup.MAGIC)
+
+    before = unlocked_database.read_bytes()
+    restored = sqlcipher_backup.restore_backup(
+        backup_file, BACKUP_PASSWORD, unlocked_database, driver=driver
+    )
+
+    rollback = Path(restored["rollback_file"])
+    assert rollback.read_bytes() == before
+    assert rollback.stat().st_mode & 0o777 == 0o600
+    assert unlocked_database.read_bytes() == b"FAKE_SQLCIPHER_ENCRYPTED_DATABASE"
+
+
+def test_atomic_backup_fallback_does_not_overwrite_existing_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(sqlcipher_backup.os, "link", None, raising=False)
+    target = tmp_path / "existing.aegis.enc"
+    target.write_bytes(b"keep-existing")
+    with pytest.raises(sqlcipher_backup.SqlCipherBackupError, match="overwrite"):
+        sqlcipher_backup._write_atomic(target, b"replacement")
+    assert target.read_bytes() == b"keep-existing"
