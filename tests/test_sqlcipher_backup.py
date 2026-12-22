@@ -111,8 +111,9 @@ def test_create_backup_uses_separate_key_and_never_serializes(unlocked_database,
     assert len(driver.connections) == 2
     source_key = driver.connections[0].calls[0]
     backup_key = driver.connections[1].calls[0]
-    assert source_key.startswith("PRAGMA key = x'")
-    assert backup_key.startswith("PRAGMA key = x'")
+    expected_key_prefix = 'PRAGMA key = "x' + "'"
+    assert source_key.startswith(expected_key_prefix) and source_key.endswith('"')
+    assert backup_key.startswith(expected_key_prefix) and backup_key.endswith('"')
     assert source_key != backup_key
     assert all(connection.closed for connection in driver.connections)
 
