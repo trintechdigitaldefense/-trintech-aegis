@@ -167,3 +167,25 @@ def test_backup_refuses_non_sqlcipher_destination(tmp_path):
     finally:
         plaintext_destination.close()
         wrapped.close()
+
+
+def test_real_termux_acceptance_harness_is_syntax_valid_and_disposable():
+    import ast
+    from pathlib import Path
+
+    source = Path(__file__).resolve().parents[1] / "scripts" / "accept_sqlcipher_termux.py"
+    tree = ast.parse(source.read_text(encoding="utf-8"))
+    imports = {
+        alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Import)
+        for alias in node.names
+    }
+    assert "tempfile" in imports
+    assert "sqlite3" in imports
+    assert any(
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "TemporaryDirectory"
+        for node in ast.walk(tree)
+    )
