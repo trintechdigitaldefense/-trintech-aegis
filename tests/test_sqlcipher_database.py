@@ -189,3 +189,30 @@ def test_real_termux_acceptance_harness_is_syntax_valid_and_disposable():
         and node.func.attr == "TemporaryDirectory"
         for node in ast.walk(tree)
     )
+def test_termux_recovery_harness_is_syntax_valid_and_disposable():
+    import ast
+    from pathlib import Path
+
+    source = (
+        Path(__file__).resolve().parents[1]
+        / "scripts"
+        / "accept_sqlcipher_recovery_termux.py"
+    )
+    tree = ast.parse(source.read_text(encoding="utf-8"))
+    imports = {
+        alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Import)
+        for alias in node.names
+    }
+    assert {"tempfile", "subprocess", "sqlite3"} <= imports
+    assert any(
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "TemporaryDirectory"
+        for node in ast.walk(tree)
+    )
+    assert any(
+        isinstance(node, ast.Attribute) and node.attr == "exit"
+        for node in ast.walk(tree)
+    )
