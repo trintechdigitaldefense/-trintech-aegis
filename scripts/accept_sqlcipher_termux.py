@@ -17,7 +17,7 @@ if str(ROOT) not in sys.path:
 from aegis import key_manager
 from aegis.database_provisioning import provision_or_unlock
 from aegis.database_migration import migrate_plaintext_database
-from aegis.sqlcipher_database import connect
+from aegis.sqlcipher_database import connect, SqlCipherDatabaseError
 from aegis.sqlcipher_backup import create_backup, restore_backup
 
 
@@ -90,7 +90,13 @@ def main():
         require(not live.read_bytes().startswith(b"SQLite format 3\x00"),
                 "Live database has a plaintext SQLite header")
         require(stdlib_rejects(live), "stdlib sqlite3 unexpectedly opened live SQLCipher DB")
-        print("PASS: first-run provisioning, cipher version, encrypted header and stdlib rejection")
+        try:
+            connect(live, key_pragma="x'" + ("00" * 32) + "'")
+        except SqlCipherDatabaseError:
+            pass
+        else:
+            raise RuntimeError("SQLCipher accepted an incorrect raw database key")
+        print("PASS: first-run provisioning, cipher version, encrypted header, wrong raw key and stdlib rejection")
 
         # Wrong passphrase must fail metadata verification before opening SQLCipher.
         key_manager.clear_key()
