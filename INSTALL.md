@@ -56,7 +56,7 @@ Restore verifies the backup and retains an encrypted pre-restore rollback copy. 
 
 **Acceptance gate:** Run the disposable Android end-to-end acceptance suite before production use:
 
-    python scripts/sqlcipher_android_acceptance.py
+    ~/sqlcipher-spike/wheel-test/bin/python scripts/accept_sqlcipher_termux.py
 
 It exercises the installed driver, WAL encryption, independent-key backup, restore into a third database with a third key, and plaintext-to-SQLCipher migration. CI's fake driver tests are contract tests, not cryptographic proof. Until the real Termux suite and independent operational review are complete, keep client-sensitive data, credentials, private network details and raw security findings out of AEGIS.
 
