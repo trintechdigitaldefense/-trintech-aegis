@@ -71,9 +71,12 @@ def test_production_database_connections_use_shared_boundary():
             # artifact with stdlib SQLite to prove that plaintext access fails.
             # The migration utility is the sole intentional plaintext SQLite
             # reader; it is offline, explicit, and copies into a keyed SQLCipher DB.
-            allowed_stdlib_probe = root / "scripts" / "sqlcipher_android_acceptance.py"
+            allowed_stdlib_probes = {
+                root / "scripts" / "sqlcipher_android_acceptance.py",
+                root / "scripts" / "accept_sqlcipher_termux.py",
+            }
             allowed_migration = root / "aegis" / "database_migration.py"
-            if source_path in {allowed_stdlib_probe, allowed_migration}:
+            if source_path in allowed_stdlib_probes | {allowed_migration}:
                 continue
             tree = ast.parse(source_path.read_text(encoding="utf-8"), filename=str(source_path))
             sqlite_modules = {"sqlite3"}
@@ -83,7 +86,7 @@ def test_production_database_connections_use_shared_boundary():
                     for alias in node.names:
                         if alias.name == "sqlite3":
                             sqlite_modules.add(alias.asname or alias.name)
-                            if source_path != allowed_migration and source_path != allowed_stdlib_probe:
+                            if source_path != allowed_migration and source_path not in allowed_stdlib_probes:
                                 sqlite_imports.append(f"{source_path.relative_to(root)}:{node.lineno}")
                 elif isinstance(node, ast.ImportFrom) and node.module == "sqlite3":
                     if source_path != allowed_migration and source_path != allowed_stdlib_probe:
