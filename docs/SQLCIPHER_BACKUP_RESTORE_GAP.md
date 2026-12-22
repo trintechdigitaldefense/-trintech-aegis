@@ -29,7 +29,7 @@ The restore command obtains the exclusive runtime lock. The supported API launch
 
 ### Android acceptance
 
-`scripts/sqlcipher_android_acceptance.py` now exercises independent-key backup, wrong backup key rejection, standard SQLite rejection, restore into a third database with a third independent key, and plaintext-to-SQLCipher migration using disposable temporary files. It has not yet been run against the target Termux wheel in the AEGIS repository environment.
+`scripts/accept_sqlcipher_termux.py` exercises first-run provisioning, wrong raw-key and standard SQLite rejection, encrypted main/WAL/SHM canary checks, independent-key backup, restore into a third database with a third independent key, and plaintext-to-SQLCipher migration using disposable temporary files. It has not yet been run against the target Termux wheel in the AEGIS repository environment.
 
 ## Required SQLCipher design
 
