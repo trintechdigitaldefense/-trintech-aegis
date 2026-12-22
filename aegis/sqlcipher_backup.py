@@ -146,8 +146,34 @@ def _write_atomic(path, payload):
             output.write(payload)
             output.flush()
             os.fsync(output.fileno())
-        os.link(temporary, path, follow_symlinks=False)
-        published = True
+        link = getattr(os, "link", None)
+        if callable(link):
+            # Hard-link publication is atomic and cannot replace an existing target.
+            link(temporary, path, follow_symlinks=False)
+            published = True
+            temporary.unlink()
+        else:
+            # Some Android Python builds omit os.link(). Reserve the final name
+            # exclusively, then replace our own placeholder with the complete
+            # fsynced artifact. A crash before replacement leaves an empty file,
+            # never a partially written backup that could be mistaken as valid.
+            reserve_flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+            if hasattr(os, "O_NOFOLLOW"):
+                reserve_flags |= os.O_NOFOLLOW
+            reserve_fd = os.open(path, reserve_flags, 0o600)
+            reserved = os.fstat(reserve_fd)
+            os.close(reserve_fd)
+            try:
+                os.replace(temporary, path)
+                published = True
+            except Exception:
+                try:
+                    current = path.lstat()
+                    if (current.st_dev, current.st_ino) == (reserved.st_dev, reserved.st_ino):
+                        path.unlink()
+                except OSError:
+                    pass
+                raise
         dir_fd = os.open(path.parent, os.O_RDONLY)
         try:
             os.fsync(dir_fd)
@@ -165,6 +191,43 @@ def _write_atomic(path, payload):
             temporary.unlink()
         except OSError:
             pass
+
+
+def _copy_rollback_exclusive(source, destination):
+    """Copy an encrypted rollback image without following or overwriting paths."""
+    source = Path(source)
+    destination = Path(destination)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    source_fd = os.open(source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    destination_fd = None
+    try:
+        destination_fd = os.open(destination, flags, 0o600)
+        with os.fdopen(source_fd, "rb") as input_file:
+            source_fd = None
+            with os.fdopen(destination_fd, "wb") as output_file:
+                destination_fd = None
+                shutil.copyfileobj(input_file, output_file, length=1024 * 1024)
+                output_file.flush()
+                os.fsync(output_file.fileno())
+        os.chmod(destination, 0o600)
+        dir_fd = os.open(destination.parent, os.O_RDONLY)
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
+    except Exception:
+        try:
+            destination.unlink()
+        except OSError:
+            pass
+        raise
+    finally:
+        if source_fd is not None:
+            os.close(source_fd)
+        if destination_fd is not None:
+            os.close(destination_fd)
 
 
 def create_backup(password, database_path=None, backup_dir=None, *, driver=None):
@@ -323,11 +386,14 @@ def restore_backup(backup_path, backup_password, database_path=None, *, driver=N
             rollback = target.with_name(
                 target.name + ".pre-restore-" + secrets.token_hex(6)
             )
-            try:
-                os.link(target, rollback, follow_symlinks=False)
-            except OSError:
-                shutil.copyfile(target, rollback)
-                os.chmod(rollback, 0o600)
+            link = getattr(os, "link", None)
+            if callable(link):
+                try:
+                    link(target, rollback, follow_symlinks=False)
+                except OSError:
+                    _copy_rollback_exclusive(target, rollback)
+            else:
+                _copy_rollback_exclusive(target, rollback)
             _remove_sidecars(target)
 
         os.replace(restored_temp, target)
