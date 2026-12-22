@@ -151,7 +151,7 @@ def connect(path=None, *, driver=None, key_pragma=None, key_provider=None):
 
     try:
         # This must remain the first SQL statement. Do not inspect schema first.
-        db.execute("PRAGMA key = " + key_pragma)
+        db.execute('PRAGMA key = "' + key_pragma + '"')
         version_row = db.execute("PRAGMA cipher_version").fetchone()
         if not version_row or not version_row[0]:
             raise SqlCipherDatabaseError(
