@@ -44,7 +44,7 @@ The wheel tag is specific to CPython 3.14 and Android API 24+ ARM64. Do not use 
 
 This wheel is a device-specific build artifact. A checksum establishes identity of the file that was recorded; it does not establish source provenance, independent reproducibility, absence of vulnerabilities, or compatibility with other devices.
 
-The SQLCipher driver is now integrated into the production `aegis/database.py` boundary, unlock-first launcher, explicit migration and SQLCipher-native backup/restore paths on the acceptance branch. The earlier disposable driver tests passed, but the integrated AEGIS acceptance harness, interruption/recovery drills and independent review remain outstanding. Do not place client-sensitive data in AEGIS. No production approval is implied by this checkpoint.
+The SQLCipher driver is integrated into the `aegis/database.py` boundary, unlock-first launcher, explicit migration and SQLCipher-native backup/restore paths on the acceptance branch. The integrated AEGIS acceptance harness passed on the target Android/Termux device, including provisioning, wrong-passphrase rejection, independent-key backup, third-key restore and explicit plaintext migration. The separate recovery acceptance harness is now available but has not yet been run on the target device. Crash/power-loss, real ENOSPC behavior and independent review remain outstanding. Do not place client-sensitive data in AEGIS. No production approval is implied by this checkpoint.
 
 
 ## Integrated AEGIS acceptance on the target device
