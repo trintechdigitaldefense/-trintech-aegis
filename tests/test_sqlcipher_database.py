@@ -189,6 +189,8 @@ def test_real_termux_acceptance_harness_is_syntax_valid_and_disposable():
         and node.func.attr == "TemporaryDirectory"
         for node in ast.walk(tree)
     )
+
+
 def test_termux_recovery_harness_is_syntax_valid_and_disposable():
     import ast
     from pathlib import Path
