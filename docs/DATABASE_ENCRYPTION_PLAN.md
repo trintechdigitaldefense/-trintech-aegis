@@ -219,3 +219,19 @@ The following tests were run against temporary databases under Termux's private 
 ## Key lifecycle design checkpoint (2026-12-20)
 
 A first key-management code checkpoint now exists in `aegis/key_manager.py`, with tests in `tests/test_key_manager.py`. It implements metadata/KDF operations and interactive prompt helpers but is not wired into the database layer or launcher. The target Android device benchmarked scrypt N=32768, r=8, p=1, 32-byte output at 0.207 seconds using a temporary test passphrase. This confirms performance only. Runtime unlock, SQLCipher connection enforcement, encrypted migration, backup/restore, recovery and rotation remain incomplete. The first encrypted release will not support unattended startup. Do not store the raw key or passphrase in .env, command-line arguments, logs, repository files or API requests. Android Keystore integration is not assumed or approved without a separately tested implementation.
+
+
+## Real Termux integration acceptance
+
+CI tests use explicit fake DB-API drivers to verify call ordering and failure
+handling. They are not cryptographic evidence. After installing the verified
+SQLCipher wheel into the isolated Termux environment, run:
+
+```sh
+~/sqlcipher-spike/wheel-test/bin/python scripts/accept_sqlcipher_termux.py
+```
+
+This disposable harness exercises the actual repository provisioning,
+connection, backup/restore and plaintext migration paths against the installed
+SQLCipher driver. Do not approve sensitive-data use until this test passes on
+the target device and the separate interruption/recovery drills are complete.
