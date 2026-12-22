@@ -7,6 +7,7 @@ Flash storage may retain stale physical blocks; secure erasure is not promised.
 """
 import os
 import secrets
+import filecmp
 import shutil
 import sqlite3
 import stat
@@ -84,6 +85,64 @@ def _verify_encrypted(path, driver=None):
         _checkpoint(db)
 
 
+def _rollback_matches_source(source, rollback):
+    source = Path(source)
+    rollback = Path(rollback)
+    if rollback.is_symlink() or not rollback.is_file():
+        return False
+    try:
+        return filecmp.cmp(source, rollback, shallow=False)
+    except OSError:
+        return False
+
+
+def _create_rollback(source, rollback):
+    """Preserve the plaintext source without requiring Android hard-link support."""
+    link = getattr(os, "link", None)
+    if callable(link):
+        try:
+            link(source, rollback, follow_symlinks=False)
+            return
+        except OSError:
+            # Fall back only when hard-link creation is unavailable for this
+            # filesystem. Destination creation remains exclusive.
+            pass
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    source_fd = os.open(source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    destination_fd = None
+    created = False
+    try:
+        destination_fd = os.open(rollback, flags, 0o600)
+        created = True
+        with os.fdopen(source_fd, "rb") as input_file:
+            source_fd = None
+            with os.fdopen(destination_fd, "wb") as output_file:
+                destination_fd = None
+                shutil.copyfileobj(input_file, output_file, length=1024 * 1024)
+                output_file.flush()
+                os.fsync(output_file.fileno())
+        os.chmod(rollback, 0o600)
+        dir_fd = os.open(Path(rollback).parent, os.O_RDONLY)
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
+    except Exception:
+        if created:
+            try:
+                Path(rollback).unlink()
+            except OSError:
+                pass
+        raise
+    finally:
+        if source_fd is not None:
+            os.close(source_fd)
+        if destination_fd is not None:
+            os.close(destination_fd)
+
+
 def migrate_plaintext_database(database_path, passphrase, confirmation=None, *, driver=None):
     """Migrate one existing plaintext AEGIS database without auto-detection fallback."""
     path = Path(database_path)
@@ -99,13 +158,13 @@ def migrate_plaintext_database(database_path, passphrase, confirmation=None, *, 
     if not path.is_file() or not stat.S_ISREG(path.stat().st_mode):
         raise MigrationError("Existing regular plaintext database file is required.")
     link_count = path.stat().st_nlink
-    resumable_rollback_link = (
-        link_count == 2
-        and rollback.exists()
-        and not rollback.is_symlink()
-        and os.path.samefile(path, rollback)
+    resumable_rollback = (
+        rollback.exists()
+        and _rollback_matches_source(path, rollback)
+        and link_count in {1, 2}
+        and (link_count == 1 or os.path.samefile(path, rollback))
     )
-    if link_count != 1 and not resumable_rollback_link:
+    if link_count != 1 and not resumable_rollback:
         raise MigrationError("Database has unexpected hard links; migration requires manual review.")
     for sidecar in _sidecars(path):
         if sidecar.is_symlink():
@@ -169,10 +228,10 @@ def migrate_plaintext_database(database_path, passphrase, confirmation=None, *, 
 
         _checkpoint_plaintext(path)
         if rollback.exists():
-            if rollback.is_symlink() or not os.path.samefile(path, rollback):
+            if not _rollback_matches_source(path, rollback):
                 raise MigrationError("A previous plaintext migration rollback artifact needs manual review.")
         else:
-            os.link(path, rollback, follow_symlinks=False)
+            _create_rollback(path, rollback)
 
         source = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=30)
         source.row_factory = sqlite3.Row
