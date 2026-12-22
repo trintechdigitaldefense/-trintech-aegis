@@ -95,6 +95,10 @@ os._exit(73)
     wal = Path(str(database) + "-wal")
     require(wal.exists() and wal.stat().st_size > 0,
             "Crash test did not leave a WAL for recovery.")
+    assert_encrypted_artifacts(
+        [database, wal, Path(str(database) + "-shm")],
+        ["committed-before-crash", "uncommitted-must-disappear"],
+    )
     with connect(database) as recovered:
         rows = [
             row[0] for row in recovered.execute(
