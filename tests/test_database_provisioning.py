@@ -120,4 +120,3 @@ def test_existing_plaintext_database_without_metadata_is_never_replaced(tmp_path
         )
     assert database.read_bytes() == b"legacy plaintext marker"
     assert driver.connections == []
-}
