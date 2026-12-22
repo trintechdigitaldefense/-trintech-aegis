@@ -220,3 +220,61 @@ def test_migration_rejects_unrelated_plaintext_hardlink(tmp_path):
     assert database.read_bytes() == original
     assert other.read_bytes() == original
     assert not key_manager.metadata_path(database).exists()
+
+
+
+def test_migration_uses_private_rollback_copy_when_os_link_is_unavailable(tmp_path, monkeypatch):
+    database = tmp_path / "aegis.sqlite3"
+    _plain_database(database)
+    original = database.read_bytes()
+    driver = FakeMigrationDriver()
+    monkeypatch.setattr(database_migration.os, "link", None, raising=False)
+
+    result = database_migration.migrate_plaintext_database(
+        database, PASSPHRASE, PASSPHRASE, driver=driver
+    )
+
+    assert result == {"migrated": True, "already_encrypted": False}
+    assert database.read_bytes() == b"FAKE_SQLCIPHER_ENCRYPTED_DATABASE"
+    assert not database.with_name(database.name + ".plaintext-migration-rollback").exists()
+    assert key_manager.metadata_state(database) == "active"
+    key_manager.clear_key()
+
+
+def test_migration_copy_rollback_restores_plaintext_after_verification_failure(tmp_path, monkeypatch):
+    database = tmp_path / "aegis.sqlite3"
+    _plain_database(database)
+    original = database.read_bytes()
+    driver = FakeMigrationDriver(fail_final=True, target=database)
+    monkeypatch.setattr(database_migration.os, "link", None, raising=False)
+
+    with pytest.raises(Exception):
+        database_migration.migrate_plaintext_database(
+            database, PASSPHRASE, PASSPHRASE, driver=driver
+        )
+
+    assert database.read_bytes() == original
+    assert not database.with_name(database.name + ".plaintext-migration-rollback").exists()
+    assert key_manager.metadata_state(database) == "provisioning"
+    key_manager.clear_key()
+
+
+def test_migration_resumes_matching_private_rollback_copy(tmp_path, monkeypatch):
+    database = tmp_path / "aegis.sqlite3"
+    _plain_database(database)
+    key_manager.provision_metadata(PASSPHRASE, PASSPHRASE, database)
+    rollback = database.with_name(database.name + ".plaintext-migration-rollback")
+    rollback.write_bytes(database.read_bytes())
+    rollback.chmod(0o600)
+    monkeypatch.setattr(database_migration.os, "link", None, raising=False)
+    driver = FakeMigrationDriver()
+
+    result = database_migration.migrate_plaintext_database(
+        database, PASSPHRASE, driver=driver
+    )
+
+    assert result["migrated"] is True
+    assert database.read_bytes() == b"FAKE_SQLCIPHER_ENCRYPTED_DATABASE"
+    assert not rollback.exists()
+    assert key_manager.metadata_state(database) == "active"
+    key_manager.clear_key()
