@@ -56,7 +56,7 @@ def test_sqlcipher_key_is_first_statement_and_cipher_is_verified(tmp_path):
 
     wrapped = cipher_db.connect(path, driver=driver, key_pragma=KEY)
 
-    assert raw.calls[:2] == ["PRAGMA key = " + KEY, "PRAGMA cipher_version"]
+    assert raw.calls[:2] == ['PRAGMA key = "' + KEY + '"', "PRAGMA cipher_version"]
     assert raw.calls[2:6] == [
         "PRAGMA cipher_memory_security=ON",
         "SELECT count(*) FROM sqlite_master",
@@ -80,7 +80,7 @@ def test_missing_cipher_version_fails_closed_and_closes_connection(tmp_path):
     raw = FakeConnection(cipher_version=(None,))
     with pytest.raises(cipher_db.SqlCipherDatabaseError, match="does not expose SQLCipher"):
         cipher_db.connect(tmp_path / "aegis.sqlite3", driver=FakeDriver(raw), key_pragma=KEY)
-    assert raw.calls[:2] == ["PRAGMA key = " + KEY, "PRAGMA cipher_version"]
+    assert raw.calls[:2] == ['PRAGMA key = "' + KEY + '"', "PRAGMA cipher_version"]
     assert raw.closed
 
 
@@ -89,7 +89,7 @@ def test_key_authentication_error_closes_connection_without_pragmas(tmp_path):
     with pytest.raises(cipher_db.SqlCipherDatabaseError, match="simulated"):
         cipher_db.connect(tmp_path / "aegis.sqlite3", driver=FakeDriver(raw), key_pragma=KEY)
     assert raw.calls == [
-        "PRAGMA key = " + KEY,
+        'PRAGMA key = "' + KEY + '"',
         "PRAGMA cipher_version",
         "PRAGMA cipher_memory_security=ON",
         "SELECT count(*) FROM sqlite_master",
@@ -133,7 +133,7 @@ def test_memory_connection_uses_same_key_and_cipher_gate():
     raw = FakeConnection()
     wrapped = cipher_db.connect(":memory:", driver=FakeDriver(raw), key_pragma=KEY)
     assert raw.calls[:4] == [
-        "PRAGMA key = " + KEY,
+        'PRAGMA key = "' + KEY + '"',
         "PRAGMA cipher_version",
         "PRAGMA cipher_memory_security=ON",
         "SELECT count(*) FROM sqlite_master",
