@@ -202,8 +202,10 @@ def _copy_rollback_exclusive(source, destination):
         flags |= os.O_NOFOLLOW
     source_fd = os.open(source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
     destination_fd = None
+    created = False
     try:
         destination_fd = os.open(destination, flags, 0o600)
+        created = True
         with os.fdopen(source_fd, "rb") as input_file:
             source_fd = None
             with os.fdopen(destination_fd, "wb") as output_file:
@@ -218,10 +220,11 @@ def _copy_rollback_exclusive(source, destination):
         finally:
             os.close(dir_fd)
     except Exception:
-        try:
-            destination.unlink()
-        except OSError:
-            pass
+        if created:
+            try:
+                destination.unlink()
+            except OSError:
+                pass
         raise
     finally:
         if source_fd is not None:
