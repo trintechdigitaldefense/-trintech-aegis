@@ -8,13 +8,13 @@
 
 The target architecture is documented in [CLOUD_AUTONOMOUS_ARCHITECTURE.md](CLOUD_AUTONOMOUS_ARCHITECTURE.md) and the implementation/security sequence in [CLOUD_FIRST_ARCHITECTURE.md](CLOUD_FIRST_ARCHITECTURE.md). These documents define the intended design; neither is evidence of deployment or acceptance.
 
-The current application is a local FastAPI + SQLite prototype. It must remain private and limited to synthetic/non-sensitive internal data. Do not expose it publicly until OIDC/MFA, session security, authorization, managed persistence, secrets management, network controls, monitoring and recovery are implemented and tested.
+The current application is a local FastAPI + SQLCipher prototype. The SQLCipher-only connection boundary, unlock-first launcher, explicit offline plaintext migration and SQLCipher-native independent-key backup/restore are implemented on this branch. The real Termux driver acceptance harness and interruption/recovery drills remain pending. Keep the application private and limited to synthetic/non-sensitive internal data until those gates pass. Do not expose it publicly until OIDC/MFA, session security, authorization, managed persistence, secrets management, network controls, monitoring and recovery are implemented and tested.
 
 ## Release classes
 
 - **Internal development:** May use synthetic data and controlled lab fixtures only.
 - **Cloud operator pilot:** Requires cloud identity, authorization, managed data services, monitoring, backup/restore, incident response and independent review gates; Android client validation is separate.
-- **Client-sensitive data:** Blocked until live database encryption, retention/deletion controls, privacy review, access control and independent security review are complete.
+- **Client-sensitive data:** Blocked until real-device SQLCipher acceptance, recovery drills, retention/deletion controls, privacy review, access control and independent security review are complete.
 - **Client multi-tenant service:** Blocked until OIDC/MFA, staff/client RBAC, tenant isolation, TLS, central monitoring, incident response, privacy review and disaster recovery are independently tested.
 
 ## Gate A: cloud platform and identity
@@ -57,16 +57,19 @@ The current application is a local FastAPI + SQLite prototype. It must remain pr
 
 ## Gate D: data protection and lifecycle
 
-The local SQLite/SQLCipher plan in [DATABASE_ENCRYPTION_PLAN.md](DATABASE_ENCRYPTION_PLAN.md) applies only if SQLite is retained for a local companion. The cloud system of record is expected to use managed PostgreSQL with encryption, private networking, managed keys, migrations and tested recovery. Neither path is implemented as a production cloud service yet.
+The local SQLCipher runtime in [DATABASE_ENCRYPTION_PLAN.md](DATABASE_ENCRYPTION_PLAN.md) applies to the local companion. The cloud system of record is expected to use managed PostgreSQL with encryption, private networking, managed keys, migrations and tested recovery. Neither path is implemented as a production cloud service yet.
 
-- [x] Encrypted evidence artifacts and password-encrypted offline database backups.
+- [x] Encrypted evidence artifacts and SQLCipher-native, independently keyed offline database backup/restore implementation.
+- [x] Explicit, offline plaintext-to-SQLCipher migration with rollback preservation and fail-closed format handling.
+- [ ] Pass the integrated real-driver Termux acceptance harness on the target Android device (`scripts/accept_sqlcipher_termux.py`).
+- [ ] Complete interrupted provisioning/migration/restore, wrong-key, disk-full, WAL-busy, process-crash and power-loss recovery drills on the target device.
 - [x] Evidence integrity verification and provenance labels.
-- [ ] Decide whether the local companion retains SQLCipher; do not allow it to become a second ungoverned system of record.
+- [x] Retain SQLCipher for the local companion; the cloud system of record remains a separate planned managed-PostgreSQL service. Do not allow the local companion to become a second ungoverned system of record.
 - [ ] Approve retention periods for all record classes and implement complete export/deletion workflows. Operator-confirmed logical expiry now covers chat history, encrypted evidence and backups only; it is disabled by default.
 - [x] Document the limits of flash-storage secure deletion; do not promise physical erasure on Android flash media.
 - [ ] Ensure deletion covers database rows, evidence blobs, WAL/SHM files, backup copies and exported copies according to the approved retention policy.
 - [ ] Add key rotation, lost-passphrase recovery policy and backup inventory/expiry controls.
-- [ ] Complete restore drills on a clean Termux environment, including interrupted restore and disk-full scenarios.
+- [ ] Complete restore drills on a clean Termux environment, including interrupted restore, missing-database recovery, disk-full scenarios and rollback verification.
 
 ## Gate E: tool integrations and evidence
 
