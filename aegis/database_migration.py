@@ -1,9 +1,10 @@
 """Explicit offline migration from a plaintext SQLite database to SQLCipher.
 
 The original database is never modified until a keyed SQLCipher destination has
-been copied and verified. A same-filesystem hard link preserves the original
-during promotion; it is removed only after the encrypted replacement verifies.
-Flash storage may retain stale physical blocks; secure erasure is not promised.
+been copied and verified. A same-filesystem hard link or exclusive private copy
+preserves the original during promotion; it is removed only after the encrypted
+replacement verifies. Flash storage may retain stale physical blocks; secure
+erasure is not promised.
 """
 import os
 import secrets
