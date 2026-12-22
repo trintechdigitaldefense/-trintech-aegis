@@ -82,7 +82,7 @@ def main():
             db.commit()
             sidecars = [Path(str(live) + suffix) for suffix in ("-wal", "-shm")]
             assert_no_canary([live, *sidecars])
-        require(not live.read_bytes().startswith(b"SQLite format 3\\x00"),
+        require(not live.read_bytes().startswith(b"SQLite format 3\x00"),
                 "Live database has a plaintext SQLite header")
         require(stdlib_rejects(live), "stdlib sqlite3 unexpectedly opened live SQLCipher DB")
         print("PASS: first-run provisioning, cipher version, encrypted header and stdlib rejection")
@@ -120,12 +120,12 @@ def main():
         # Explicit plaintext migration is tested only against a disposable DB.
         make_plaintext_source(plaintext)
         original_header = plaintext.read_bytes()[:16]
-        require(original_header == b"SQLite format 3\\x00",
+        require(original_header == b"SQLite format 3\x00",
                 "Migration fixture is not plaintext SQLite")
         migrate_plaintext_database(
             plaintext, MIGRATION_PASSWORD, MIGRATION_PASSWORD
         )
-        require(not plaintext.read_bytes().startswith(b"SQLite format 3\\x00"),
+        require(not plaintext.read_bytes().startswith(b"SQLite format 3\x00"),
                 "Migrated database retains plaintext SQLite header")
         with connect(plaintext) as db:
             require(db.execute("SELECT value FROM tasks").fetchone()[0] == CANARY.decode(),
