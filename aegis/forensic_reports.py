@@ -17,7 +17,7 @@ from reportlab.lib.units import mm
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, KeepTogether
 
 from .workspace import connect, now
-from . import casework
+from . import casework, forensics
 from .forensics import append_custody_event, verify_custody_chain, ForensicsError
 
 
