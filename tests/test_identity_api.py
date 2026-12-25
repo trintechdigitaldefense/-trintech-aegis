@@ -173,8 +173,9 @@ def test_admin_can_suspend_reactivate_and_revoke_operator_sessions():
     assert fresh.status_code==200
 
 
-def test_admin_password_recovery_revokes_all_sessions():
+def test_admin_password_recovery_revokes_all_sessions(monkeypatch):
     admin=_admin_client()
+    actor_id=admin.get("/api/v1/auth/me").json()["operator"]["operator_id"]
     username="recover-target-"+secrets.token_hex(4)
     old_password="example-Old-Operator-Password-"+secrets.token_hex(8)
     new_password="example-Recovered-Operator-Password-"+secrets.token_hex(8)
@@ -184,8 +185,13 @@ def test_admin_password_recovery_revokes_all_sessions():
     assert created.status_code==201
     operator_id=created.json()["operator_id"]
     existing=_login_operator(username,old_password)
+    audit_events=[]
+    monkeypatch.setattr("aegis.main.record",lambda event,details:audit_events.append((event,details)))
     recovered=admin.post(f"/api/v1/operators/{operator_id}/recover",json={"new_password":new_password})
     assert recovered.status_code==200,recovered.text
+    assert audit_events==[("operator_password_recovered",{
+      "actor_id":actor_id,"operator_id":operator_id,"sessions_revoked":True
+    })]
     assert recovered.json()["sessions_revoked"] is True
     assert existing.get("/api/v1/auth/me").status_code==401
     assert bootstrap.post("/api/v1/auth/login",json={"username":username,"password":old_password}).status_code==401
