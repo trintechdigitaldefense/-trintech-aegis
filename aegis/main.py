@@ -36,7 +36,7 @@ class RequestBodyLimitMiddleware:
         if scope.get("type")!="http" or not scope.get("path","").startswith("/api/"):
             await self.app(scope,receive,send)
             return
-        limit=6*1024*1024 if scope.get("path")=="/api/v1/evidence" else 1_000_000
+        limit=6*1024*1024 if scope.get("path") in {"/api/v1/evidence"} or scope.get("path","").endswith("/redacted-derivative") else 1_000_000
         declared=[value for name,value in scope.get("headers",[]) if name.lower()==b"content-length"]
         if len(declared)>1:
             payload=json.dumps({"detail":"Invalid Content-Length header."}).encode()
@@ -854,6 +854,27 @@ async def evidence_add(request:Request,file:UploadFile=File(...),source_tool:str
         raise HTTPException(status_code=422,detail=str(exc))
     record("evidence_imported",{"evidence_id":result["id"],"source_tool":source_tool,
       "sha256":result["sha256"],"size_bytes":result["size_bytes"]})
+    return result
+
+@app.post("/api/v1/evidence/{evidence_id}/redacted-derivative",status_code=201)
+async def evidence_redacted_derivative(evidence_id:str,request:Request,file:UploadFile=File(...),
+    password:str=Form(...,min_length=14,max_length=1024),
+    transformation_note:str=Form(...,min_length=10,max_length=1000)):
+    try:
+        evidence_id=str(uuid.UUID(evidence_id))
+    except ValueError:
+        raise HTTPException(status_code=422,detail="Invalid evidence identifier.")
+    content=await file.read(MAX_EVIDENCE_BYTES+1)
+    if len(content)>MAX_EVIDENCE_BYTES:
+        raise HTTPException(status_code=413,detail="Derivative exceeds 5 MB.")
+    try:
+        result=create_redacted_text_derivative(evidence_id,password,file.filename or "redacted.txt",
+          content,transformation_note,
+          actor=(getattr(request.state,"operator",{}) or {}).get("operator_id","authenticated_operator"))
+    except EvidenceError as exc:
+        raise HTTPException(status_code=422,detail=str(exc))
+    record("evidence_redacted_derivative_created",{"evidence_id":result["id"],
+      "parent_evidence_id":evidence_id,"sha256":result["sha256"]})
     return result
 
 class EvidenceDecryptBody(BaseModel):
