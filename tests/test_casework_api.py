@@ -90,8 +90,8 @@ def test_indicator_creation_and_exact_technical_correlation():
 
 
 def test_contact_indicators_are_not_cross_case_correlated():
-    first = client.post("/api/v1/cases", json={"title": "Contact indicator one", "category": "fraud"}).json()
-    second = client.post("/api/v1/cases", json={"title": "Contact indicator two", "category": "fraud"}).json()
+    first = client.post("/api/v1/cases", json={"title": "Contact indicator one", "category": "payment_fraud"}).json()
+    second = client.post("/api/v1/cases", json={"title": "Contact indicator two", "category": "payment_fraud"}).json()
     for case in (first, second):
         response = client.post(f"/api/v1/cases/{case['case_id']}/indicators", json={
             "indicator_type": "phone", "value": "+1 (868) 555-0100",
