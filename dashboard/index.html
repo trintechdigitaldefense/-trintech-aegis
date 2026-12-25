@@ -10,7 +10,57 @@
 <section><div class="row"><h2>Tool inventory</h2><button class="secondary" id="refreshTools" type="button">Refresh</button></div><div id="tools"></div></section>
 <section><div class="row"><h2>GitHub visibility</h2><button class="secondary" id="refreshGithub" type="button">Refresh</button></div><p id="githubStatus" class="muted">Checking optional read-only connection…</p><label>Repository<select id="githubRepo"><option value="-trintech-aegis">AEGIS</option><option value="Sentinel">Sentinel</option><option value="Mirage">Mirage</option><option value="cyberguardian">CyberGuardian</option><option value="CamGuard">CamGuard</option><option value="fortifyone">FortifyOne</option><option value="Apex-Recon-">Apex Recon</option></select></label><div class="grid"><div><h3>Recent Actions</h3><div id="githubRuns"></div></div><div><h3>Pull requests</h3><div id="githubPulls"></div></div></div></section><section><div class="row"><h2>Knowledge base</h2><button class="secondary" id="refreshKnowledge" type="button">Refresh</button></div><div id="knowledgeDocs" class="muted">Loading approved local references…</div></section><section><h2>Encrypted evidence vault</h2><p class="muted">Accepts completed JSON, Markdown, text or PDF artifacts up to 5 MB. Files are encrypted before storage and never automatically passed to the AI. Keep the passphrase separately. Do not upload evidence until you have verified the engagement authorization.</p>
 <form id="evidenceForm"><label>Source tool<select name="source_tool"><option>FortifyOne</option><option>CamGuard</option><option>Sentinel</option><option>Mirage</option><option>Apex Recon</option><option>CyberGuardian</option></select></label><label>Tool version<input name="version" required></label><label>Engagement reference<input name="engagement_reference" required></label><label>Authorization reference<input name="authorization_reference" required></label><label>Scope summary<textarea name="scope_summary" required></textarea></label><label>Evidence file<input type="file" name="file" accept=".json,.md,.txt,.pdf" required></label><label>Encryption passphrase (14+ characters)<input type="password" name="password" minlength="14" required></label><label>Confirm passphrase<input type="password" name="password_confirm" minlength="14" required></label><button>Encrypt and import evidence</button></form><p id="evidenceMsg" class="muted"></p><div class="row"><h3>Stored evidence</h3><button class="secondary" id="refreshEvidence" type="button">Refresh</button></div><div id="evidenceList"></div>
-<form id="evidenceAnalyzeForm"><h3>Analyze supported JSON report</h3><label>Evidence ID<input name="evidence_id" required></label><label>Passphrase<input type="password" name="password" minlength="14" required></label><button>Parse report locally</button></form><pre id="evidenceAnalysis" class="muted">Structured analysis is read-only and never sent to the AI.</pre><form id="evidenceDecryptForm"><label>Evidence ID<input name="evidence_id" required></label><label>Passphrase<input type="password" name="password" minlength="14" required></label><button>Decrypt and download</button></form><p id="evidenceDecryptMsg" class="muted"></p></section><section><h2>Business pipeline</h2><p id="businessSummary" class="muted">Loading pipeline metrics…</p><div class="grid">
+<form id="evidenceAnalyzeForm"><h3>Analyze supported JSON report</h3><label>Evidence ID<input name="evidence_id" required></label><label>Passphrase<input type="password" name="password" minlength="14" required></label><button>Parse report locally</button></form><pre id="evidenceAnalysis" class="muted">Structured analysis is read-only and never sent to the AI.</pre><form id="evidenceDecryptForm"><label>Evidence ID<input name="evidence_id" required></label><label>Passphrase<input type="password" name="password" minlength="14" required></label><button>Decrypt and download</button></form><p id="evidenceDecryptMsg" class="muted"></p></section>
+<section id="threatIntelWorkspace">
+<div class="row"><h2>Scam &amp; Threat Intelligence</h2><button class="secondary" id="refreshCases" type="button">Refresh cases</button></div>
+<p class="muted">Local analyst workspace. Case records use the SQLCipher database boundary. Do not expose this prototype to the internet or enter client-sensitive data until production access controls are independently approved.</p>
+<div class="grid">
+<div>
+<h3>Open a case</h3>
+<form id="caseCreateForm">
+<label>Case title<input name="title" required minlength="3" maxlength="140" placeholder="Reported phishing campaign"></label>
+<label>Incident category<select name="category"><option value="phishing">Phishing</option><option value="impersonation">Impersonation</option><option value="payment_fraud">Payment fraud</option><option value="business_fraud">Business fraud</option><option value="malware">Malware</option><option value="account_compromise">Account compromise</option><option value="cyber_threat">Cyber threat</option><option value="other">Other</option></select></label>
+<label>Incident summary<textarea name="summary" maxlength="3000" placeholder="Describe the reported activity. Avoid unnecessary personal information."></textarea></label>
+<button>Create investigation case</button>
+</form><p id="caseCreateMsg" class="muted"></p>
+<h3>Investigation cases</h3><div id="threatCases" class="muted">Loading cases…</div>
+</div>
+<div>
+<h3>Selected case</h3><div id="selectedCase" class="item muted">Select a case to review its indicators and timeline.</div>
+<form id="caseStatusForm"><label>Case status<select name="status"><option>new</option><option>triage</option><option>evidence_review</option><option>analysis</option><option>report_draft</option><option>referred</option><option>closed</option></select></label><button>Update case status</button></form><p id="caseStatusMsg" class="muted"></p>
+<h3>Technical indicators</h3>
+<form id="indicatorForm"><fieldset id="indicatorFields" disabled>
+<label>Indicator type<select name="indicator_type"><option value="url">URL</option><option value="domain">Domain</option><option value="ip">IP address</option><option value="email">Email (case-only)</option><option value="phone">Phone (case-only)</option><option value="file_hash">File hash</option><option value="certificate_fingerprint">Certificate fingerprint</option><option value="campaign_signature">Campaign signature</option></select></label>
+<label>Indicator value<input name="value" required minlength="3" maxlength="2048" placeholder="example.invalid"></label>
+<label>Source description<input name="source_description" required minlength="3" maxlength="500" placeholder="Where this indicator was observed"></label>
+<label>Observed at (optional)<input name="observed_at" type="datetime-local"></label>
+<label>Confidence<select name="confidence"><option value="low">Low</option><option value="moderate">Moderate</option><option value="high">High</option><option value="confirmed_technical_fact">Confirmed technical fact</option></select></label>
+<label>Handling note<input name="handling_note" maxlength="500"></label>
+<button>Add indicator</button></fieldset></form><p id="indicatorMsg" class="muted"></p>
+<div id="caseIndicators"></div>
+<h3>Technical correlation candidates</h3><p class="muted">Exact technical matches only. Email and phone values are excluded from cross-case correlation. A match is not attribution.</p><div id="caseCorrelations"></div>
+</div>
+</div>
+<div class="grid">
+<div><h3>Incident timeline</h3>
+<form id="timelineForm"><fieldset id="timelineFields" disabled>
+<label>Event description<textarea name="description" required minlength="3" maxlength="1200"></textarea></label>
+<label>Source status<select name="source_status"><option value="reported">Reported</option><option value="observed">Observed</option><option value="corroborated">Corroborated</option><option value="unverified">Unverified</option></select></label>
+<label>Event date/time<input name="occurred_at" type="datetime-local"></label>
+<button>Add timeline event</button></fieldset></form><p id="timelineMsg" class="muted"></p><div id="caseTimeline"></div>
+</div>
+<div><h3>Linked evidence</h3>
+<form id="caseEvidenceForm"><fieldset id="caseEvidenceFields" disabled>
+<label>Existing evidence vault ID<input name="evidence_id" required placeholder="Paste evidence UUID"></label><button>Link evidence to case</button>
+</fieldset></form><p id="caseEvidenceMsg" class="muted"></p><div id="caseEvidenceList"></div>
+</div>
+</div>
+<section><h3>EBC electoral information references</h3>
+<p class="muted">Official-source guidance only. This is not a voter lookup, elector database or identity-verification service. Follow EBC access rules and use published reports, maps and aggregate statistics only where permitted.</p>
+<div id="ebcResources" class="item">Loading official EBC references…</div>
+</section>
+</section>
+<section><h2>Business pipeline</h2><p id="businessSummary" class="muted">Loading pipeline metrics…</p><div class="grid">
 <div><h3>New lead</h3><form id="leadForm"><label>Organization<input name="organization" required maxlength="160"></label><label>Service interest<input name="service_interest" required maxlength="160"></label><label>Stage<select name="stage"><option>new</option><option>contacted</option><option>qualified</option><option>proposal_in_progress</option><option>won</option><option>lost</option></select></label><label>Follow-up date<input type="date" name="next_follow_up"></label><label>Internal notes<textarea name="notes" maxlength="2000"></textarea></label><button>Save lead</button></form><p id="leadMsg" class="muted"></p></div>
 <div><h3>Proposal draft</h3><form id="proposalForm"><label>Title<input name="title" required></label><label>Service<input name="service" required></label><label>Amount TT$<input type="number" name="amount_ttd" min="0" step=".01" required></label><label>Lead ID optional<input name="lead_id"></label><label>Draft<textarea name="draft_text"></textarea></label><button>Save draft</button></form><p id="proposalMsg" class="muted"></p></div>
 <div><h3>Marketing draft</h3><form id="contentForm"><label>Platform<input name="platform" required></label><label>Campaign<input name="campaign" required></label><label>Title<input name="title" required></label><label>Content<textarea name="content" required></textarea></label><button>Save content</button></form><p id="contentMsg" class="muted"></p></div>
@@ -23,7 +73,78 @@
 <section><h2>Operator notice</h2><p class="muted">Early local prototype, not a production SOC or staffed 24/7 service. Do not expose this dashboard to the internet. Client data, multi-user access and sensitive records are not enabled.</p></section>
 <footer>TrinTech AEGIS • Local-first • Human-approved operations</footer></main>
 <script nonce="__AEGIS_CSP_NONCE__">
-let conversationId=sessionStorage.getItem("aegisConversation")||null;
+
+let selectedThreatCase=null;
+async function loadThreatCases(){
+ try{
+  const data=await api("/cases");
+  document.getElementById("threatCases").innerHTML=data.cases.map(c=>'<div class="item"><b>'+esc(c.title)+'</b><br><small>'+esc(c.case_id)+' · '+esc(c.category)+' · '+esc(c.status)+'</small><br><button class="secondary" type="button" data-open-case="'+esc(c.case_id)+'">Open case</button></div>').join("")||"No investigation cases yet.";
+ }catch(e){document.getElementById("threatCases").textContent=e.message;}
+}
+async function openThreatCase(caseId){
+ selectedThreatCase=caseId;
+ document.getElementById("indicatorFields").disabled=false;
+ document.getElementById("timelineFields").disabled=false;
+ document.getElementById("caseEvidenceFields").disabled=false;
+ try{
+  const [c,i,t,e,x]=await Promise.all([
+   api("/cases/"+encodeURIComponent(caseId)),
+   api("/cases/"+encodeURIComponent(caseId)+"/indicators"),
+   api("/cases/"+encodeURIComponent(caseId)+"/timeline"),
+   api("/cases/"+encodeURIComponent(caseId)+"/evidence"),
+   api("/cases/"+encodeURIComponent(caseId)+"/correlations")
+  ]);
+  document.getElementById("selectedCase").innerHTML='<b>'+esc(c.title)+'</b><br>'+esc(c.case_id)+'<br>Category: '+esc(c.category)+'<br>Status: '+esc(c.status)+'<br>Confidence: '+esc(c.confidence||"not assessed")+'<br><p>'+esc(c.summary||"No summary supplied.")+'</p>';
+  document.querySelector('#caseStatusForm [name="status"]').value=c.status;
+  document.getElementById("caseIndicators").innerHTML=i.indicators.map(v=>'<div class="item"><b>'+esc(v.indicator_type)+'</b>: '+esc(v.value)+'<br><small>'+esc(v.source_description)+' · '+esc(v.confidence)+' · '+(v.analyst_reviewed?"Reviewed":"Awaiting review")+'</small><br>'+(!v.analyst_reviewed?'<button class="secondary" data-review-indicator="'+esc(v.indicator_id)+'" type="button">Mark reviewed</button>':"")+'</div>').join("")||"No indicators added.";
+  document.getElementById("caseTimeline").innerHTML=t.events.map(v=>'<div class="item"><b>'+esc(v.source_status)+'</b> · '+esc(v.occurred_at)+'<br>'+esc(v.description)+'<br><small>Recorded: '+esc(v.recorded_at)+' · Evidence references: '+esc(v.evidence_ids.length)+'</small></div>').join("")||"No timeline events.";
+  document.getElementById("caseEvidenceList").innerHTML=e.evidence.map(v=>'<div class="item"><b>'+esc(v.source_tool)+'</b><br><small>'+esc(v.id)+' · SHA-256 '+esc(v.sha256)+'</small></div>').join("")||"No evidence linked.";
+  document.getElementById("caseCorrelations").innerHTML=x.candidates.map(v=>'<div class="item"><b>'+esc(v.indicator_type)+'</b><br>Matched case: '+esc(v.matched_case_id)+'<br><small>Candidate only · Analyst review required</small></div>').join("")||"No exact technical matches found.";
+ }catch(e){document.getElementById("selectedCase").textContent=e.message;}
+}
+async function loadEbcResources(){
+ try{
+  const d=await api("/intelligence/ebc-reference");
+  document.getElementById("ebcResources").innerHTML='<b>'+esc(d.organisation)+'</b><br>'+d.resources.map(r=>'<div class="item"><b>'+esc(r.title)+'</b><br><small>'+esc(r.mode.replaceAll("_"," "))+'</small><br><a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">Open official EBC resource</a></div>').join("")+'<p class="muted">'+esc(d.note)+'</p><p class="muted">Automated access: '+esc(d.automation)+'</p>';
+ }catch(e){document.getElementById("ebcResources").textContent=e.message;}
+}
+document.getElementById("caseCreateForm").addEventListener("submit",async e=>{
+ e.preventDefault();const d=values(e.target);
+ try{const c=await api("/cases",{method:"POST",body:JSON.stringify(d)});document.getElementById("caseCreateMsg").textContent="Case created: "+c.case_id;e.target.reset();await loadThreatCases();await openThreatCase(c.case_id);}
+ catch(x){document.getElementById("caseCreateMsg").textContent=x.message;}
+});
+document.getElementById("threatCases").addEventListener("click",e=>{
+ const id=e.target.dataset.openCase;if(id)openThreatCase(id);
+});
+document.getElementById("caseStatusForm").addEventListener("submit",async e=>{
+ e.preventDefault();if(!selectedThreatCase)return;
+ try{const d=values(e.target);await api("/cases/"+encodeURIComponent(selectedThreatCase),{method:"PATCH",body:JSON.stringify(d)});document.getElementById("caseStatusMsg").textContent="Case status updated.";loadThreatCases();openThreatCase(selectedThreatCase);}
+ catch(x){document.getElementById("caseStatusMsg").textContent=x.message;}
+});
+document.getElementById("indicatorForm").addEventListener("submit",async e=>{
+ e.preventDefault();if(!selectedThreatCase)return;const d=values(e.target);
+ if(d.observed_at)d.observed_at=new Date(d.observed_at).toISOString();else delete d.observed_at;
+ try{await api("/cases/"+encodeURIComponent(selectedThreatCase)+"/indicators",{method:"POST",body:JSON.stringify(d)});document.getElementById("indicatorMsg").textContent="Indicator added. It has not been marked reviewed.";e.target.reset();openThreatCase(selectedThreatCase);}
+ catch(x){document.getElementById("indicatorMsg").textContent=x.message;}
+});
+document.getElementById("caseIndicators").addEventListener("click",async e=>{
+ const id=e.target.dataset.reviewIndicator;if(!id||!selectedThreatCase)return;
+ try{await api("/cases/"+encodeURIComponent(selectedThreatCase)+"/indicators/"+encodeURIComponent(id)+"/review",{method:"POST"});openThreatCase(selectedThreatCase);}
+ catch(x){document.getElementById("indicatorMsg").textContent=x.message;}
+});
+document.getElementById("timelineForm").addEventListener("submit",async e=>{
+ e.preventDefault();if(!selectedThreatCase)return;const d=values(e.target);
+ if(d.occurred_at)d.occurred_at=new Date(d.occurred_at).toISOString();else delete d.occurred_at;
+ try{await api("/cases/"+encodeURIComponent(selectedThreatCase)+"/timeline",{method:"POST",body:JSON.stringify(d)});document.getElementById("timelineMsg").textContent="Timeline event recorded.";e.target.reset();openThreatCase(selectedThreatCase);}
+ catch(x){document.getElementById("timelineMsg").textContent=x.message;}
+});
+document.getElementById("caseEvidenceForm").addEventListener("submit",async e=>{
+ e.preventDefault();if(!selectedThreatCase)return;const d=values(e.target);
+ try{await api("/cases/"+encodeURIComponent(selectedThreatCase)+"/evidence/"+encodeURIComponent(d.evidence_id),{method:"POST"});document.getElementById("caseEvidenceMsg").textContent="Evidence linked.";e.target.reset();openThreatCase(selectedThreatCase);}
+ catch(x){document.getElementById("caseEvidenceMsg").textContent=x.message;}
+});
+document.getElementById("refreshCases").addEventListener("click",loadThreatCases);
+\nlet conversationId=sessionStorage.getItem("aegisConversation")||null;
 const apiKey=sessionStorage.getItem("aegisKey")||prompt("Enter your local AEGIS API key");
 if(apiKey)sessionStorage.setItem("aegisKey",apiKey);
 async function api(path,options={}){const headers={"Authorization":"Bearer "+(apiKey||""),...(options.headers||{})};if(!(options.body instanceof FormData))headers["Content-Type"]="application/json";const r=await fetch("/api/v1"+path,{...options,headers});if(!r.ok)throw new Error(await r.text());return r.json();}
@@ -63,5 +184,5 @@ document.getElementById("authForm").addEventListener("submit",async e=>{e.preven
 document.getElementById("approvals").addEventListener("click",async e=>{const id=e.target.dataset.approve||e.target.dataset.reject;if(!id)return;const status=e.target.dataset.approve?"approved_for_separate_human_execution":"rejected";try{await api("/approvals/"+id,{method:"PATCH",body:JSON.stringify({status,note:"Reviewed by local operator"})});loadApprovals();}catch(x){document.getElementById("approvalMsg").textContent=x.message;}});
 document.getElementById("memories").addEventListener("click",async e=>{const id=e.target.dataset.memApprove||e.target.dataset.memReject;if(!id)return;const status=e.target.dataset.memApprove?"approved":"rejected";try{await api("/memory/"+id,{method:"PATCH",body:JSON.stringify({status})});loadMemories();}catch(x){document.getElementById("memoryMsg").textContent=x.message;}});
 document.getElementById("refreshTools").addEventListener("click",loadTools);document.getElementById("refreshKnowledge").addEventListener("click",loadKnowledge);document.getElementById("refreshWebsite").addEventListener("click",loadWebsite);document.getElementById("refreshBriefing").addEventListener("click",loadBriefing);document.getElementById("refreshEvidence").addEventListener("click",loadEvidence);document.getElementById("refreshGithub").addEventListener("click",loadGithub);document.getElementById("githubRepo").addEventListener("change",loadGithub);document.getElementById("refreshTasks").addEventListener("click",loadTasks);document.getElementById("refreshMemories").addEventListener("click",loadMemories);
-loadHealth();loadModel();loadWebsite();loadTools();loadKnowledge();loadGithub();loadBriefing();loadEvidence();loadTasks();loadApprovals();loadMemories();loadBusiness();
+loadHealth();loadModel();loadWebsite();loadTools();loadKnowledge();loadGithub();loadBriefing();loadEvidence();loadTasks();loadApprovals();loadMemories();loadBusiness();loadThreatCases();loadEbcResources();
 </script></body></html>
