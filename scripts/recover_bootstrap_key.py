@@ -14,6 +14,7 @@ if str(ROOT) not in sys.path:
 
 from aegis import key_manager, identity
 from aegis.config import DATABASE
+from aegis.runtime_lock import acquire_runtime_lock
 
 
 def main():
@@ -26,7 +27,10 @@ def main():
     if not DATABASE.exists():
         raise SystemExit("AEGIS database does not exist; refusing recovery.")
     passphrase = getpass.getpass("AEGIS SQLCipher database passphrase: ")
+    lock = None
     try:
+        # Refuse to race an active API process or its WAL checkpoint.
+        lock = acquire_runtime_lock(DATABASE)
         key_manager.unlock(passphrase, DATABASE)
         result = identity.rotate_bootstrap_key("local-break-glass")
         print("\nNew AEGIS bootstrap API key (displayed once):")
@@ -37,6 +41,8 @@ def main():
         raise SystemExit("Bootstrap recovery failed safely: " + str(exc))
     finally:
         key_manager.clear_key()
+        if lock is not None:
+            lock.close()
 
 
 if __name__ == "__main__":
