@@ -230,7 +230,7 @@ def operator_login(body:OperatorLoginBody):
 
 @app.post("/api/v1/operators",status_code=201)
 def operator_create(request:Request,body:OperatorCreateBody):
-    if getattr(request.state,"operator",{}).get("role")!="bootstrap":
+    if getattr(request.state,"operator",{}).get("role") not in {"bootstrap","admin"}:
         raise HTTPException(status_code=403,detail="Operator provisioning requires the local bootstrap API key.")
     try:
         return identity.create_operator(body.username,body.password,body.role)
