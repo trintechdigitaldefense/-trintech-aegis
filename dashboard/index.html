@@ -159,7 +159,7 @@ document.getElementById("operatorLoginForm").addEventListener("submit",async e=>
 });
 document.getElementById("operatorCreateForm").addEventListener("submit",async e=>{
  e.preventDefault();try{const result=await api("/operators",{method:"POST",body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});
- document.getElementById("operatorCreateMsg").textContent="Created "+result.username+" ("+result.role+"). Deliver the temporary password securely and have the operator change it through an approved process.";
+ document.getElementById("operatorCreateMsg").textContent="Created "+result.username+" ("+result.role+"). Deliver the initial password through a secure channel. Operators can rotate credentials through the authenticated account endpoint.";
  e.target.reset();
  }catch(x){document.getElementById("operatorCreateMsg").textContent=x.message;}
 });
