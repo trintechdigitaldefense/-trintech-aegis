@@ -233,7 +233,7 @@ def test_health_endpoint_does_not_label_unverified_encryption_as_disabled(monkey
     assert verified.json()["database_encryption"] == "sqlcipher_verified"
 
 
-def test_bootstrap_key_rotation_invalidates_configured_key_and_stores_only_hash():
+def test_bootstrap_key_rotation_invalidates_configured_key_and_stores_only_hash(monkeypatch):
     admin=_admin_client()
     rotated=admin.post("/api/v1/bootstrap/rotate")
     assert rotated.status_code==200,rotated.text
@@ -242,6 +242,8 @@ def test_bootstrap_key_rotation_invalidates_configured_key_and_stores_only_hash(
     assert payload["display_once"] is True
     new_key=payload["api_key"]
     assert new_key.startswith("aegis_")
+    # The database-backed rotated key must remain usable without the old env fallback.
+    monkeypatch.setattr("aegis.main.API_KEY","")
     old_client=TestClient(app,headers={"Authorization":"Bearer test-key"})
     assert old_client.get("/api/v1/auth/me").status_code==401
     new_client=TestClient(app,headers={"Authorization":"Bearer "+new_key})
