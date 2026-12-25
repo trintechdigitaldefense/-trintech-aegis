@@ -117,8 +117,14 @@ async def require_local_api_key(request: Request, call_next):
                     response=JSONResponse(status_code=401,content={"detail":"A valid AEGIS operator session is required."})
                 else:
                     request.state.operator=operator
-                    if (request.url.path.endswith("/approve") or request.url.path.endswith("/pdf")) and operator["role"] not in {"reviewer","admin"}:
+                    if operator["role"] not in {"analyst","reviewer","admin"}:
+                        response=JSONResponse(status_code=403,content={"detail":"Operator role is not authorized."})
+                    elif (request.url.path.endswith("/approve") or request.url.path.endswith("/pdf")) and operator["role"] not in {"reviewer","admin"}:
                         response=JSONResponse(status_code=403,content={"detail":"Reviewer or administrator role required."})
+                    elif request.url.path == "/api/v1/operators" and request.method == "POST" and operator["role"] != "admin":
+                        response=JSONResponse(status_code=403,content={"detail":"Administrator role required to provision operators."})
+                    elif request.url.path == "/api/v1/maintenance/retention" and request.method == "POST" and operator["role"] != "admin":
+                        response=JSONResponse(status_code=403,content={"detail":"Administrator role required for retention deletion."})
     if request.url.path.startswith("/api/"):
         client=request.client.host if request.client else "local"
         api_bucket=RATE_BUCKETS["api:"+client]
@@ -901,8 +907,10 @@ def audit_integrity():
 
 @app.get("/api/v1/system/status")
 def system_status():
+    encrypted=encryption_verified()
     return {"api":"online","model_server":"ready" if model_health_check() else "unavailable",
-      "model_name":MODEL_NAME,"database_encryption":"not_enabled",
+      "model_name":MODEL_NAME,"database_encryption":"enabled" if encrypted else "unverified",
+      "database_encryption_verified":encrypted,
       "client_sensitive_data_allowed":False,"data_classification":"non_sensitive_internal_only",
       "retention_mode":"operator_confirmed_manual",
       "github_read_only_configured":github_configured(),"execution":"disabled"}
