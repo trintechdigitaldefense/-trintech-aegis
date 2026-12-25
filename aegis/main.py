@@ -221,12 +221,27 @@ class OperatorLoginBody(StrictBody):
     username: str=Field(min_length=3,max_length=64)
     password: str=Field(min_length=1,max_length=256)
 
+class PasswordChangeBody(StrictBody):
+    current_password: str=Field(min_length=1,max_length=256)
+    new_password: str=Field(min_length=16,max_length=256)
+
 @app.post("/api/v1/auth/login")
 def operator_login(body:OperatorLoginBody):
     operator=identity.authenticate(body.username,body.password)
     if operator is None:
         raise HTTPException(status_code=401,detail="Invalid operator credentials.")
     return identity.issue_session(operator)
+
+@app.post("/api/v1/auth/password")
+def operator_password_change(request:Request,body:PasswordChangeBody):
+    operator=getattr(request.state,"operator",{}) or {}
+    if not operator.get("operator_id") or operator["operator_id"]=="bootstrap-api-key":
+        raise HTTPException(status_code=403,detail="Password rotation requires an individual operator account.")
+    try:
+        identity.change_password(operator["operator_id"],body.current_password,body.new_password)
+    except identity.IdentityError as exc:
+        raise HTTPException(status_code=422,detail=str(exc))
+    return {"password_changed":True,"sessions_revoked":True,"message":"Sign in again with the new password."}
 
 @app.post("/api/v1/operators",status_code=201)
 def operator_create(request:Request,body:OperatorCreateBody):
