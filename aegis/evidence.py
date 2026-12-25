@@ -65,6 +65,8 @@ def import_evidence(source_tool,version,engagement_reference,authorization_refer
         try: path.unlink()
         except OSError: pass
         raise
+    from .forensics import append_custody_event
+    append_custody_event(evidence_id, "imported")
     return {"id":evidence_id,"source_tool":source_tool,"sha256":digest,"size_bytes":len(content),
       "encrypted":True,"auto_ingested":False,"note":"Evidence is encrypted at rest and is not automatically sent to the AI model."}
 
