@@ -104,8 +104,6 @@ async def require_local_api_key(request: Request, call_next):
     if response is None and request.url.path.startswith("/api/"):
         if request.url.path == "/api/v1/auth/login":
             request.state.operator = None
-        elif not API_KEY:
-            response=JSONResponse(status_code=503,content={"detail":"AEGIS_API_KEY is not configured. Run the installer again or configure .env."})
         else:
             bearer=(request.headers.get("authorization") or "")
             token=bearer[7:] if bearer.startswith("Bearer ") else ""
