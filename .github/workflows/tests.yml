@@ -49,7 +49,7 @@ jobs:
           lines=["### AEGIS CycloneDX SBOM", "", f"Components: {len(components)}", ""]
           lines += [f"- {item.get('name','unknown')} {item.get('version','')}" for item in components]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-              summary.write("\\n".join(lines)+"\\n")
+              summary.write("\n".join(lines)+"\n")
           PY
           if [ $audit_status -ne 0 ]; then exit $audit_status; fi
           exit $sbom_status
