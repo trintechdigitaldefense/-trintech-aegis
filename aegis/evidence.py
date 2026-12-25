@@ -131,6 +131,8 @@ def create_redacted_text_derivative(parent_evidence_id, password, filename, cont
     if parent is None:
         raise EvidenceError("Parent evidence record not found.")
     parent_name=Path(parent["metadata"]["filename"]).name
+    if Path(filename).suffix.lower() not in {".txt",".md"}:
+        raise EvidenceError("Redacted derivative filename must end in .txt or .md.")
     if Path(parent_name).suffix.lower() not in {".txt",".md"}:
         raise EvidenceError("Redacted derivatives are currently supported only for UTF-8 TXT and Markdown originals.")
     if not isinstance(content,bytes) or not content or len(content)>MAX_EVIDENCE_BYTES:
