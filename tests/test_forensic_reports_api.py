@@ -204,3 +204,22 @@ def test_report_release_rejects_new_evidence_custody_event_after_approval():
     )
     with pytest.raises(forensic_reports.ReportError,match="custody history changed"):
         forensic_reports.release_report(draft["report_id"],actor="OP-333333333333")
+
+
+def test_released_report_archive_remains_retrievable_after_later_custody_events():
+    case=casework.create_case("Released archive stability test","cyber_threat","Synthetic regression test.")
+    evidence_id=_insert_synthetic_evidence(case["case_id"],"archive-stability")
+    draft=forensic_reports.create_draft(case["case_id"],creator_id="OP-555555555555")
+    forensic_reports.approve_report(
+        draft["report_id"],"OP-666666666666",
+        "Independent review of synthetic report manifest and source limitations."
+    )
+    first=forensic_reports.release_report(draft["report_id"],actor="OP-666666666666")
+    assert first["status"]=="released"
+    forensics.append_custody_event(
+        evidence_id,"reviewed",actor="OP-777777777777",case_id=case["case_id"],
+        note="Later custody activity after report release."
+    )
+    repeated=forensic_reports.release_report(draft["report_id"],actor="OP-666666666666")
+    assert repeated["pdf"]==first["pdf"]
+    assert repeated["sha256"]==first["sha256"]
