@@ -4,7 +4,7 @@ import secrets, uuid, time, json
 from collections import defaultdict, deque
 from pathlib import Path
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from .model import complete, ModelUnavailable, health_check as model_health_check
 from .retrieval import retrieve
 from .audit import record, recent, verify_chain
@@ -21,6 +21,8 @@ from .github_readonly import configured as github_configured, repository as gith
 from .retention import preview_retention, apply_retention
 from .data_guard import validate_plaintext, SensitiveDataError
 from .database import encryption_verified
+from . import casework
+from .threat_intel import CaseStatus, Confidence, IndicatorType
 
 app=FastAPI(title="TrinTech AEGIS",version="0.2.0",
  description="Local-first TrinTech operations assistant. High-impact actions are disabled.")
@@ -181,6 +183,34 @@ class ContentBody(BaseModel):
 class ContentUpdateBody(BaseModel):
     status: str
     content: str|None=Field(default=None,max_length=8000)
+
+
+class StrictBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+class ThreatCaseCreateBody(StrictBody):
+    title: str=Field(min_length=3,max_length=140)
+    category: str=Field(pattern="^(phishing|impersonation|payment_fraud|business_fraud|malware|account_compromise|cyber_threat|other)$")
+    summary: str=Field(default="",max_length=3000)
+
+class ThreatCaseUpdateBody(StrictBody):
+    status: str|None=Field(default=None,pattern="^(new|triage|evidence_review|analysis|report_draft|referred|closed)$")
+    confidence: str|None=Field(default=None,pattern="^(low|moderate|high|confirmed_technical_fact)$")
+    confidence_rationale: str|None=Field(default=None,min_length=5,max_length=1200)
+
+class ThreatIndicatorCreateBody(StrictBody):
+    indicator_type: IndicatorType
+    value: str=Field(min_length=3,max_length=2048)
+    source_description: str=Field(min_length=3,max_length=500)
+    observed_at: str|None=Field(default=None,max_length=40)
+    confidence: str=Field(default="low",pattern="^(low|moderate|high|confirmed_technical_fact)$")
+    handling_note: str=Field(default="",max_length=500)
+
+class ThreatTimelineCreateBody(StrictBody):
+    description: str=Field(min_length=3,max_length=1200)
+    source_status: str=Field(pattern="^(reported|observed|corroborated|unverified)$")
+    occurred_at: str|None=Field(default=None,max_length=40)
+    evidence_ids: list[str]=Field(default_factory=list,max_length=50)
 
 class AuthorizationBody(BaseModel):
     written_authorization: bool=False
@@ -474,6 +504,146 @@ def github_pulls(repo_name:str,limit:int=10):
     except GitHubUnavailable as exc:
         record("github_pull_requests_read_failed",{"repository":repo_name})
         raise HTTPException(status_code=503,detail=str(exc))
+
+
+@app.get("/api/v1/cases")
+def threat_cases_list(limit:int=50,status:str|None=None):
+    if status and status not in {item.value for item in CaseStatus}:
+        raise HTTPException(status_code=422,detail="Invalid case status.")
+    return {"cases":casework.list_cases(limit,status),"storage":"sqlcipher_workspace"}
+
+@app.post("/api/v1/cases",status_code=201)
+def threat_case_create(body:ThreatCaseCreateBody):
+    try:
+        validate_plaintext(body.title)
+        validate_plaintext(body.summary)
+        result=casework.create_case(body.title,body.category,body.summary)
+    except SensitiveDataError as exc:
+        raise HTTPException(status_code=422,detail=str(exc))
+    record("threat_case_created",{"case_id":result["case_id"],"category":result["category"]})
+    return result
+
+@app.get("/api/v1/cases/{case_id}")
+def threat_case_get(case_id:str):
+    if not __import__("re").fullmatch(r"TTD-[A-Z0-9]{8}",case_id):
+        raise HTTPException(status_code=422,detail="Invalid case identifier.")
+    result=casework.get_case(case_id)
+    if result is None:
+        raise HTTPException(status_code=404,detail="Case not found.")
+    return result
+
+@app.patch("/api/v1/cases/{case_id}")
+def threat_case_update(case_id:str,body:ThreatCaseUpdateBody):
+    if not __import__("re").fullmatch(r"TTD-[A-Z0-9]{8}",case_id):
+        raise HTTPException(status_code=422,detail="Invalid case identifier.")
+    if body.status is None and body.confidence is None and body.confidence_rationale is None:
+        raise HTTPException(status_code=422,detail="At least one case field must be supplied.")
+    if body.confidence is not None and not body.confidence_rationale:
+        raise HTTPException(status_code=422,detail="A written rationale is required when setting confidence.")
+    if body.confidence_rationale is not None:
+        try: validate_plaintext(body.confidence_rationale)
+        except SensitiveDataError as exc: raise HTTPException(status_code=422,detail=str(exc))
+    result=casework.update_case(case_id,body.status,body.confidence,body.confidence_rationale)
+    if result is None:
+        raise HTTPException(status_code=404,detail="Case not found.")
+    record("threat_case_updated",{"case_id":case_id,"status":result["status"],"confidence":result["confidence"]})
+    return result
+
+@app.get("/api/v1/cases/{case_id}/indicators")
+def threat_indicators_list(case_id:str):
+    if casework.get_case(case_id) is None:
+        raise HTTPException(status_code=404,detail="Case not found.")
+    return {"indicators":casework.list_indicators(case_id)}
+
+@app.post("/api/v1/cases/{case_id}/indicators",status_code=201)
+def threat_indicator_create(case_id:str,body:ThreatIndicatorCreateBody):
+    try:
+        if body.observed_at:
+            from datetime import datetime
+            parsed=datetime.fromisoformat(body.observed_at.replace("Z","+00:00"))
+            if parsed.tzinfo is None or parsed.utcoffset() is None:
+                raise ValueError("Observed timestamp must include a timezone.")
+            observed_at=parsed.astimezone(__import__("datetime").timezone.utc).isoformat()
+        else:
+            observed_at=None
+        validate_plaintext(body.source_description)
+        validate_plaintext(body.handling_note)
+        result=casework.add_indicator(case_id,body.indicator_type.value,body.value,
+          body.source_description,observed_at,body.confidence,body.handling_note)
+    except SensitiveDataError as exc:
+        raise HTTPException(status_code=422,detail=str(exc))
+    except (ValueError,UnicodeError) as exc:
+        raise HTTPException(status_code=422,detail=str(exc))
+    if result is None:
+        raise HTTPException(status_code=404,detail="Case not found.")
+    record("threat_indicator_added",{"case_id":case_id,"indicator_id":result["indicator_id"],
+      "indicator_type":result["indicator_type"],"value_logged":False})
+    return result
+
+@app.post("/api/v1/cases/{case_id}/indicators/{indicator_id}/review")
+def threat_indicator_review(case_id:str,indicator_id:str):
+    indicator=casework.get_indicator(indicator_id)
+    if indicator is None or indicator["case_id"]!=case_id:
+        raise HTTPException(status_code=404,detail="Indicator not found in this case.")
+    result=casework.review_indicator(indicator_id)
+    record("threat_indicator_reviewed",{"case_id":case_id,"indicator_id":indicator_id})
+    return result
+
+@app.get("/api/v1/cases/{case_id}/correlations")
+def threat_case_correlations(case_id:str):
+    if casework.get_case(case_id) is None:
+        raise HTTPException(status_code=404,detail="Case not found.")
+    candidates=casework.correlation_candidates(case_id)
+    record("threat_indicator_correlations_reviewed",{"case_id":case_id,"candidate_count":len(candidates)})
+    return {"candidates":candidates,"attribution":"not_established",
+      "review_required":True,"matching":"exact technical indicators only; email and phone excluded"}
+
+@app.get("/api/v1/cases/{case_id}/timeline")
+def threat_timeline_list(case_id:str):
+    if casework.get_case(case_id) is None:
+        raise HTTPException(status_code=404,detail="Case not found.")
+    return {"events":casework.list_timeline(case_id)}
+
+@app.post("/api/v1/cases/{case_id}/timeline",status_code=201)
+def threat_timeline_create(case_id:str,body:ThreatTimelineCreateBody):
+    try:
+        validate_plaintext(body.description)
+        if body.occurred_at:
+            from datetime import datetime, timezone
+            parsed=datetime.fromisoformat(body.occurred_at.replace("Z","+00:00"))
+            if parsed.tzinfo is None or parsed.utcoffset() is None:
+                raise ValueError("Event timestamp must include a timezone.")
+            occurred_at=parsed.astimezone(timezone.utc).isoformat()
+        else:
+            occurred_at=None
+        result=casework.add_timeline_event(case_id,body.description,body.source_status,
+          occurred_at,body.evidence_ids)
+    except SensitiveDataError as exc:
+        raise HTTPException(status_code=422,detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=422,detail=str(exc))
+    if result is None:
+        raise HTTPException(status_code=404,detail="Case not found.")
+    record("threat_timeline_event_added",{"case_id":case_id,"event_id":result["event_id"],
+      "evidence_count":len(result["evidence_ids"])})
+    return result
+
+@app.get("/api/v1/cases/{case_id}/evidence")
+def threat_case_evidence_list(case_id:str):
+    if casework.get_case(case_id) is None:
+        raise HTTPException(status_code=404,detail="Case not found.")
+    return {"evidence":casework.list_case_evidence(case_id)}
+
+@app.post("/api/v1/cases/{case_id}/evidence/{evidence_id}")
+def threat_case_evidence_link(case_id:str,evidence_id:str):
+    try:
+        result=casework.link_evidence(case_id,evidence_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422,detail=str(exc))
+    if result is None:
+        raise HTTPException(status_code=404,detail="Case not found.")
+    record("threat_case_evidence_linked",{"case_id":case_id,"evidence_id":evidence_id})
+    return {"case_id":case_id,"evidence":result}
 
 @app.get("/api/v1/evidence")
 def evidence_list(limit:int=100):
