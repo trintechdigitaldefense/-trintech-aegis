@@ -186,8 +186,12 @@ def test_admin_password_recovery_revokes_all_sessions(monkeypatch):
     operator_id=created.json()["operator_id"]
     existing=_login_operator(username,old_password)
     audit_events=[]
-    monkeypatch.setattr("aegis.main.record",lambda event,details:audit_events.append((event,details)))
-    recovered=admin.post(f"/api/v1/operators/{operator_id}/recover",json={"new_password":new_password})
+    original_record = __import__("aegis.identity", fromlist=["record_on_connection"]).record_on_connection
+    def capture_record(db, event, details):
+        audit_events.append((event, details))
+        return original_record(db, event, details)
+    monkeypatch.setattr("aegis.identity.record_on_connection", capture_record)
+    recovered=admin.post("/api/v1/operators/"+operator_id+"/recover",json={"new_password":new_password})
     assert recovered.status_code==200,recovered.text
     assert audit_events==[("operator_password_recovered",{
       "actor_id":actor_id,"operator_id":operator_id,"sessions_revoked":True
@@ -227,3 +231,70 @@ def test_health_endpoint_does_not_label_unverified_encryption_as_disabled(monkey
     verified = bootstrap.get("/health")
     assert verified.status_code == 200
     assert verified.json()["database_encryption"] == "sqlcipher_verified"
+
+
+def test_bootstrap_key_rotation_invalidates_configured_key_and_stores_only_hash():
+    admin=_admin_client()
+    rotated=admin.post("/api/v1/bootstrap/rotate")
+    assert rotated.status_code==200,rotated.text
+    payload=rotated.json()
+    assert payload["rotated"] is True
+    assert payload["display_once"] is True
+    new_key=payload["api_key"]
+    assert new_key.startswith("aegis_")
+    old_client=TestClient(app,headers={"Authorization":"Bearer test-key"})
+    assert old_client.get("/api/v1/auth/me").status_code==401
+    new_client=TestClient(app,headers={"Authorization":"Bearer "+new_key})
+    assert new_client.get("/api/v1/operators").status_code != 401
+    from aegis.workspace import connect
+    import hashlib
+    with connect() as db:
+        row=db.execute("SELECT key_hash FROM aegis_bootstrap_key WHERE id=1").fetchone()
+    assert row is not None
+    assert row["key_hash"]==hashlib.sha256(new_key.encode()).hexdigest()
+    assert row["key_hash"] != new_key
+
+
+def test_bootstrap_rotation_requires_individual_admin_session():
+    denied=bootstrap.post("/api/v1/bootstrap/rotate")
+    assert denied.status_code==403
+
+
+def test_operator_creation_rolls_back_when_audit_append_fails(monkeypatch):
+    username="atomic-create-"+secrets.token_hex(4)
+    password="example-Atomic-Password-"+secrets.token_hex(8)
+    def fail_audit(*args,**kwargs):
+        raise RuntimeError("simulated audit storage failure")
+    monkeypatch.setattr("aegis.identity.record_on_connection",fail_audit)
+    response=bootstrap.post("/api/v1/operators",json={
+        "username":username,"password":password,"role":"analyst"
+    })
+    assert response.status_code==409
+    assert bootstrap.post("/api/v1/auth/login",json={
+        "username":username,"password":password
+    }).status_code==401
+
+
+def test_operator_recovery_rolls_back_when_audit_append_fails(monkeypatch):
+    admin=_admin_client()
+    username="atomic-recover-"+secrets.token_hex(4)
+    old_password="example-Old-Atomic-Password-"+secrets.token_hex(8)
+    new_password="example-New-Atomic-Password-"+secrets.token_hex(8)
+    created=bootstrap.post("/api/v1/operators",json={
+        "username":username,"password":old_password,"role":"analyst"
+    })
+    assert created.status_code==201
+    operator_id=created.json()["operator_id"]
+    def fail_audit(*args,**kwargs):
+        raise RuntimeError("simulated audit storage failure")
+    monkeypatch.setattr("aegis.identity.record_on_connection",fail_audit)
+    recovered=admin.post("/api/v1/operators/"+operator_id+"/recover",json={
+        "new_password":new_password
+    })
+    assert recovered.status_code==500
+    assert bootstrap.post("/api/v1/auth/login",json={
+        "username":username,"password":old_password
+    }).status_code==200
+    assert bootstrap.post("/api/v1/auth/login",json={
+        "username":username,"password":new_password
+    }).status_code==401
