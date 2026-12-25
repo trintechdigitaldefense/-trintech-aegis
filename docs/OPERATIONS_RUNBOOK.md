@@ -119,6 +119,10 @@ The EBC module is reference-only for official electoral-administration and aggre
 7. If checks fail, stop AEGIS, restore the previous code and dependency set, and restore the pre-upgrade database only if schema changes require it.
 8. Record the upgrade/rollback commit SHA and outcome.
 
+## Android / Termux acceptance procedure
+
+Use [`ANDROID_ACCEPTANCE_DRILL.md`](ANDROID_ACCEPTANCE_DRILL.md) for the repeatable SQLCipher, crash recovery, background, reboot, clean restore, filesystem and local-model interruption drills. Retain redacted test output and the exact repository SHA. The existence of the procedure is not evidence that the drills passed.
+
 ## 10. Operator pilot prerequisites
 
 Before an internal operator pilot is accepted, retain evidence of:
