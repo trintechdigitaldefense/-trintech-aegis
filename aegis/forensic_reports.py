@@ -101,8 +101,8 @@ def _draft_payload(case_id):
         "report_notes": [
             "This report summarizes information recorded in AEGIS; it is not a determination of criminal liability or identity.",
             "Intake summaries and reported events are not independently verified unless corroborated by a separate source.",
-            "Observed technical indicators are limited to the supplied records and are not proof of who controlled an account, device, domain or network.",
             "Evidence manifest hashes are recorded intake values; report generation does not decrypt or re-hash original evidence bytes. Run the evidence integrity-check workflow before relying on a current file-integrity claim.",
+            "Observed technical indicators are limited to the supplied records and are not proof of who controlled an account, device, domain or network.",
             "No private-person identity search, voter-register lookup or residential-address inference was performed.",
             "Absence of an item from this report does not establish that the event did not occur.",
         ],
