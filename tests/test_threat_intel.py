@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import hashlib
 
 import pytest
 from pydantic import ValidationError
@@ -18,7 +19,7 @@ from aegis.threat_intel import (
 
 
 def test_sha256_hashes_exact_bytes():
-    assert sha256_bytes(b"evidence") == "evidence".encode().hex() if False else sha256_bytes(b"evidence") == __import__("hashlib").sha256(b"evidence").hexdigest()
+    assert sha256_bytes(b"evidence") == hashlib.sha256(b"evidence").hexdigest()
 
 
 def test_case_requires_timezone_and_rejects_extra_fields():
