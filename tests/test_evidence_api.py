@@ -88,11 +88,11 @@ def test_redacted_text_derivative_preserves_original_and_records_parent(tmp_path
     redacted=b"Account: [REDACTED]\nReference: [REDACTED]\n"
     parent=evidence.import_evidence("CamGuard","0.7.0","ENG-DERIV-1","AUTH-DERIV-1",
       "Authorized synthetic text evidence","original.txt","text/plain",original,password,
-      actor="test-operator")
+      actor="OP-AAAAAAAAAAAA")
     parent_hash=parent["sha256"]
     derivative=evidence.create_redacted_text_derivative(parent["id"],password,"redacted.txt",
       redacted,"Removed synthetic account and transaction identifiers from the working copy.",
-      actor="test-operator")
+      actor="OP-AAAAAAAAAAAA")
     assert derivative["derivative_of"]==parent["id"]
     assert derivative["transformation_type"]=="redacted_text"
     assert derivative["original_sha256_unchanged"] is True
