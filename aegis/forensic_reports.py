@@ -275,7 +275,7 @@ def _pdf_bytes(report):
     return output.getvalue()
 
 
-def release_report(report_id):
+def release_report(report_id, actor='authenticated_operator'):
     report = get_report(report_id)
     if not report:
         return None
@@ -305,7 +305,7 @@ def release_report(report_id):
         if not cur.rowcount:
             raise ReportError("Report state changed; reload before releasing.")
         for item in report["content"]["evidence"]:
-            append_custody_event(item["evidence_id"], "report_released", case_id=report["case_id"],
+            append_custody_event(item["evidence_id"], "report_released", actor=actor, case_id=report["case_id"],
               note="Approved PDF report released.", db=db)
     return {"report_id":report_id,"case_id":report["case_id"],"pdf":pdf,
       "sha256":digest,"status":"released"}
