@@ -117,14 +117,17 @@ async def require_local_api_key(request: Request, call_next):
                     response=JSONResponse(status_code=401,content={"detail":"A valid AEGIS operator session is required."})
                 else:
                     request.state.operator=operator
-                    if operator["role"] not in {"analyst","reviewer","admin"}:
-                        response=JSONResponse(status_code=403,content={"detail":"Operator role is not authorized."})
-                    elif (request.url.path.endswith("/approve") or request.url.path.endswith("/pdf")) and operator["role"] not in {"reviewer","admin"}:
-                        response=JSONResponse(status_code=403,content={"detail":"Reviewer or administrator role required."})
-                    elif request.url.path == "/api/v1/operators" and request.method == "POST" and operator["role"] != "admin":
-                        response=JSONResponse(status_code=403,content={"detail":"Administrator role required to provision operators."})
-                    elif request.url.path == "/api/v1/maintenance/retention" and request.method == "POST" and operator["role"] != "admin":
-                        response=JSONResponse(status_code=403,content={"detail":"Administrator role required for retention deletion."})
+            operator=getattr(request.state,"operator",None)
+            if response is None and operator:
+                role=operator["role"]
+                if (request.url.path.endswith("/approve") or request.url.path.endswith("/pdf")) and role not in {"reviewer","admin"}:
+                    response=JSONResponse(status_code=403,content={"detail":"A separately authenticated reviewer or administrator session is required."})
+                elif role not in {"bootstrap","analyst","reviewer","admin"}:
+                    response=JSONResponse(status_code=403,content={"detail":"Operator role is not authorized."})
+                elif request.url.path == "/api/v1/operators" and request.method == "POST" and role not in {"bootstrap","admin"}:
+                    response=JSONResponse(status_code=403,content={"detail":"Administrator role required to provision operators."})
+                elif request.url.path == "/api/v1/maintenance/retention" and request.method == "POST" and role not in {"bootstrap","admin"}:
+                    response=JSONResponse(status_code=403,content={"detail":"Administrator role required for retention deletion."})
     if request.url.path.startswith("/api/"):
         client=request.client.host if request.client else "local"
         api_bucket=RATE_BUCKETS["api:"+client]
