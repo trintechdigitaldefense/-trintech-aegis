@@ -67,7 +67,7 @@ The EBC module is reference-only for official electoral-administration and aggre
 - Administrators cannot suspend their own account. Keep at least two individually controlled admin accounts; do not share credentials.
 - Password rotation by the operator also revokes all existing sessions.
 - An individually authenticated administrator can rotate the bootstrap API key with `POST /api/v1/bootstrap/rotate`. The new key is returned once; only its SHA-256 digest is stored in the encrypted SQLCipher workspace, and the previous configured key stops authenticating after rotation.
-- Capture the returned key directly into an approved secret manager before closing the response. Do not paste it into chat, tickets, source control, screenshots or logs. If the one-time value is lost, the current release does not provide a tested in-app recovery path. Treat that as a recovery blocker and do not delete the database row or improvise a reset; a separately reviewed local recovery procedure is still required.
+- Capture the returned key directly into an approved secret manager before closing the response. Do not paste it into chat, tickets, source control, screenshots or logs. If the one-time value is lost, use `python scripts/recover_bootstrap_key.py` only from a trusted local terminal with the SQLCipher passphrase. The utility requires an explicit confirmation phrase, rotates the key, writes its audit event in the same database transaction and displays the replacement once. This recovery utility has been added but still requires automated and real-device acceptance before it is considered proven. Do not delete the database row or improvise a reset.
 
 ## Evidence redaction derivatives
 
