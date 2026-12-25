@@ -57,7 +57,8 @@ def import_evidence(source_tool,version,engagement_reference,authorization_refer
     fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
     with os.fdopen(fd,"wb") as output:
         output.write(encrypted); output.flush(); os.fsync(output.fileno())
-    from .forensics import append_custody_event
+    from .forensics import append_custody_event, _ensure_schema as ensure_custody_schema
+    ensure_custody_schema()
     try:
         with connect() as db:
             db.execute("BEGIN IMMEDIATE")
