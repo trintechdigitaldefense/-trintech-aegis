@@ -56,6 +56,25 @@ The EBC module is reference-only for official electoral-administration and aggre
 6. Record the incident time, device, affected data classes, tokens revoked and recovery decision.
 7. Rebuild from a verified repository commit and restore only after the device is trusted.
 
+## Operator account recovery and revocation
+
+- Day-to-day access uses named operator accounts. The bootstrap API key is not a reviewer identity and must not be used as a routine operator login.
+- An administrator can suspend an account with `PATCH /api/v1/operators/{operator_id}/status` and `{"active":false}`. Suspension revokes all active sessions for that operator.
+- Reactivation uses the same endpoint with `{"active":true}`; the operator must authenticate again.
+- An administrator can reset an active operator's password with `POST /api/v1/operators/{operator_id}/recover`. The replacement password must be delivered out-of-band using an approved secure channel. All existing sessions are revoked.
+- Password reset is administrator-assisted recovery, not email-based self-service recovery. No email reset link is issued.
+- Administrators cannot suspend their own account. Keep at least two individually controlled admin accounts; do not share credentials.
+- Password rotation by the operator also revokes all existing sessions.
+- Bootstrap API-key rotation and recovery are not yet implemented as an in-app control. Treat the key as a high-value local break-glass secret and do not claim it has been rotated by deleting a file.
+
+## Evidence redaction derivatives
+
+- The original evidence object is retained unchanged in the encrypted vault. A derivative is stored as a separate encrypted evidence record with a parent ID, transformation note and custody events.
+- The current derivative workflow supports UTF-8 TXT and Markdown only. An operator must prepare and review the redacted copy before importing it as a derivative.
+- This is not automatic redaction. It does not perform pixel-level PDF/image redaction, metadata scrubbing, or guaranteed detection of all sensitive content.
+- Re-open both parent and derivative after creation, verify the original SHA-256 is unchanged, review the derivative for residual identifiers, and record the transformation rationale.
+- Never overwrite the original evidence or treat a redacted derivative as a substitute for the preserved source.
+
 ## 6. Suspected AEGIS security incident
 
 1. Stop the API and model server.
