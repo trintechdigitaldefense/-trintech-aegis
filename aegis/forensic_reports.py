@@ -126,16 +126,20 @@ def create_draft(case_id, creator_id="legacy-unknown"):
     return get_report(report_id)
 
 
-def get_report(report_id):
-    _ensure_schema()
-    with connect() as db:
-        row = db.execute("SELECT * FROM forensic_reports WHERE report_id=?", (report_id,)).fetchone()
+def _report_from_row(row):
     if not row:
         return None
     result = dict(row)
     result.pop("pdf_bytes", None)
     result["content"] = json.loads(result.pop("draft_json"))
     return result
+
+
+def get_report(report_id):
+    _ensure_schema()
+    with connect() as db:
+        row = db.execute("SELECT * FROM forensic_reports WHERE report_id=?", (report_id,)).fetchone()
+    return _report_from_row(row)
 
 
 def list_reports(case_id):
@@ -145,11 +149,16 @@ def list_reports(case_id):
     return [get_report(row["report_id"]) for row in rows]
 
 
-def _validate_report_evidence_snapshot(report):
-    """Reject approval/release if linked evidence metadata changed since drafting."""
-    current = casework.list_case_evidence(report["case_id"])
-    drafted = report["content"].get("evidence", [])
+def _validate_report_evidence_snapshot(report, db):
+    """Validate manifest and custody while holding the caller's write transaction."""
+    current = db.execute(
+        """SELECT e.id,e.imported_at,e.source_tool,e.sha256,e.size_bytes,ce.linked_at
+           FROM threat_case_evidence ce JOIN evidence_records e ON e.id=ce.evidence_id
+           WHERE ce.case_id=? ORDER BY ce.linked_at DESC""",
+        (report["case_id"],),
+    ).fetchall()
     current_by_id = {item["id"]: item for item in current}
+    drafted = report["content"].get("evidence", [])
     if set(current_by_id) != {item["evidence_id"] for item in drafted}:
         raise ReportError("Evidence manifest changed after drafting; create a fresh report draft.")
     for item in drafted:
@@ -158,7 +167,7 @@ def _validate_report_evidence_snapshot(report):
         actual = (live["sha256"], live["size_bytes"], live["source_tool"], live["imported_at"])
         if actual != expected:
             raise ReportError("Evidence metadata changed after drafting; create a fresh report draft.")
-    custody = verify_custody_chain()
+    custody = verify_custody_chain(db=db)
     if not custody["verified"]:
         raise ReportError("Evidence custody chain failed integrity verification.")
     return custody
@@ -170,17 +179,18 @@ def approve_report(report_id, approver, note):
     if not isinstance(note, str) or len(note.strip()) < 10 or len(note) > 1000:
         raise ReportError("Approval rationale must be 10 to 1000 characters.")
     _ensure_schema()
-    report = get_report(report_id)
-    if not report:
-        return None
-    if report["status"] != "draft":
-        raise ReportError("Only draft reports can be approved.")
-    if not isinstance(approver, str) or not approver or approver == report.get("creator_id"):
-        raise ReportError("Report approval requires a different authenticated operator from the report creator.")
-    _validate_report_evidence_snapshot(report)
     stamp = now()
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT * FROM forensic_reports WHERE report_id=?", (report_id,)).fetchone()
+        report = _report_from_row(row)
+        if not report:
+            return None
+        if report["status"] != "draft":
+            raise ReportError("Only draft reports can be approved.")
+        if approver == report.get("creator_id"):
+            raise ReportError("Report approval requires a different authenticated operator from the report creator.")
+        _validate_report_evidence_snapshot(report, db)
         cur = db.execute("""UPDATE forensic_reports SET status='approved',updated_at=?,approved_at=?,
           approver=?,approval_note=? WHERE report_id=? AND status='draft'""",
           (stamp, stamp, approver, note.strip(), report_id))
@@ -190,7 +200,6 @@ def approve_report(report_id, approver, note):
             append_custody_event(item["evidence_id"], "report_approved", actor=approver, case_id=report["case_id"],
               note="Report approved for controlled release.", db=db)
     return get_report(report_id)
-
 
 def _pdf_bytes(report):
     payload = report["content"]
