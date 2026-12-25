@@ -117,7 +117,7 @@ async def require_local_api_key(request: Request, call_next):
                     response=JSONResponse(status_code=401,content={"detail":"A valid AEGIS operator session is required."})
                 else:
                     request.state.operator=operator
-                    if request.url.path.endswith("/approve") and operator["role"] not in {"reviewer","admin"}:
+                    if (request.url.path.endswith("/approve") or request.url.path.endswith("/pdf")) and operator["role"] not in {"reviewer","admin"}:
                         response=JSONResponse(status_code=403,content={"detail":"Reviewer or administrator role required."})
     if request.url.path.startswith("/api/"):
         client=request.client.host if request.client else "local"
@@ -707,9 +707,11 @@ def forensic_report_list(case_id:str):
     return {"reports":forensic_reports.list_reports(case_id)}
 
 @app.post("/api/v1/cases/{case_id}/reports",status_code=201)
-def forensic_report_create(case_id:str):
+def forensic_report_create(case_id:str,request:Request):
     try:
-        report=forensic_reports.create_draft(case_id)
+        operator=getattr(request.state,"operator",{}) or {}
+        creator_id=operator.get("operator_id","bootstrap-api-key")
+        report=forensic_reports.create_draft(case_id,creator_id=creator_id)
     except forensic_reports.ReportError as exc:
         raise HTTPException(status_code=422,detail=str(exc))
     if report is None:
@@ -718,12 +720,13 @@ def forensic_report_create(case_id:str):
     return report
 
 @app.post("/api/v1/reports/{report_id}/approve")
-def forensic_report_approve(report_id:str,body:ForensicReportApprovalBody):
+def forensic_report_approve(report_id:str,body:ForensicReportApprovalBody,request:Request):
     if not re.fullmatch(r"RPT-[A-F0-9]{12}",report_id):
         raise HTTPException(status_code=422,detail="Invalid report identifier.")
     try:
         validate_plaintext(body.rationale)
-        report=forensic_reports.approve_report(report_id,"authenticated_operator",body.rationale)
+        operator=getattr(request.state,"operator",{}) or {}
+        report=forensic_reports.approve_report(report_id,operator.get("operator_id",""),body.rationale)
     except SensitiveDataError as exc:
         raise HTTPException(status_code=422,detail=str(exc))
     except forensic_reports.ReportError as exc:
@@ -734,11 +737,12 @@ def forensic_report_approve(report_id:str,body:ForensicReportApprovalBody):
     return report
 
 @app.get("/api/v1/reports/{report_id}/pdf")
-def forensic_report_pdf(report_id:str):
+def forensic_report_pdf(report_id:str,request:Request):
     if not re.fullmatch(r"RPT-[A-F0-9]{12}",report_id):
         raise HTTPException(status_code=422,detail="Invalid report identifier.")
     try:
-        result=forensic_reports.release_report(report_id)
+        operator=getattr(request.state,"operator",{}) or {}
+        result=forensic_reports.release_report(report_id,actor=operator.get("operator_id",""))
     except forensic_reports.ReportError as exc:
         raise HTTPException(status_code=409,detail=str(exc))
     if result is None:
