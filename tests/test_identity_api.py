@@ -1,10 +1,16 @@
 import secrets
+import pytest
 
 from fastapi.testclient import TestClient
 
 from aegis.main import app
 
 bootstrap = TestClient(app, headers={"Authorization": "Bearer test-key"})
+
+@pytest.fixture(autouse=True)
+def reset_login_rate_limit():
+    from aegis.main import RATE_BUCKETS
+    RATE_BUCKETS.clear()
 
 
 def test_operator_login_me_and_logout_revoke_session():
