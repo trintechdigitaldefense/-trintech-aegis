@@ -136,3 +136,75 @@ def test_system_status_reports_sqlcipher_verification_state():
     assert data["database_encryption"] in {"enabled","unverified"}
     assert isinstance(data["database_encryption_verified"],bool)
     assert data["client_sensitive_data_allowed"] is False
+
+
+
+def _admin_client():
+    username="control-admin-"+secrets.token_hex(4)
+    password="example-Admin-Password-"+secrets.token_hex(8)
+    created=bootstrap.post("/api/v1/operators",json={
+      "username":username,"password":password,"role":"admin"
+    })
+    assert created.status_code==201,created.text
+    return _login_operator(username,password)
+
+
+def test_admin_can_suspend_reactivate_and_revoke_operator_sessions():
+    admin=_admin_client()
+    username="suspend-target-"+secrets.token_hex(4)
+    password="example-Operator-Password-"+secrets.token_hex(8)
+    created=bootstrap.post("/api/v1/operators",json={
+      "username":username,"password":password,"role":"analyst"
+    })
+    assert created.status_code==201
+    operator_id=created.json()["operator_id"]
+    old_session=_login_operator(username,password)
+    assert old_session.get("/api/v1/auth/me").status_code==200
+
+    suspended=admin.patch(f"/api/v1/operators/{operator_id}/status",json={"active":False})
+    assert suspended.status_code==200,suspended.text
+    assert suspended.json()["sessions_revoked"] is True
+    assert old_session.get("/api/v1/auth/me").status_code==401
+    assert bootstrap.post("/api/v1/auth/login",json={"username":username,"password":password}).status_code==401
+
+    reactivated=admin.patch(f"/api/v1/operators/{operator_id}/status",json={"active":True})
+    assert reactivated.status_code==200
+    fresh=bootstrap.post("/api/v1/auth/login",json={"username":username,"password":password})
+    assert fresh.status_code==200
+
+
+def test_admin_password_recovery_revokes_all_sessions():
+    admin=_admin_client()
+    username="recover-target-"+secrets.token_hex(4)
+    old_password="example-Old-Operator-Password-"+secrets.token_hex(8)
+    new_password="example-Recovered-Operator-Password-"+secrets.token_hex(8)
+    created=bootstrap.post("/api/v1/operators",json={
+      "username":username,"password":old_password,"role":"analyst"
+    })
+    assert created.status_code==201
+    operator_id=created.json()["operator_id"]
+    existing=_login_operator(username,old_password)
+    recovered=admin.post(f"/api/v1/operators/{operator_id}/recover",json={"new_password":new_password})
+    assert recovered.status_code==200,recovered.text
+    assert recovered.json()["sessions_revoked"] is True
+    assert existing.get("/api/v1/auth/me").status_code==401
+    assert bootstrap.post("/api/v1/auth/login",json={"username":username,"password":old_password}).status_code==401
+    assert bootstrap.post("/api/v1/auth/login",json={"username":username,"password":new_password}).status_code==200
+
+
+def test_operator_controls_are_admin_only_and_protect_last_admin():
+    admin=_admin_client()
+    admin_id=admin.get("/api/v1/auth/me").json()["operator"]["operator_id"]
+    self_suspend=admin.patch(f"/api/v1/operators/{admin_id}/status",json={"active":False})
+    assert self_suspend.status_code==409
+    bootstrap_denied=bootstrap.patch(f"/api/v1/operators/{admin_id}/status",json={"active":False})
+    assert bootstrap_denied.status_code==403
+
+    another_admin=bootstrap.post("/api/v1/operators",json={
+      "username":"second-admin-"+secrets.token_hex(4),
+      "password":"example-Second-Admin-Password-"+secrets.token_hex(8),
+      "role":"admin"
+    })
+    assert another_admin.status_code==201
+    suspended=admin.patch(f"/api/v1/operators/{admin_id}/status",json={"active":False})
+    assert suspended.status_code==409
