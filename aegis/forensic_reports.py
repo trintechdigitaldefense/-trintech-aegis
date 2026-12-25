@@ -163,10 +163,20 @@ def _validate_report_evidence_snapshot(report, db):
         raise ReportError("Evidence manifest changed after drafting; create a fresh report draft.")
     for item in drafted:
         live = current_by_id[item["evidence_id"]]
-        expected = (item["sha256"], item["size_bytes"], item["source_tool"], item["imported_at"])
-        actual = (live["sha256"], live["size_bytes"], live["source_tool"], live["imported_at"])
+        expected = (item["sha256"], item["size_bytes"], item["source_tool"], item["imported_at"], item["linked_at"])
+        actual = (live["sha256"], live["size_bytes"], live["source_tool"], live["imported_at"], live["linked_at"])
         if actual != expected:
             raise ReportError("Evidence metadata changed after drafting; create a fresh report draft.")
+        current_history = db.execute(
+            """SELECT event_id,evidence_id,case_id,event_type,occurred_at,actor,note,prev_hash,event_hash
+               FROM evidence_custody_events WHERE evidence_id=? ORDER BY rowid""",
+            (item["evidence_id"],),
+        ).fetchall()
+        lifecycle_events = {"report_drafted", "report_approved", "report_released"}
+        current_source_history = [dict(event) for event in current_history if event["event_type"] not in lifecycle_events]
+        drafted_source_history = [event for event in item.get("custody_history", []) if event["event_type"] not in lifecycle_events]
+        if current_source_history != drafted_source_history:
+            raise ReportError("Evidence custody history changed after drafting; create a fresh report draft.")
     custody = verify_custody_chain(db=db)
     if not custody["verified"]:
         raise ReportError("Evidence custody chain failed integrity verification.")
