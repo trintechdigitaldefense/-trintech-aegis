@@ -14,7 +14,7 @@ from .authorization import assess
 from .workspace import add_memory, memories, review_memory, add_task, tasks, set_task_status, add_chat_message, chat_history, delete_conversation
 from .config import MODEL_URL, MODEL_NAME, KNOWLEDGE_DIR, ROOT, API_KEY
 from .briefing import build_briefing
-from .evidence import import_evidence, list_evidence, decrypt_evidence, EvidenceError, MAX_EVIDENCE_BYTES
+from .evidence import import_evidence, list_evidence, decrypt_evidence, create_redacted_text_derivative, EvidenceError, MAX_EVIDENCE_BYTES
 from .report_parser import parse_report, ReportParseError
 from .business import create_lead,list_leads,update_lead,create_proposal,list_proposals,update_proposal,create_content,list_content,update_content,summary as business_summary
 from .website_readonly import check_website
