@@ -253,6 +253,9 @@ def test_bootstrap_key_rotation_invalidates_configured_key_and_stores_only_hash(
     assert row is not None
     assert row["key_hash"]==hashlib.sha256(new_key.encode()).hexdigest()
     assert row["key_hash"] != new_key
+    # Restore the configured bootstrap credential for the remaining tests.
+    with connect() as db:
+        db.execute("DELETE FROM aegis_bootstrap_key WHERE id=1")
 
 
 def test_bootstrap_rotation_requires_individual_admin_session():
