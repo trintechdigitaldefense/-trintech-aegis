@@ -66,6 +66,7 @@ def _draft_payload(case_id):
             "sha256": item["sha256"],
             "size_bytes": item["size_bytes"],
             "linked_at": item["linked_at"],
+            "custody_history": forensics.get_custody_events(item["id"]),
         })
     technical_indicators = []
     for item in casework.list_indicators(case_id):
@@ -217,6 +218,17 @@ def _pdf_bytes(report):
       story.append(etable)
     else:
       story.append(Paragraph("No evidence records linked to this case.",styles["SmallBody"]))
+    story.append(Paragraph("Evidence custody history", styles["Section"]))
+    for item in payload["evidence"]:
+      story.append(Paragraph("Evidence " + html.escape(item["evidence_id"]), styles["SmallBody"]))
+      if item.get("custody_history"):
+        for event in item["custody_history"]:
+          detail = (html.escape(event["event_type"].replace("_", " ").title()) +
+            " • " + html.escape(event["occurred_at"]) + " • " +
+            html.escape(event["actor"]) + " • " + html.escape(event["note"] or "No note"))
+          story.append(Paragraph(detail, styles["SmallBody"]))
+      else:
+        story.append(Paragraph("No custody events recorded for this evidence item.", styles["SmallBody"]))
     story.append(Paragraph("Technical indicators", styles["Section"]))
     if payload["technical_indicators"]:
       for item in payload["technical_indicators"]:
