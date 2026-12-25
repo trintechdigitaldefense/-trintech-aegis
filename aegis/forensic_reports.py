@@ -287,29 +287,30 @@ def _pdf_bytes(report):
 
 
 def release_report(report_id, actor='authenticated_operator'):
-    report = get_report(report_id)
-    if not report:
-        return None
-    if report["status"] not in {"approved", "released"}:
-        raise ReportError("Report must be approved before release.")
-    _validate_report_evidence_snapshot(report)
-    if report["status"] == "released":
-        with connect() as db:
-            stored = db.execute("SELECT pdf_bytes,pdf_sha256 FROM forensic_reports WHERE report_id=?",
-              (report_id,)).fetchone()
-        if not stored or not stored["pdf_bytes"]:
-            raise ReportError("Released PDF archive is missing.")
-        pdf = bytes(stored["pdf_bytes"])
-        digest = hashlib.sha256(pdf).hexdigest()
-        if digest != stored["pdf_sha256"]:
-            raise ReportError("Released PDF archive failed its SHA-256 integrity check.")
-        return {"report_id":report_id,"case_id":report["case_id"],"pdf":pdf,
-          "sha256":digest,"status":"released"}
-    pdf = _pdf_bytes(report)
-    digest = hashlib.sha256(pdf).hexdigest()
-    stamp = now()
+    _ensure_schema()
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT * FROM forensic_reports WHERE report_id=?", (report_id,)).fetchone()
+        report = _report_from_row(row)
+        if not report:
+            return None
+        if report["status"] not in {"approved", "released"}:
+            raise ReportError("Report must be approved before release.")
+        _validate_report_evidence_snapshot(report, db)
+        if report["status"] == "released":
+            stored = db.execute("SELECT pdf_bytes,pdf_sha256 FROM forensic_reports WHERE report_id=?",
+              (report_id,)).fetchone()
+            if not stored or not stored["pdf_bytes"]:
+                raise ReportError("Released PDF archive is missing.")
+            pdf = bytes(stored["pdf_bytes"])
+            digest = hashlib.sha256(pdf).hexdigest()
+            if digest != stored["pdf_sha256"]:
+                raise ReportError("Released PDF archive failed its SHA-256 integrity check.")
+            return {"report_id":report_id,"case_id":report["case_id"],"pdf":pdf,
+              "sha256":digest,"status":"released"}
+        pdf = _pdf_bytes(report)
+        digest = hashlib.sha256(pdf).hexdigest()
+        stamp = now()
         cur = db.execute("""UPDATE forensic_reports SET status='released',updated_at=?,released_at=?,
           pdf_sha256=?,pdf_bytes=? WHERE report_id=? AND status='approved'""",
           (stamp,stamp,digest,pdf,report_id))
