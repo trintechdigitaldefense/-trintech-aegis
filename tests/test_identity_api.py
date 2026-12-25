@@ -15,7 +15,7 @@ def reset_login_rate_limit():
 
 def test_operator_login_me_and_logout_revoke_session():
     username = "operator-" + secrets.token_hex(4)
-    password = "Strong-AEGIS-Password-" + secrets.token_hex(8)
+    password = "example-Strong-AEGIS-Password-" + secrets.token_hex(8)
     created = bootstrap.post("/api/v1/operators", json={
         "username": username, "password": password, "role": "analyst"
     })
@@ -45,7 +45,7 @@ def test_operator_login_me_and_logout_revoke_session():
 
 def test_operator_provisioning_requires_bootstrap_or_admin():
     username = "not-admin-" + secrets.token_hex(4)
-    password = "Strong-AEGIS-Password-" + secrets.token_hex(8)
+    password = "example-Strong-AEGIS-Password-" + secrets.token_hex(8)
     denied = TestClient(app).post("/api/v1/operators", json={
         "username": username, "password": password, "role": "reviewer"
     })
@@ -54,8 +54,8 @@ def test_operator_provisioning_requires_bootstrap_or_admin():
 
 def test_password_rotation_revokes_existing_sessions():
     username="rotate-"+secrets.token_hex(4)
-    current="Current-AEGIS-Password-"+secrets.token_hex(8)
-    replacement="New-AEGIS-Password-"+secrets.token_hex(8)
+    current="example-Current-AEGIS-Password-"+secrets.token_hex(8)
+    replacement="example-New-AEGIS-Password-"+secrets.token_hex(8)
     created=bootstrap.post("/api/v1/operators",json={
       "username":username,"password":current,"role":"analyst"
     })
@@ -87,7 +87,7 @@ def _login_operator(username, password):
 
 def test_only_admin_can_provision_operators():
     analyst_name="role-analyst-"+secrets.token_hex(4)
-    analyst_password="Strong-AEGIS-Password-"+secrets.token_hex(8)
+    analyst_password="example-Strong-AEGIS-Password-"+secrets.token_hex(8)
     created=bootstrap.post("/api/v1/operators",json={
       "username":analyst_name,"password":analyst_password,"role":"analyst"
     })
@@ -95,13 +95,13 @@ def test_only_admin_can_provision_operators():
     analyst=_login_operator(analyst_name,analyst_password)
     denied=analyst.post("/api/v1/operators",json={
       "username":"blocked-"+secrets.token_hex(4),
-      "password":"Strong-AEGIS-Password-"+secrets.token_hex(8),
+      "password":"example-Strong-AEGIS-Password-"+secrets.token_hex(8),
       "role":"reviewer"
     })
     assert denied.status_code==403
 
     admin_name="role-admin-"+secrets.token_hex(4)
-    admin_password="Strong-AEGIS-Password-"+secrets.token_hex(8)
+    admin_password="example-Strong-AEGIS-Password-"+secrets.token_hex(8)
     admin_created=bootstrap.post("/api/v1/operators",json={
       "username":admin_name,"password":admin_password,"role":"admin"
     })
@@ -109,7 +109,7 @@ def test_only_admin_can_provision_operators():
     admin=_login_operator(admin_name,admin_password)
     allowed=admin.post("/api/v1/operators",json={
       "username":"provisioned-"+secrets.token_hex(4),
-      "password":"Strong-AEGIS-Password-"+secrets.token_hex(8),
+      "password":"example-Strong-AEGIS-Password-"+secrets.token_hex(8),
       "role":"reviewer"
     })
     assert allowed.status_code==201,allowed.text
@@ -117,7 +117,7 @@ def test_only_admin_can_provision_operators():
 
 def test_only_admin_can_apply_retention(monkeypatch):
     username="retention-analyst-"+secrets.token_hex(4)
-    password="Strong-AEGIS-Password-"+secrets.token_hex(8)
+    password="example-Strong-AEGIS-Password-"+secrets.token_hex(8)
     assert bootstrap.post("/api/v1/operators",json={
       "username":username,"password":password,"role":"analyst"
     }).status_code==201
