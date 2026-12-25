@@ -47,7 +47,7 @@ def append_custody_event(evidence_id, event_type, actor="authenticated_operator"
         raise ForensicsError("Unsupported custody event type.")
     if not isinstance(note, str) or len(note) > 1000:
         raise ForensicsError("Custody note must be 1000 characters or fewer.")
-    if not isinstance(actor,str) or not re.fullmatch(r"(?:authenticated_operator|bootstrap-api-key|OP-[A-F0-9]{12}|system:[a-z_]+)",actor):
+    if not isinstance(actor,str) or not re.fullmatch(r"(?:authenticated_operator|bootstrap-api-key|legacy-unknown|OP-[A-F0-9]{12}|system:[a-z_]+)",actor):
         raise ForensicsError("Custody actor must be an authenticated operator identifier.")
     if db is None:
         _ensure_schema()
