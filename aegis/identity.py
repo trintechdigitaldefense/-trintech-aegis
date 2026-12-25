@@ -131,3 +131,25 @@ def revoke_session(token):
             (now(), token_hash),
         )
     return bool(cur.rowcount)
+
+
+
+def change_password(operator_id, current_password, new_password):
+    _ensure_schema()
+    if not isinstance(new_password,str) or not 16 <= len(new_password) <= 256:
+        raise IdentityError("New operator password must contain 16 to 256 characters.")
+    with connect() as db:
+        row=db.execute("SELECT password_salt,password_hash FROM aegis_operators WHERE operator_id=? AND active=1",
+          (operator_id,)).fetchone()
+        if not row:
+            raise IdentityError("Operator account not found.")
+        candidate=_password_hash(current_password,bytes(row["password_salt"])) if isinstance(current_password,str) else b""
+        if not hmac.compare_digest(candidate,bytes(row["password_hash"])):
+            raise IdentityError("Current password is incorrect.")
+        salt=secrets.token_bytes(16)
+        digest=_password_hash(new_password,salt)
+        db.execute("UPDATE aegis_operators SET password_salt=?,password_hash=? WHERE operator_id=?",
+          (salt,digest,operator_id))
+        db.execute("UPDATE aegis_sessions SET revoked_at=? WHERE operator_id=? AND revoked_at IS NULL",
+          (now(),operator_id))
+    return True
