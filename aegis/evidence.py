@@ -13,7 +13,7 @@ ALLOWED_EXTENSIONS={".json",".md",".txt",".pdf"}
 class EvidenceError(ValueError):
     pass
 
-def import_evidence(source_tool,version,engagement_reference,authorization_reference,scope_summary,filename,media_type,content,password):
+def import_evidence(source_tool,version,engagement_reference,authorization_reference,scope_summary,filename,media_type,content,password,actor="authenticated_operator"):
     if source_tool not in ALLOWED_TOOLS:
         raise EvidenceError("Unknown TrinTech source tool.")
     if not all(isinstance(x,str) and x.strip() for x in (version,engagement_reference,authorization_reference,scope_summary,filename)):
@@ -57,16 +57,17 @@ def import_evidence(source_tool,version,engagement_reference,authorization_refer
     fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
     with os.fdopen(fd,"wb") as output:
         output.write(encrypted); output.flush(); os.fsync(output.fileno())
+    from .forensics import append_custody_event
     try:
         with connect() as db:
+            db.execute("BEGIN IMMEDIATE")
             db.execute("INSERT INTO evidence_records(id,imported_at,source_tool,sha256,size_bytes,stored_name) VALUES(?,?,?,?,?,?)",
               (evidence_id,now(),source_tool,digest,len(content),path.name))
+            append_custody_event(evidence_id, "imported", actor=actor, db=db)
     except Exception:
         try: path.unlink()
         except OSError: pass
         raise
-    from .forensics import append_custody_event
-    append_custody_event(evidence_id, "imported")
     return {"id":evidence_id,"source_tool":source_tool,"sha256":digest,"size_bytes":len(content),
       "encrypted":True,"auto_ingested":False,"note":"Evidence is encrypted at rest and is not automatically sent to the AI model."}
 
