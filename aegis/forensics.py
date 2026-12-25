@@ -86,9 +86,14 @@ def get_custody_events(evidence_id):
     return [dict(row) for row in rows]
 
 
-def verify_custody_chain():
-    _ensure_schema()
-    with connect() as db:
+def verify_custody_chain(db=None):
+    """Verify the complete custody chain, optionally within a caller transaction."""
+    if db is None:
+        _ensure_schema()
+        with connect() as connection:
+            rows = connection.execute("""SELECT event_id,evidence_id,case_id,event_type,occurred_at,actor,note,prev_hash,event_hash
+              FROM evidence_custody_events ORDER BY rowid""").fetchall()
+    else:
         rows = db.execute("""SELECT event_id,evidence_id,case_id,event_type,occurred_at,actor,note,prev_hash,event_hash
           FROM evidence_custody_events ORDER BY rowid""").fetchall()
     previous = ZERO_HASH
