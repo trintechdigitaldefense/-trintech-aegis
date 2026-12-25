@@ -307,6 +307,9 @@ def release_report(report_id, actor='authenticated_operator'):
         if report["status"] not in {"approved", "released"}:
             raise ReportError("Report must be approved before release.")
         if report["status"] == "released":
+            custody = verify_custody_chain(db=db)
+            if not custody["verified"]:
+                raise ReportError("Evidence custody chain failed integrity verification.")
             stored = db.execute("SELECT pdf_bytes,pdf_sha256 FROM forensic_reports WHERE report_id=?",
               (report_id,)).fetchone()
             if not stored or not stored["pdf_bytes"]:
