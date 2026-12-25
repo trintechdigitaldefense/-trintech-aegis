@@ -507,6 +507,23 @@ def github_pulls(repo_name:str,limit:int=10):
         raise HTTPException(status_code=503,detail=str(exc))
 
 
+
+@app.get("/api/v1/intelligence/ebc-reference")
+def ebc_electoral_reference():
+    return {
+      "organisation":"Elections and Boundaries Commission of Trinidad and Tobago",
+      "official_homepage":"https://www.ebctt.com/",
+      "resources":[
+        {"title":"Registration Look-Up","url":"https://www.ebctt.com/registration-look-up/","mode":"reference_only"},
+        {"title":"Lists of Electors","url":"https://www.ebctt.com/lists-of-electors/","mode":"reference_only"},
+        {"title":"Sale of Election Reports, Maps and Lists","url":"https://www.ebctt.com/","mode":"official_homepage_navigation"}
+      ],
+      "permitted_use":["Read official access guidance","Review published election reports and maps where reuse is permitted","Use aggregate election statistics and published boundary information"],
+      "prohibited_use":["Search electors to identify or locate a private person","Bulk download, scrape, cache or index named elector records","Extract residential addresses","Link elector records to case subjects or threat indicators"],
+      "automation":"disabled",
+      "note":"This is a source-reference page, not an EBC integration or identity-verification service."
+    }
+
 @app.get("/api/v1/cases")
 def threat_cases_list(limit:int=50,status:str|None=None):
     if status and status not in {item.value for item in CaseStatus}:
