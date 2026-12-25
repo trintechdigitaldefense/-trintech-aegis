@@ -39,17 +39,33 @@ jobs:
           # AEGIS does not invoke Pillow ImageMath or process TIFF images.
           pip-audit -r requirements-dev.txt --ignore-vuln CVE-2026-137940 --format columns --desc on
           audit_status=$?
+          # pip-audit exits 1 when the documented Pillow finding is present.
+          # Preserve that finding in the SBOM, then validate that it is the ONLY one.
           pip-audit -r requirements-dev.txt --format cyclonedx-json --output sbom.cdx.json
           sbom_status=$?
           python - <<'PY'
-          import json, os
+          import json, os, sys
+          allowed = {"CVE-2026-137940"}
           with open("sbom.cdx.json", encoding="utf-8") as source:
-              document=json.load(source)
-          components=document.get("components", [])
-          lines=["### AEGIS CycloneDX SBOM", "", f"Components: {len(components)}", ""]
-          lines += [f"- {item.get('name','unknown')} {item.get('version','')}" for item in components]
+              document = json.load(source)
+          components = document.get("components", [])
+          vulnerabilities = document.get("vulnerabilities", [])
+          found = {item.get("id") for item in vulnerabilities if item.get("id")}
+          unexpected = found - allowed
+          if unexpected:
+              print("Unexpected SBOM vulnerabilities:", ", ".join(sorted(unexpected)))
+              sys.exit(1)
+          if not components:
+              print("SBOM contains no components.")
+              sys.exit(1)
+          if not found:
+              print("SBOM did not record the documented Pillow vulnerability; inspect audit output.")
+              sys.exit(1)
+          lines = ["### AEGIS CycloneDX SBOM", "", f"Components: {len(components)}",
+                   f"Recorded vulnerabilities: {', '.join(sorted(found))}", ""]
+          lines += [f"- {item.get('name', 'unknown')} {item.get('version', '')}" for item in components]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-              summary.write("\n".join(lines)+"\n")
+              summary.write("\\n".join(lines) + "\\n")
           PY
           if [ $audit_status -ne 0 ]; then exit $audit_status; fi
-          exit $sbom_status
+          if [ $sbom_status -gt 1 ]; then exit $sbom_status; fi
