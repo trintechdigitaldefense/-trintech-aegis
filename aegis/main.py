@@ -1,6 +1,7 @@
 from fastapi import FastAPI, HTTPException, Request, UploadFile, File, Form
 from fastapi.responses import JSONResponse, Response
-import secrets, uuid, time, json
+import secrets, uuid, time, json, re
+from datetime import datetime, timezone
 from collections import defaultdict, deque
 from pathlib import Path
 from fastapi.responses import HTMLResponse
@@ -525,7 +526,7 @@ def threat_case_create(body:ThreatCaseCreateBody):
 
 @app.get("/api/v1/cases/{case_id}")
 def threat_case_get(case_id:str):
-    if not __import__("re").fullmatch(r"TTD-[A-Z0-9]{8}",case_id):
+    if not re.fullmatch(r"TTD-[A-Z0-9]{8}",case_id):
         raise HTTPException(status_code=422,detail="Invalid case identifier.")
     result=casework.get_case(case_id)
     if result is None:
@@ -559,11 +560,10 @@ def threat_indicators_list(case_id:str):
 def threat_indicator_create(case_id:str,body:ThreatIndicatorCreateBody):
     try:
         if body.observed_at:
-            from datetime import datetime
             parsed=datetime.fromisoformat(body.observed_at.replace("Z","+00:00"))
             if parsed.tzinfo is None or parsed.utcoffset() is None:
                 raise ValueError("Observed timestamp must include a timezone.")
-            observed_at=parsed.astimezone(__import__("datetime").timezone.utc).isoformat()
+            observed_at=parsed.astimezone(timezone.utc).isoformat()
         else:
             observed_at=None
         validate_plaintext(body.source_description)
@@ -609,7 +609,6 @@ def threat_timeline_create(case_id:str,body:ThreatTimelineCreateBody):
     try:
         validate_plaintext(body.description)
         if body.occurred_at:
-            from datetime import datetime, timezone
             parsed=datetime.fromisoformat(body.occurred_at.replace("Z","+00:00"))
             if parsed.tzinfo is None or parsed.utcoffset() is None:
                 raise ValueError("Event timestamp must include a timezone.")
