@@ -1,7 +1,11 @@
 import secrets
+import hashlib
+import pytest
 from fastapi.testclient import TestClient
 
 from aegis.main import app
+from aegis import casework, forensic_reports
+from aegis.workspace import connect, now
 
 client=TestClient(app,headers={"Authorization":"Bearer test-key"})
 
@@ -132,3 +136,39 @@ def test_analyst_cannot_approve_or_release_reports():
     assert denied.status_code==403
     denied_release=analyst.get(f"/api/v1/reports/{report_id}/pdf")
     assert denied_release.status_code==403
+
+
+def _insert_synthetic_evidence(case_id, label):
+    evidence_id="EVD-"+secrets.token_hex(8).upper()
+    with connect() as db:
+        db.execute(
+            "INSERT INTO evidence_records(id,imported_at,source_tool,sha256,size_bytes,stored_name) VALUES(?,?,?,?,?,?)",
+            (evidence_id,now(),"synthetic-test",hashlib.sha256(label.encode()).hexdigest(),len(label),label+".enc")
+        )
+    assert casework.link_evidence(case_id,evidence_id) is not None
+    return evidence_id
+
+
+def test_report_approval_rejects_evidence_added_after_draft():
+    case=casework.create_case("Manifest snapshot approval test","cyber_threat","Synthetic regression test.")
+    _insert_synthetic_evidence(case["case_id"],"first")
+    draft=forensic_reports.create_draft(case["case_id"],creator_id="OP-AAAAAAAAAAAA")
+    _insert_synthetic_evidence(case["case_id"],"added-after-draft")
+    with pytest.raises(forensic_reports.ReportError,match="manifest changed"):
+        forensic_reports.approve_report(
+            draft["report_id"],"OP-BBBBBBBBBBBB",
+            "Independent review of synthetic report manifest and source limitations."
+        )
+
+
+def test_report_release_rejects_evidence_added_after_approval():
+    case=casework.create_case("Manifest snapshot release test","cyber_threat","Synthetic regression test.")
+    draft=forensic_reports.create_draft(case["case_id"],creator_id="OP-CCCCCCCCCCCC")
+    approved=forensic_reports.approve_report(
+        draft["report_id"],"OP-DDDDDDDDDDDD",
+        "Independent review of synthetic report manifest and source limitations."
+    )
+    assert approved["status"]=="approved"
+    _insert_synthetic_evidence(case["case_id"],"added-after-approval")
+    with pytest.raises(forensic_reports.ReportError,match="manifest changed"):
+        forensic_reports.release_report(draft["report_id"],actor="OP-DDDDDDDDDDDD")
