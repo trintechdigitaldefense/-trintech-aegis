@@ -743,7 +743,7 @@ def forensic_report_approve(report_id:str,body:ForensicReportApprovalBody,reques
         raise HTTPException(status_code=409,detail=str(exc))
     if report is None:
         raise HTTPException(status_code=404,detail="Report not found.")
-    record("forensic_report_approved",{"report_id":report_id,"case_id":report["case_id"]})
+    record("forensic_report_approved",{"report_id":report_id,"case_id":report["case_id"],"operator_id":operator.get("operator_id")})
     return report
 
 @app.get("/api/v1/reports/{report_id}/pdf")
@@ -758,7 +758,7 @@ def forensic_report_pdf(report_id:str,request:Request):
     if result is None:
         raise HTTPException(status_code=404,detail="Report not found.")
     record("forensic_report_released",{"report_id":report_id,"case_id":result["case_id"],
-      "sha256":result["sha256"]})
+      "sha256":result["sha256"],"operator_id":operator.get("operator_id")})
     return Response(content=result["pdf"],media_type="application/pdf",
       headers={"Content-Disposition":'attachment; filename="AEGIS-'+report_id+'.pdf"',
         "X-Content-SHA256":result["sha256"]})
