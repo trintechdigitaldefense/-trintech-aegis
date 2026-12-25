@@ -1,5 +1,5 @@
 import json, shutil, pytest
-from aegis import evidence, secure_backup
+from aegis import evidence, secure_backup, forensics
 from fastapi.testclient import TestClient
 from aegis.main import app
 client=TestClient(app,headers={"Authorization":"Bearer test-key"})
@@ -41,6 +41,7 @@ def test_evidence_api_upload_list_and_decrypt(tmp_path,monkeypatch):
     custody=client.get("/api/v1/evidence/"+evidence_id+"/custody")
     assert custody.status_code==200,custody.text
     assert custody.json()["events"][0]["event_type"]=="imported"
+    assert custody.json()["events"][0]["actor"]=="bootstrap-api-key"
     reviewed=client.post("/api/v1/evidence/"+evidence_id+"/custody",json={
       "event_type":"reviewed","note":"Analyst reviewed the submitted source file."
     })
@@ -61,3 +62,15 @@ def test_evidence_api_upload_list_and_decrypt(tmp_path,monkeypatch):
     assert analyzed.json()["ai_ingestion"] is False
     wrong=client.post("/api/v1/evidence/"+evidence_id+"/decrypt",json={"password":"Wrong-Password-For-Evidence-123"})
     assert wrong.status_code==422
+
+    # A custody-ledger failure must roll back the evidence metadata and remove the orphaned file.
+    before_ids={item["id"] for item in evidence.list_evidence()}
+    monkeypatch.setattr(forensics,"append_custody_event",
+      lambda *args,**kwargs: (_ for _ in ()).throw(RuntimeError("injected custody failure")))
+    with pytest.raises(RuntimeError):
+        evidence.import_evidence("CamGuard","0.7.0","ENG-ATOMIC-1","AUTH-ATOMIC-1",
+          "Authorized synthetic atomicity test","atomic.json","application/json",raw,password,
+          actor="bootstrap-api-key")
+    after_ids={item["id"] for item in evidence.list_evidence()}
+    assert after_ids==before_ids
+    assert len(list(evidence.EVIDENCE_DIR.glob("*.aegis.enc")))==1
