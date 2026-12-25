@@ -839,11 +839,11 @@ def evidence_custody_list(evidence_id:str):
       "chain_integrity":forensics.verify_custody_chain()}
 
 @app.post("/api/v1/evidence/{evidence_id}/custody",status_code=201)
-def evidence_custody_add(evidence_id:str,body:CustodyEventBody):
+def evidence_custody_add(evidence_id:str,body:CustodyEventBody,request:Request):
     try:
         evidence_id=str(uuid.UUID(evidence_id))
         validate_plaintext(body.note)
-        event=forensics.append_custody_event(evidence_id,body.event_type,note=body.note)
+        event=forensics.append_custody_event(evidence_id,body.event_type,actor=(getattr(request.state,"operator",{}) or {}).get("operator_id","authenticated_operator"),note=body.note)
     except SensitiveDataError as exc:
         raise HTTPException(status_code=422,detail=str(exc))
     except forensics.ForensicsError as exc:
@@ -853,7 +853,7 @@ def evidence_custody_add(evidence_id:str,body:CustodyEventBody):
     return event
 
 @app.post("/api/v1/evidence/{evidence_id}/integrity-check")
-def evidence_integrity_check(evidence_id:str,body:EvidenceDecryptBody):
+def evidence_integrity_check(evidence_id:str,body:EvidenceDecryptBody,request:Request):
     try:
         evidence_id=str(uuid.UUID(evidence_id))
         result=decrypt_evidence(evidence_id,body.password)
@@ -861,6 +861,7 @@ def evidence_integrity_check(evidence_id:str,body:EvidenceDecryptBody):
             raise HTTPException(status_code=404,detail="Evidence record not found.")
         metadata=result["metadata"]
         event=forensics.append_custody_event(evidence_id,"integrity_verified",
+          actor=(getattr(request.state,"operator",{}) or {}).get("operator_id","authenticated_operator"),
           note="Original evidence decrypted and SHA-256 matched the vault record.")
     except EvidenceError as exc:
         raise HTTPException(status_code=422,detail=str(exc))
