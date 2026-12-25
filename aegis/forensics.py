@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from .workspace import connect, now
 
 ZERO_HASH = "0" * 64
-EVENT_TYPES = {"reviewed", "transferred", "integrity_verified", "derivative_created", "report_drafted", "report_approved", "report_released"}
+EVENT_TYPES = {"imported", "reviewed", "transferred", "integrity_verified", "derivative_created", "report_drafted", "report_approved", "report_released"}
 
 
 class ForensicsError(ValueError):
@@ -74,15 +74,11 @@ def get_custody_events(evidence_id):
     return [dict(row) for row in rows]
 
 
-def verify_custody_chain(evidence_id=None):
+def verify_custody_chain():
     _ensure_schema()
     with connect() as db:
-        if evidence_id:
-            rows = db.execute("""SELECT event_id,evidence_id,case_id,event_type,occurred_at,actor,note,prev_hash,event_hash
-              FROM evidence_custody_events WHERE evidence_id=? ORDER BY rowid""", (evidence_id,)).fetchall()
-        else:
-            rows = db.execute("""SELECT event_id,evidence_id,case_id,event_type,occurred_at,actor,note,prev_hash,event_hash
-              FROM evidence_custody_events ORDER BY rowid""").fetchall()
+        rows = db.execute("""SELECT event_id,evidence_id,case_id,event_type,occurred_at,actor,note,prev_hash,event_hash
+          FROM evidence_custody_events ORDER BY rowid""").fetchall()
     previous = ZERO_HASH
     for index, row in enumerate(rows, 1):
         expected = _event_hash(row["event_id"], row["evidence_id"], row["case_id"], row["event_type"],
