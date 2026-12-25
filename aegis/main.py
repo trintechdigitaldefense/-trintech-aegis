@@ -22,7 +22,7 @@ from .github_readonly import configured as github_configured, repository as gith
 from .retention import preview_retention, apply_retention
 from .data_guard import validate_plaintext, SensitiveDataError
 from .database import encryption_verified
-from . import casework, forensics
+from . import casework, forensics, forensic_reports
 from .threat_intel import CaseStatus, Confidence, IndicatorType
 
 app=FastAPI(title="TrinTech AEGIS",version="0.2.0",
@@ -644,7 +644,60 @@ def threat_timeline_create(case_id:str,body:ThreatTimelineCreateBody):
       "evidence_count":len(result["evidence_ids"])})
     return result
 
+class ForensicReportApprovalBody(StrictBody):
+    rationale: str=Field(min_length=10,max_length=1000)
+
+@app.get("/api/v1/cases/{case_id}/reports")
+def forensic_report_list(case_id:str):
+    if casework.get_case(case_id) is None:
+        raise HTTPException(status_code=404,detail="Case not found.")
+    return {"reports":forensic_reports.list_reports(case_id)}
+
+@app.post("/api/v1/cases/{case_id}/reports",status_code=201)
+def forensic_report_create(case_id:str):
+    try:
+        report=forensic_reports.create_draft(case_id)
+    except forensic_reports.ReportError as exc:
+        raise HTTPException(status_code=422,detail=str(exc))
+    if report is None:
+        raise HTTPException(status_code=404,detail="Case not found.")
+    record("forensic_report_drafted",{"case_id":case_id,"report_id":report["report_id"]})
+    return report
+
+@app.post("/api/v1/reports/{report_id}/approve")
+def forensic_report_approve(report_id:str,body:ForensicReportApprovalBody):
+    if not re.fullmatch(r"RPT-[A-F0-9]{12}",report_id):
+        raise HTTPException(status_code=422,detail="Invalid report identifier.")
+    try:
+        validate_plaintext(body.rationale)
+        report=forensic_reports.approve_report(report_id,"authenticated_operator",body.rationale)
+    except SensitiveDataError as exc:
+        raise HTTPException(status_code=422,detail=str(exc))
+    except forensic_reports.ReportError as exc:
+        raise HTTPException(status_code=409,detail=str(exc))
+    if report is None:
+        raise HTTPException(status_code=404,detail="Report not found.")
+    record("forensic_report_approved",{"report_id":report_id,"case_id":report["case_id"]})
+    return report
+
+@app.get("/api/v1/reports/{report_id}/pdf")
+def forensic_report_pdf(report_id:str):
+    if not re.fullmatch(r"RPT-[A-F0-9]{12}",report_id):
+        raise HTTPException(status_code=422,detail="Invalid report identifier.")
+    try:
+        result=forensic_reports.release_report(report_id)
+    except forensic_reports.ReportError as exc:
+        raise HTTPException(status_code=409,detail=str(exc))
+    if result is None:
+        raise HTTPException(status_code=404,detail="Report not found.")
+    record("forensic_report_released",{"report_id":report_id,"case_id":result["case_id"],
+      "sha256":result["sha256"]})
+    return Response(content=result["pdf"],media_type="application/pdf",
+      headers={"Content-Disposition":'attachment; filename="AEGIS-'+report_id+'.pdf"',
+        "X-Content-SHA256":result["sha256"]})
+
 @app.get("/api/v1/cases/{case_id}/evidence")
+def threat_case_evidence_list(case_id:str):@app.get("/api/v1/cases/{case_id}/evidence")
 def threat_case_evidence_list(case_id:str):
     if casework.get_case(case_id) is None:
         raise HTTPException(status_code=404,detail="Case not found.")
