@@ -39,8 +39,12 @@ def _ensure_schema():
           approval_note TEXT NOT NULL DEFAULT '',
           released_at TEXT,
           pdf_sha256 TEXT,
+          pdf_bytes BLOB,
           FOREIGN KEY(case_id) REFERENCES threat_cases(case_id)
         )""")
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(forensic_reports)")}
+        if "pdf_bytes" not in columns:
+            db.execute("ALTER TABLE forensic_reports ADD COLUMN pdf_bytes BLOB")
         db.execute("CREATE INDEX IF NOT EXISTS idx_forensic_reports_case ON forensic_reports(case_id, created_at)")
 
 
@@ -123,6 +127,7 @@ def get_report(report_id):
     if not row:
         return None
     result = dict(row)
+    result.pop("pdf_bytes", None)
     result["content"] = json.loads(result.pop("draft_json"))
     return result
 
@@ -241,15 +246,29 @@ def release_report(report_id):
         raise ReportError("Report must be approved before release.")
     if not verify_custody_chain()["verified"]:
         raise ReportError("Evidence custody chain failed integrity verification.")
+    if report["status"] == "released":
+        with connect() as db:
+            stored = db.execute("SELECT pdf_bytes,pdf_sha256 FROM forensic_reports WHERE report_id=?",
+              (report_id,)).fetchone()
+        if not stored or not stored["pdf_bytes"]:
+            raise ReportError("Released PDF archive is missing.")
+        pdf = bytes(stored["pdf_bytes"])
+        digest = hashlib.sha256(pdf).hexdigest()
+        if digest != stored["pdf_sha256"]:
+            raise ReportError("Released PDF archive failed its SHA-256 integrity check.")
+        return {"report_id":report_id,"case_id":report["case_id"],"pdf":pdf,
+          "sha256":digest,"status":"released"}
     pdf = _pdf_bytes(report)
     digest = hashlib.sha256(pdf).hexdigest()
-    if report["status"] == "approved":
-        stamp = now()
-        with connect() as db:
-            db.execute("""UPDATE forensic_reports SET status='released',updated_at=?,released_at=?,pdf_sha256=?
-              WHERE report_id=? AND status='approved'""", (stamp,stamp,digest,report_id))
-        for item in report["content"]["evidence"]:
-            append_custody_event(item["evidence_id"], "report_released", case_id=report["case_id"],
-              note="Approved PDF report released.")
+    stamp = now()
+    with connect() as db:
+        cur = db.execute("""UPDATE forensic_reports SET status='released',updated_at=?,released_at=?,
+          pdf_sha256=?,pdf_bytes=? WHERE report_id=? AND status='approved'""",
+          (stamp,stamp,digest,pdf,report_id))
+        if not cur.rowcount:
+            raise ReportError("Report state changed; reload before releasing.")
+    for item in report["content"]["evidence"]:
+        append_custody_event(item["evidence_id"], "report_released", case_id=report["case_id"],
+          note="Approved PDF report released.")
     return {"report_id":report_id,"case_id":report["case_id"],"pdf":pdf,
       "sha256":digest,"status":"released"}
