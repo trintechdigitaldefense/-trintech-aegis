@@ -21,6 +21,7 @@ Until real-device acceptance, recovery drills, repository controls and independe
 - Use a long unique password (16+ characters). Rotate it through the authenticated password-change flow; existing sessions are revoked.
 - Log out when finished. Treat an unlocked device or copied session token as compromised.
 - The current local identity system is not OIDC/MFA, enterprise SSO or centrally managed staff identity. Do not expose it as a cloud login service.
+- Operator creation, account suspension/reactivation, admin password recovery and bootstrap-key rotation append their audit events in the same SQLCipher transaction as the account/credential mutation. If the audit write fails, the mutation must roll back.
 
 ## 3. Start and stop
 
@@ -65,7 +66,8 @@ The EBC module is reference-only for official electoral-administration and aggre
 - Password reset is administrator-assisted recovery, not email-based self-service recovery. No email reset link is issued.
 - Administrators cannot suspend their own account. Keep at least two individually controlled admin accounts; do not share credentials.
 - Password rotation by the operator also revokes all existing sessions.
-- Bootstrap API-key rotation and recovery are not yet implemented as an in-app control. Treat the key as a high-value local break-glass secret and do not claim it has been rotated by deleting a file.
+- An individually authenticated administrator can rotate the bootstrap API key with `POST /api/v1/bootstrap/rotate`. The new key is returned once; only its SHA-256 digest is stored in the encrypted SQLCipher workspace, and the previous configured key stops authenticating after rotation.
+- Capture the returned key directly into an approved secret manager before closing the response. Do not paste it into chat, tickets, source control, screenshots or logs. If the one-time value is lost, the current release does not provide a tested in-app recovery path. Treat that as a recovery blocker and do not delete the database row or improvise a reset; a separately reviewed local recovery procedure is still required.
 
 ## Evidence redaction derivatives
 
