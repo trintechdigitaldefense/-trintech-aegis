@@ -800,7 +800,7 @@ def evidence_list(limit:int=100):
     return {"evidence":list_evidence(limit)}
 
 @app.post("/api/v1/evidence")
-async def evidence_add(file:UploadFile=File(...),source_tool:str=Form(...),
+async def evidence_add(request:Request,file:UploadFile=File(...),source_tool:str=Form(...),
     version:str=Form(...),engagement_reference:str=Form(...),
     authorization_reference:str=Form(...),scope_summary:str=Form(...),
     password:str=Form(...,min_length=14,max_length=1024),password_confirm:str=Form(...,min_length=14,max_length=1024)):
