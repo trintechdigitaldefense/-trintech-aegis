@@ -129,6 +129,16 @@ async def require_local_api_key(request: Request, call_next):
             response=JSONResponse(status_code=429,content={"detail":"Local API request limit reached. Wait one minute before retrying."})
         else:
             api_bucket.append(now)
+    if response is None and request.url.path=="/api/v1/auth/login":
+        client=request.client.host if request.client else "local"
+        bucket=RATE_BUCKETS["login:"+client]
+        now=time.monotonic()
+        while bucket and now-bucket[0]>60:
+            bucket.popleft()
+        if len(bucket)>=5:
+            response=JSONResponse(status_code=429,content={"detail":"Login attempt limit reached. Wait one minute before retrying."})
+        else:
+            bucket.append(now)
     if response is None and request.url.path=="/api/v1/ask":
         client=request.client.host if request.client else "local"
         bucket=RATE_BUCKETS[client]
