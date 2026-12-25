@@ -48,7 +48,8 @@ def append_custody_event(evidence_id, event_type, actor="authenticated_operator"
         raise ForensicsError("Custody note must be 1000 characters or fewer.")
     if actor != "authenticated_operator":
         raise ForensicsError("Custody actor is assigned by the authenticated API.")
-    _ensure_schema()
+    if db is None:
+        _ensure_schema()
     event_id = "CUS-" + secrets.token_hex(8).upper()
     occurred_at = now()
     owned = db is None
