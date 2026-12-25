@@ -40,7 +40,8 @@ def _event_hash(event_id, evidence_id, case_id, event_type, occurred_at, actor, 
     return hashlib.sha256("\0".join(fields).encode("utf-8")).hexdigest()
 
 
-def append_custody_event(evidence_id, event_type, actor="authenticated_operator", note="", case_id=None):
+def append_custody_event(evidence_id, event_type, actor="authenticated_operator", note="", case_id=None, db=None):
+    """Append a hash-chained event, optionally inside a caller-owned transaction."""
     if event_type not in EVENT_TYPES:
         raise ForensicsError("Unsupported custody event type.")
     if not isinstance(note, str) or len(note) > 1000:
@@ -50,20 +51,29 @@ def append_custody_event(evidence_id, event_type, actor="authenticated_operator"
     _ensure_schema()
     event_id = "CUS-" + secrets.token_hex(8).upper()
     occurred_at = now()
-    with connect() as db:
-        db.execute("BEGIN IMMEDIATE")
-        if not db.execute("SELECT 1 FROM evidence_records WHERE id=?", (evidence_id,)).fetchone():
-            raise ForensicsError("Evidence record not found.")
-        if case_id and not db.execute("SELECT 1 FROM threat_cases WHERE case_id=?", (case_id,)).fetchone():
-            raise ForensicsError("Case record not found.")
-        tip = db.execute("SELECT event_hash FROM evidence_custody_events ORDER BY rowid DESC LIMIT 1").fetchone()
-        prev_hash = tip["event_hash"] if tip else ZERO_HASH
-        digest = _event_hash(event_id, evidence_id, case_id, event_type, occurred_at, actor, note, prev_hash)
-        db.execute("""INSERT INTO evidence_custody_events
-          (event_id,evidence_id,case_id,event_type,occurred_at,actor,note,prev_hash,event_hash)
-          VALUES(?,?,?,?,?,?,?,?,?)""",
-          (event_id, evidence_id, case_id, event_type, occurred_at, actor, note, prev_hash, digest))
-    return get_custody_events(evidence_id)[-1]
+    owned = db is None
+    if owned:
+        with connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            _insert_custody_event(connection, event_id, evidence_id, event_type, occurred_at, actor, note, case_id)
+    else:
+        _insert_custody_event(db, event_id, evidence_id, event_type, occurred_at, actor, note, case_id)
+    return {"event_id":event_id,"evidence_id":evidence_id,"case_id":case_id,
+      "event_type":event_type,"occurred_at":occurred_at,"actor":actor,"note":note}
+
+
+def _insert_custody_event(db, event_id, evidence_id, event_type, occurred_at, actor, note, case_id):
+    if not db.execute("SELECT 1 FROM evidence_records WHERE id=?", (evidence_id,)).fetchone():
+        raise ForensicsError("Evidence record not found.")
+    if case_id and not db.execute("SELECT 1 FROM threat_cases WHERE case_id=?", (case_id,)).fetchone():
+        raise ForensicsError("Case record not found.")
+    tip = db.execute("SELECT event_hash FROM evidence_custody_events ORDER BY rowid DESC LIMIT 1").fetchone()
+    prev_hash = tip["event_hash"] if tip else ZERO_HASH
+    digest = _event_hash(event_id, evidence_id, case_id, event_type, occurred_at, actor, note, prev_hash)
+    db.execute("""INSERT INTO evidence_custody_events
+      (event_id,evidence_id,case_id,event_type,occurred_at,actor,note,prev_hash,event_hash)
+      VALUES(?,?,?,?,?,?,?,?,?)""",
+      (event_id,evidence_id,case_id,event_type,occurred_at,actor,note,prev_hash,digest))
 
 
 def get_custody_events(evidence_id):
