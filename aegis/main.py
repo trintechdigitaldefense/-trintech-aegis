@@ -22,7 +22,7 @@ from .github_readonly import configured as github_configured, repository as gith
 from .retention import preview_retention, apply_retention
 from .data_guard import validate_plaintext, SensitiveDataError
 from .database import encryption_verified
-from . import casework
+from . import casework, forensics
 from .threat_intel import CaseStatus, Confidence, IndicatorType
 
 app=FastAPI(title="TrinTech AEGIS",version="0.2.0",
@@ -686,6 +686,58 @@ async def evidence_add(file:UploadFile=File(...),source_tool:str=Form(...),
 
 class EvidenceDecryptBody(BaseModel):
     password: str=Field(min_length=14,max_length=1024)
+
+class CustodyEventBody(StrictBody):
+    event_type: str=Field(pattern="^(reviewed|transferred)$")
+    note: str=Field(default="",max_length=1000)
+
+@app.get("/api/v1/evidence/{evidence_id}/custody")
+def evidence_custody_list(evidence_id:str):
+    try:
+        evidence_id=str(uuid.UUID(evidence_id))
+    except ValueError:
+        raise HTTPException(status_code=422,detail="Invalid evidence identifier.")
+    events=forensics.get_custody_events(evidence_id)
+    if not events:
+        raise HTTPException(status_code=404,detail="Evidence record not found.")
+    return {"evidence_id":evidence_id,"events":events,
+      "chain_integrity":forensics.verify_custody_chain()}
+
+@app.post("/api/v1/evidence/{evidence_id}/custody",status_code=201)
+def evidence_custody_add(evidence_id:str,body:CustodyEventBody):
+    try:
+        evidence_id=str(uuid.UUID(evidence_id))
+        validate_plaintext(body.note)
+        event=forensics.append_custody_event(evidence_id,body.event_type,note=body.note)
+    except SensitiveDataError as exc:
+        raise HTTPException(status_code=422,detail=str(exc))
+    except forensics.ForensicsError as exc:
+        raise HTTPException(status_code=404 if "not found" in str(exc).lower() else 422,detail=str(exc))
+    record("evidence_custody_event",{"evidence_id":evidence_id,"event_id":event["event_id"],
+      "event_type":event["event_type"]})
+    return event
+
+@app.post("/api/v1/evidence/{evidence_id}/integrity-check")
+def evidence_integrity_check(evidence_id:str,body:EvidenceDecryptBody):
+    try:
+        evidence_id=str(uuid.UUID(evidence_id))
+        result=decrypt_evidence(evidence_id,body.password)
+        if result is None:
+            raise HTTPException(status_code=404,detail="Evidence record not found.")
+        metadata=result["metadata"]
+        event=forensics.append_custody_event(evidence_id,"integrity_verified",
+          note="Original evidence decrypted and SHA-256 matched the vault record.")
+    except EvidenceError as exc:
+        raise HTTPException(status_code=422,detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=422,detail=str(exc))
+    record("evidence_integrity_verified",{"evidence_id":evidence_id,"sha256":metadata["sha256"]})
+    return {"evidence_id":evidence_id,"sha256":metadata["sha256"],"verified":True,
+      "custody_event_id":event["event_id"]}
+
+@app.get("/api/v1/evidence/custody/integrity")
+def evidence_custody_integrity():
+    return forensics.verify_custody_chain()
 
 @app.post("/api/v1/evidence/{evidence_id}/decrypt")
 def evidence_decrypt(evidence_id:str,body:EvidenceDecryptBody):
