@@ -6,6 +6,7 @@ It never copies evidence bytes or creates a second evidence store.
 import hashlib
 import json
 import secrets
+import re
 from datetime import datetime, timezone
 
 from .workspace import connect, now
@@ -46,8 +47,8 @@ def append_custody_event(evidence_id, event_type, actor="authenticated_operator"
         raise ForensicsError("Unsupported custody event type.")
     if not isinstance(note, str) or len(note) > 1000:
         raise ForensicsError("Custody note must be 1000 characters or fewer.")
-    if actor != "authenticated_operator":
-        raise ForensicsError("Custody actor is assigned by the authenticated API.")
+    if not isinstance(actor,str) or not re.fullmatch(r"(?:authenticated_operator|bootstrap-api-key|OP-[A-F0-9]{12}|system:[a-z_]+)",actor):
+        raise ForensicsError("Custody actor must be an authenticated operator identifier.")
     if db is None:
         _ensure_schema()
     event_id = "CUS-" + secrets.token_hex(8).upper()
