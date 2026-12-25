@@ -164,8 +164,8 @@ def _validate_report_evidence_snapshot(report):
 
 
 def approve_report(report_id, approver, note):
-    if approver != "authenticated_operator":
-        raise ReportError("Approver is assigned by the authenticated API.")
+    if not isinstance(approver,str) or not approver:
+        raise ReportError("Approver must be an authenticated operator identity.")
     if not isinstance(note, str) or len(note.strip()) < 10 or len(note) > 1000:
         raise ReportError("Approval rationale must be 10 to 1000 characters.")
     _ensure_schema()
