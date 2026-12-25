@@ -153,3 +153,49 @@ def change_password(operator_id, current_password, new_password):
         db.execute("UPDATE aegis_sessions SET revoked_at=? WHERE operator_id=? AND revoked_at IS NULL",
           (now(),operator_id))
     return True
+
+
+def set_operator_active(operator_id, active, actor_id):
+    """Suspend or reactivate an operator; suspension revokes every active session."""
+    _ensure_schema()
+    if not isinstance(active, bool):
+        raise IdentityError("Account active state must be boolean.")
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        target=db.execute("SELECT operator_id,role,active FROM aegis_operators WHERE operator_id=?",
+          (operator_id,)).fetchone()
+        if not target:
+            raise IdentityError("Operator account not found.")
+        if operator_id == actor_id and not active:
+            raise IdentityError("Administrators cannot suspend their own account.")
+        if target["role"] == "admin" and target["active"] and not active:
+            admins=db.execute("SELECT COUNT(*) AS n FROM aegis_operators WHERE role='admin' AND active=1").fetchone()["n"]
+            if admins <= 1:
+                raise IdentityError("Cannot suspend the last active administrator.")
+        db.execute("UPDATE aegis_operators SET active=? WHERE operator_id=?",(1 if active else 0,operator_id))
+        if not active:
+            db.execute("UPDATE aegis_sessions SET revoked_at=? WHERE operator_id=? AND revoked_at IS NULL",
+              (now(),operator_id))
+    return {"operator_id":operator_id,"active":active,"sessions_revoked":not active}
+
+
+def admin_reset_password(operator_id, new_password):
+    """Admin-assisted recovery: set a new secret and invalidate all existing sessions."""
+    _ensure_schema()
+    if not isinstance(new_password,str) or not 16 <= len(new_password) <= 256:
+        raise IdentityError("Recovery password must contain 16 to 256 characters.")
+    salt=secrets.token_bytes(16)
+    digest=_password_hash(new_password,salt)
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row=db.execute("SELECT operator_id,active FROM aegis_operators WHERE operator_id=?",
+          (operator_id,)).fetchone()
+        if not row:
+            raise IdentityError("Operator account not found.")
+        if not row["active"]:
+            raise IdentityError("Suspended operator must be reactivated before password recovery.")
+        db.execute("UPDATE aegis_operators SET password_salt=?,password_hash=? WHERE operator_id=?",
+          (salt,digest,operator_id))
+        db.execute("UPDATE aegis_sessions SET revoked_at=? WHERE operator_id=? AND revoked_at IS NULL",
+          (now(),operator_id))
+    return {"operator_id":operator_id,"password_reset":True,"sessions_revoked":True}
