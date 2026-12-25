@@ -215,6 +215,6 @@ def test_termux_recovery_harness_is_syntax_valid_and_disposable():
         for node in ast.walk(tree)
     )
     assert any(
-        isinstance(node, ast.Attribute) and node.attr == "exit"
+        isinstance(node, ast.Attribute) and node.attr in {"exit", "_exit"}
         for node in ast.walk(tree)
     )
