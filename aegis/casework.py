@@ -155,7 +155,11 @@ def get_indicator(indicator_id):
             source_description,observed_at,confidence,analyst_reviewed,handling_note,created_at
             FROM threat_indicators WHERE indicator_id=?""", (indicator_id,)
         ).fetchone()
-    return dict(row) if row else None
+    if not row:
+        return None
+    result = dict(row)
+    result["analyst_reviewed"] = bool(result["analyst_reviewed"])
+    return result
 
 
 def list_indicators(case_id):
@@ -166,7 +170,10 @@ def list_indicators(case_id):
             source_description,observed_at,confidence,analyst_reviewed,handling_note,created_at
             FROM threat_indicators WHERE case_id=? ORDER BY created_at DESC""", (case_id,)
         ).fetchall()
-    return [dict(row) for row in rows]
+    results = [dict(row) for row in rows]
+    for result in results:
+        result["analyst_reviewed"] = bool(result["analyst_reviewed"])
+    return results
 
 
 def add_timeline_event(case_id, description, source_status, occurred_at=None, evidence_ids=None):
