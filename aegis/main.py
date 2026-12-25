@@ -22,7 +22,7 @@ from .github_readonly import configured as github_configured, repository as gith
 from .retention import preview_retention, apply_retention
 from .data_guard import validate_plaintext, SensitiveDataError
 from .database import encryption_verified
-from . import casework, forensics, forensic_reports
+from . import casework, forensics, forensic_reports, identity
 from .threat_intel import CaseStatus, Confidence, IndicatorType
 
 app=FastAPI(title="TrinTech AEGIS",version="0.2.0",
@@ -102,10 +102,23 @@ async def require_local_api_key(request: Request, call_next):
     request.state.csp_nonce=nonce
     response=None
     if response is None and request.url.path.startswith("/api/"):
-        if not API_KEY:
+        if request.url.path == "/api/v1/auth/login":
+            request.state.operator = None
+        elif not API_KEY:
             response=JSONResponse(status_code=503,content={"detail":"AEGIS_API_KEY is not configured. Run the installer again or configure .env."})
-        elif not secrets.compare_digest(request.headers.get("authorization") or "", "Bearer " + API_KEY):
-            response=JSONResponse(status_code=401,content={"detail":"A valid local AEGIS API key is required."})
+        else:
+            bearer=(request.headers.get("authorization") or "")
+            token=bearer[7:] if bearer.startswith("Bearer ") else ""
+            if secrets.compare_digest(bearer, "Bearer " + API_KEY):
+                request.state.operator={"operator_id":"bootstrap-api-key","username":"local-api-key","role":"bootstrap"}
+            else:
+                operator=identity.authenticate_session(token)
+                if operator is None:
+                    response=JSONResponse(status_code=401,content={"detail":"A valid AEGIS operator session is required."})
+                else:
+                    request.state.operator=operator
+                    if request.url.path.endswith("/approve") and operator["role"] not in {"reviewer","admin"}:
+                        response=JSONResponse(status_code=403,content={"detail":"Reviewer or administrator role required."})
     if request.url.path.startswith("/api/"):
         client=request.client.host if request.client else "local"
         api_bucket=RATE_BUCKETS["api:"+client]
@@ -188,6 +201,46 @@ class ContentUpdateBody(BaseModel):
 
 class StrictBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+class OperatorCreateBody(StrictBody):
+    username: str=Field(min_length=3,max_length=64)
+    password: str=Field(min_length=16,max_length=256)
+    role: str=Field(default="analyst",pattern="^(admin|analyst|reviewer)$")
+
+class OperatorLoginBody(StrictBody):
+    username: str=Field(min_length=3,max_length=64)
+    password: str=Field(min_length=1,max_length=256)
+
+@app.post("/api/v1/auth/login")
+def operator_login(body:OperatorLoginBody):
+    operator=identity.authenticate(body.username,body.password)
+    if operator is None:
+        raise HTTPException(status_code=401,detail="Invalid operator credentials.")
+    return identity.issue_session(operator)
+
+@app.post("/api/v1/operators",status_code=201)
+def operator_create(request:Request,body:OperatorCreateBody):
+    if getattr(request.state,"operator",{}).get("role")!="bootstrap":
+        raise HTTPException(status_code=403,detail="Operator provisioning requires the local bootstrap API key.")
+    try:
+        return identity.create_operator(body.username,body.password,body.role)
+    except identity.IdentityError as exc:
+        raise HTTPException(status_code=409,detail=str(exc))
+
+@app.get("/api/v1/auth/me")
+def operator_me(request:Request):
+    operator=getattr(request.state,"operator",None)
+    if not operator:
+        raise HTTPException(status_code=401,detail="Operator session required.")
+    return {"operator":operator}
+
+@app.post("/api/v1/auth/logout")
+def operator_logout(request:Request):
+    bearer=request.headers.get("authorization") or ""
+    token=bearer[7:] if bearer.startswith("Bearer ") else ""
+    if token and not secrets.compare_digest(bearer,"Bearer "+API_KEY):
+        identity.revoke_session(token)
+    return {"logged_out":True}
 
 class ThreatCaseCreateBody(StrictBody):
     title: str=Field(min_length=3,max_length=140)
