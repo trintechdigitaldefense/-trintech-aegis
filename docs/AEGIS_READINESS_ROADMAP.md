@@ -42,10 +42,10 @@ This roadmap is the working source of truth for the remaining work. Update the s
 |---|---|---|
 | Individual operator accounts, roles and expiring sessions | PASS for current automated coverage | Identity API tests pass. |
 | Password change, admin recovery, suspension and session revocation | PASS for current automated coverage | Identity API tests pass; re-test on current head. |
-| Bootstrap API-key rotation and recovery | NOT STARTED | Implement a safe rotation/recovery workflow. Never store or return a recoverable plaintext key in the database. Ensure one-time secret display, old-key invalidation, break-glass recovery, concurrency safety and audit coverage. |
-| Atomic account mutation plus audit event | NOT STARTED | Refactor privileged account mutations so the state change and its audit record commit in one database transaction, or fail closed without applying the mutation. Add fault-injection tests. |
+| Bootstrap API-key rotation and recovery | IN PROGRESS | Admin-only one-time rotation stores only a SHA-256 digest in SQLCipher and invalidates the configured key. Added local break-glass recovery utility requiring local shell access and DB passphrase. Automated and real-device acceptance still required; recovery script must be tested before relying on it. |
+| Atomic account mutation plus audit event | IN PROGRESS | Operator creation, suspension/reactivation, admin password recovery, self-service password change and bootstrap-key rotation now append audit events on the same SQLCipher connection/transaction. Fault-injection tests added for create, suspend and recovery; CI verification pending. |
 | Rate limiting and lockout review | NOT STARTED | Review login and sensitive admin endpoints for brute-force resistance, safe limits and no account-enumeration leaks. |
-| Admin bootstrap lifecycle | NOT STARTED | Document initial provisioning, second-admin setup, emergency recovery and removal/restriction of bootstrap access after provisioning. |
+| Admin bootstrap lifecycle | IN PROGRESS | Runbook now documents one-time key rotation and local break-glass recovery. Two-admin provisioning and recovery drill still need acceptance. |
 | Authentication negative tests | NOT STARTED | Verify analyst cannot administer accounts, bootstrap cannot approve/release reports as an independent reviewer, suspended sessions fail, and revoked/expired sessions fail. |
 
 **Phase exit:** privileged credential lifecycle is recoverable and tested; authorization is least-privilege; security-relevant changes cannot silently occur without corresponding audit evidence.
