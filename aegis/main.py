@@ -126,6 +126,8 @@ async def require_local_api_key(request: Request, call_next):
                     response=JSONResponse(status_code=403,content={"detail":"Operator role is not authorized."})
                 elif request.url.path == "/api/v1/operators" and request.method == "POST" and role not in {"bootstrap","admin"}:
                     response=JSONResponse(status_code=403,content={"detail":"Administrator role required to provision operators."})
+                elif request.url.path.startswith("/api/v1/operators/") and role != "admin":
+                    response=JSONResponse(status_code=403,content={"detail":"Administrator role required for operator account controls."})
                 elif request.url.path == "/api/v1/maintenance/retention" and request.method == "POST" and role not in {"bootstrap","admin"}:
                     response=JSONResponse(status_code=403,content={"detail":"Administrator role required for retention deletion."})
     if request.url.path.startswith("/api/"):
@@ -226,6 +228,12 @@ class OperatorCreateBody(StrictBody):
     password: str=Field(min_length=16,max_length=256)
     role: str=Field(default="analyst",pattern="^(admin|analyst|reviewer)$")
 
+class OperatorAccountStateBody(StrictBody):
+    active: bool
+
+class OperatorRecoveryBody(StrictBody):
+    new_password: str=Field(min_length=16,max_length=256)
+
 class OperatorLoginBody(StrictBody):
     username: str=Field(min_length=3,max_length=64)
     password: str=Field(min_length=1,max_length=256)
@@ -258,6 +266,26 @@ def operator_create(request:Request,body:OperatorCreateBody):
         raise HTTPException(status_code=403,detail="Operator provisioning requires the local bootstrap API key.")
     try:
         return identity.create_operator(body.username,body.password,body.role)
+    except identity.IdentityError as exc:
+        raise HTTPException(status_code=409,detail=str(exc))
+
+@app.patch("/api/v1/operators/{operator_id}/status")
+def operator_status_change(operator_id:str,request:Request,body:OperatorAccountStateBody):
+    actor=getattr(request.state,"operator",{}) or {}
+    if actor.get("role")!="admin":
+        raise HTTPException(status_code=403,detail="Administrator role required.")
+    try:
+        return identity.set_operator_active(operator_id,body.active,actor.get("operator_id"))
+    except identity.IdentityError as exc:
+        raise HTTPException(status_code=409,detail=str(exc))
+
+@app.post("/api/v1/operators/{operator_id}/recover")
+def operator_recover(operator_id:str,request:Request,body:OperatorRecoveryBody):
+    actor=getattr(request.state,"operator",{}) or {}
+    if actor.get("role")!="admin":
+        raise HTTPException(status_code=403,detail="Administrator role required.")
+    try:
+        return identity.admin_reset_password(operator_id,body.new_password)
     except identity.IdentityError as exc:
         raise HTTPException(status_code=409,detail=str(exc))
 
