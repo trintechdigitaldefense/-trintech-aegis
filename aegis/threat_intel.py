@@ -1,8 +1,9 @@
 """Typed, deterministic foundations for the AEGIS threat-intelligence workspace.
 
-This module deliberately handles technical/incident indicators, not person identity
-resolution. Persistence and API routes are added only after the security gates described
-in docs/SCAM_THREAT_INTELLIGENCE.md are satisfied.
+This module handles technical and incident indicators, not private-person identity
+resolution. The analyst API is local-prototype-only and protected by the AEGIS API key;
+case records use the existing SQLCipher database boundary. Production use remains blocked
+until the security gates in docs/SCAM_THREAT_INTELLIGENCE.md are satisfied.
 """
 from __future__ import annotations
 
