@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from aegis.main import app
-from aegis import casework, forensic_reports
+from aegis import casework, forensic_reports, forensics
 from aegis.workspace import connect, now
 
 client=TestClient(app,headers={"Authorization":"Bearer test-key"})
@@ -172,3 +172,35 @@ def test_report_release_rejects_evidence_added_after_approval():
     _insert_synthetic_evidence(case["case_id"],"added-after-approval")
     with pytest.raises(forensic_reports.ReportError,match="manifest changed"):
         forensic_reports.release_report(draft["report_id"],actor="OP-DDDDDDDDDDDD")
+
+
+def test_report_approval_rejects_new_evidence_custody_event():
+    case=casework.create_case("Custody snapshot approval test","cyber_threat","Synthetic regression test.")
+    evidence_id=_insert_synthetic_evidence(case["case_id"],"custody-approval")
+    draft=forensic_reports.create_draft(case["case_id"],creator_id="OP-EEEEEEEEEEEE")
+    forensics.append_custody_event(
+        evidence_id,"reviewed",actor="OP-FFFFFFFFFFFF",case_id=case["case_id"],
+        note="Synthetic review event added after report drafting."
+    )
+    with pytest.raises(forensic_reports.ReportError,match="custody history changed"):
+        forensic_reports.approve_report(
+            draft["report_id"],"OP-111111111111",
+            "Independent review of synthetic report manifest and source limitations."
+        )
+
+
+def test_report_release_rejects_new_evidence_custody_event_after_approval():
+    case=casework.create_case("Custody snapshot release test","cyber_threat","Synthetic regression test.")
+    evidence_id=_insert_synthetic_evidence(case["case_id"],"custody-release")
+    draft=forensic_reports.create_draft(case["case_id"],creator_id="OP-222222222222")
+    approved=forensic_reports.approve_report(
+        draft["report_id"],"OP-333333333333",
+        "Independent review of synthetic report manifest and source limitations."
+    )
+    assert approved["status"]=="approved"
+    forensics.append_custody_event(
+        evidence_id,"integrity_verified",actor="OP-444444444444",case_id=case["case_id"],
+        note="Synthetic integrity event added after report approval."
+    )
+    with pytest.raises(forensic_reports.ReportError,match="custody history changed"):
+        forensic_reports.release_report(draft["report_id"],actor="OP-333333333333")
