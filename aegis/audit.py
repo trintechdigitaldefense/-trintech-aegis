@@ -116,8 +116,7 @@ def record_on_connection(db, event_type, details):
     db.execute("CREATE TABLE IF NOT EXISTS audit_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL)")
     version = db.execute("SELECT value FROM audit_meta WHERE key='hash_chain_version'").fetchone()
     if version is None:
-        if migrated:
-            _backfill_if_needed(db)
+        _backfill_if_needed(db)
         db.execute("INSERT INTO audit_meta(key,value) VALUES('hash_chain_version','1')")
     previous = db.execute("SELECT event_hash FROM audit_events ORDER BY id DESC LIMIT 1").fetchone()
     prev_hash = previous["event_hash"] if previous and previous["event_hash"] else ZERO_HASH
