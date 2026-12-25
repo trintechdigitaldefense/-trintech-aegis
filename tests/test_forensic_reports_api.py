@@ -1,3 +1,4 @@
+import secrets
 from fastapi.testclient import TestClient
 
 from aegis.main import app
@@ -31,18 +32,33 @@ def test_forensic_report_requires_approval_and_releases_pdf():
     invalid=client.post(f"/api/v1/reports/{report_id}/approve",json={"rationale":"ok"})
     assert invalid.status_code==422
 
-    approved=client.post(f"/api/v1/reports/{report_id}/approve",json={
+    # The bootstrap key may create operators but cannot approve its own report.
+    same_operator=client.post(f"/api/v1/reports/{report_id}/approve",json={
+      "rationale":"Reviewed report scope, source labels, evidence manifest and limitations."
+    })
+    assert same_operator.status_code==403
+
+    username="reviewer-"+secrets.token_hex(4)
+    password="Reviewer-Strong-Password-"+secrets.token_hex(8)
+    provisioned=client.post("/api/v1/operators",json={
+      "username":username,"password":password,"role":"reviewer"
+    })
+    assert provisioned.status_code==201,provisioned.text
+    login=client.post("/api/v1/auth/login",json={"username":username,"password":password})
+    assert login.status_code==200,login.text
+    reviewer_client=TestClient(app,headers={"Authorization":"Bearer "+login.json()["access_token"]})
+    approved=reviewer_client.post(f"/api/v1/reports/{report_id}/approve",json={
       "rationale":"Reviewed report scope, source labels, evidence manifest and limitations."
     })
     assert approved.status_code==200,approved.text
     assert approved.json()["status"]=="approved"
 
-    released=client.get(f"/api/v1/reports/{report_id}/pdf")
+    released=reviewer_client.get(f"/api/v1/reports/{report_id}/pdf")
     assert released.status_code==200,released.text
     assert released.headers["content-type"]=="application/pdf"
     assert released.content.startswith(b"%PDF-")
     assert len(released.headers["x-content-sha256"])==64
-    repeated=client.get(f"/api/v1/reports/{report_id}/pdf")
+    repeated=reviewer_client.get(f"/api/v1/reports/{report_id}/pdf")
     assert repeated.status_code==200,repeated.text
     assert repeated.content==released.content
     assert repeated.headers["x-content-sha256"]==released.headers["x-content-sha256"]
