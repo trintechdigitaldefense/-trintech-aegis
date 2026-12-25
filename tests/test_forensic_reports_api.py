@@ -72,3 +72,57 @@ def test_forensic_report_routes_require_api_key():
     unauth=TestClient(app)
     assert unauth.post("/api/v1/cases/TTD-00000000/reports").status_code==401
     assert unauth.get("/api/v1/reports/RPT-AAAAAAAAAAAA/pdf").status_code==401
+
+
+
+def _operator_client(username, role):
+    password="AEGIS-Operator-Password-"+secrets.token_hex(8)
+    provisioned=client.post("/api/v1/operators",json={
+      "username":username,"password":password,"role":role
+    })
+    assert provisioned.status_code==201,provisioned.text
+    login=client.post("/api/v1/auth/login",json={"username":username,"password":password})
+    assert login.status_code==200,login.text
+    return TestClient(app,headers={"Authorization":"Bearer "+login.json()["access_token"]})
+
+
+def test_report_approval_requires_distinct_reviewer_identity():
+    author=_operator_client("author-"+secrets.token_hex(4),"reviewer")
+    case=author.post("/api/v1/cases",json={
+      "title":"Independent review identity test","category":"cyber_threat",
+      "summary":"Synthetic test case only."
+    })
+    assert case.status_code==201,case.text
+    case_id=case.json()["case_id"]
+    draft=author.post(f"/api/v1/cases/{case_id}/reports")
+    assert draft.status_code==201,draft.text
+    report_id=draft.json()["report_id"]
+    same=author.post(f"/api/v1/reports/{report_id}/approve",json={
+      "rationale":"Attempted self approval for regression testing."
+    })
+    assert same.status_code==409,same.text
+
+    reviewer=_operator_client("reviewer-"+secrets.token_hex(4),"reviewer")
+    approved=reviewer.post(f"/api/v1/reports/{report_id}/approve",json={
+      "rationale":"Independent reviewer checked the synthetic report and limitations."
+    })
+    assert approved.status_code==200,approved.text
+    assert approved.json()["approver"] != approved.json()["creator_id"]
+
+
+def test_analyst_cannot_approve_or_release_reports():
+    analyst=_operator_client("analyst-"+secrets.token_hex(4),"analyst")
+    case=client.post("/api/v1/cases",json={
+      "title":"Analyst permission boundary test","category":"cyber_threat",
+      "summary":"Synthetic test case only."
+    })
+    assert case.status_code==201,case.text
+    report=client.post(f"/api/v1/cases/{case.json()['case_id']}/reports")
+    assert report.status_code==201,report.text
+    report_id=report.json()["report_id"]
+    denied=analyst.post(f"/api/v1/reports/{report_id}/approve",json={
+      "rationale":"Analyst role should not approve this report."
+    })
+    assert denied.status_code==403
+    denied_release=analyst.get(f"/api/v1/reports/{report_id}/pdf")
+    assert denied_release.status_code==403
