@@ -10,6 +10,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from .workspace import connect, now
+from .audit import record_on_connection
 
 SESSION_HOURS = 8
 ROLES = {"admin", "analyst", "reviewer"}
@@ -61,10 +62,14 @@ def create_operator(username, password, role="analyst"):
     digest = _password_hash(password, salt)
     try:
         with connect() as db:
+            db.execute("BEGIN IMMEDIATE")
             db.execute(
                 "INSERT INTO aegis_operators(operator_id,username,password_salt,password_hash,role,created_at) VALUES(?,?,?,?,?,?)",
                 (operator_id, username.strip().lower(), salt, digest, role, now()),
             )
+            record_on_connection(db, "operator_created", {
+                "actor_id": "bootstrap-api-key", "operator_id": operator_id, "role": role
+            })
     except Exception as exc:
         raise IdentityError("Username already exists or operator could not be created.") from exc
     return {"operator_id": operator_id, "username": username.strip().lower(), "role": role}
@@ -176,6 +181,9 @@ def set_operator_active(operator_id, active, actor_id):
         if not active:
             db.execute("UPDATE aegis_sessions SET revoked_at=? WHERE operator_id=? AND revoked_at IS NULL",
               (now(),operator_id))
+        record_on_connection(db, "operator_account_status_changed", {
+            "actor_id": actor_id, "operator_id": operator_id, "active": active
+        })
     return {"operator_id":operator_id,"active":active,"sessions_revoked":not active}
 
 
@@ -198,4 +206,36 @@ def admin_reset_password(operator_id, new_password):
           (salt,digest,operator_id))
         db.execute("UPDATE aegis_sessions SET revoked_at=? WHERE operator_id=? AND revoked_at IS NULL",
           (now(),operator_id))
+        record_on_connection(db, "operator_password_recovered", {
+            "actor_id": None, "operator_id": operator_id, "sessions_revoked": True
+        })
     return {"operator_id":operator_id,"password_reset":True,"sessions_revoked":True}
+
+
+def _ensure_bootstrap_schema(db):
+    db.execute("CREATE TABLE IF NOT EXISTS aegis_bootstrap_key(id INTEGER PRIMARY KEY CHECK(id=1), key_hash TEXT NOT NULL, rotated_at TEXT NOT NULL, rotated_by TEXT NOT NULL)")
+
+def verify_bootstrap_key(candidate, configured_key):
+    """Use configured bootstrap key until a one-way database rotation exists."""
+    if not isinstance(candidate, str) or not candidate:
+        return False
+    with connect() as db:
+        _ensure_bootstrap_schema(db)
+        row = db.execute("SELECT key_hash FROM aegis_bootstrap_key WHERE id=1").fetchone()
+    digest = hashlib.sha256(candidate.encode("utf-8")).hexdigest()
+    if row:
+        return hmac.compare_digest(digest, row["key_hash"])
+    return bool(configured_key) and hmac.compare_digest(candidate, configured_key)
+
+def rotate_bootstrap_key(actor_id):
+    """Rotate bootstrap credential; return plaintext once and persist only its hash."""
+    if not isinstance(actor_id, str) or not actor_id or actor_id == "bootstrap-api-key":
+        raise IdentityError("An individual administrator session is required.")
+    new_key = "aegis_" + secrets.token_urlsafe(48)
+    digest = hashlib.sha256(new_key.encode("utf-8")).hexdigest()
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        _ensure_bootstrap_schema(db)
+        db.execute("INSERT INTO aegis_bootstrap_key(id,key_hash,rotated_at,rotated_by) VALUES(1,?,?,?) ON CONFLICT(id) DO UPDATE SET key_hash=excluded.key_hash,rotated_at=excluded.rotated_at,rotated_by=excluded.rotated_by", (digest, now(), actor_id))
+        record_on_connection(db, "bootstrap_api_key_rotated", {"actor_id": actor_id, "credential_hash_stored": True, "previous_credential_invalidated": True})
+    return {"api_key": new_key, "rotated": True, "display_once": True}
