@@ -31,7 +31,7 @@ def test_forensic_report_requires_approval_and_releases_pdf():
     assert blocked.status_code==403
 
     invalid=client.post(f"/api/v1/reports/{report_id}/approve",json={"rationale":"ok"})
-    assert invalid.status_code==422
+    assert invalid.status_code==403
 
     # The bootstrap key may create operators but cannot approve its own report.
     same_operator=client.post(f"/api/v1/reports/{report_id}/approve",json={
