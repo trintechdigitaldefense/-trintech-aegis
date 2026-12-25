@@ -288,7 +288,8 @@ def test_operator_recovery_rolls_back_when_audit_append_fails(monkeypatch):
     def fail_audit(*args,**kwargs):
         raise RuntimeError("simulated audit storage failure")
     monkeypatch.setattr("aegis.identity.record_on_connection",fail_audit)
-    recovered=admin.post("/api/v1/operators/"+operator_id+"/recover",json={
+    admin_no_raise=TestClient(app,headers=admin.headers,raise_server_exceptions=False)
+    recovered=admin_no_raise.post("/api/v1/operators/"+operator_id+"/recover",json={
         "new_password":new_password
     })
     assert recovered.status_code==500
@@ -298,3 +299,23 @@ def test_operator_recovery_rolls_back_when_audit_append_fails(monkeypatch):
     assert bootstrap.post("/api/v1/auth/login",json={
         "username":username,"password":new_password
     }).status_code==401
+
+
+def test_operator_suspension_rolls_back_when_audit_append_fails(monkeypatch):
+    admin=_admin_client()
+    username="atomic-status-"+secrets.token_hex(4)
+    password="example-Atomic-Status-Password-"+secrets.token_hex(8)
+    created=bootstrap.post("/api/v1/operators",json={
+        "username":username,"password":password,"role":"analyst"
+    })
+    assert created.status_code==201
+    operator_id=created.json()["operator_id"]
+    def fail_audit(*args,**kwargs):
+        raise RuntimeError("simulated audit storage failure")
+    monkeypatch.setattr("aegis.identity.record_on_connection",fail_audit)
+    admin_no_raise=TestClient(app,headers=admin.headers,raise_server_exceptions=False)
+    changed=admin_no_raise.patch("/api/v1/operators/"+operator_id+"/status",json={"active":False})
+    assert changed.status_code==500
+    assert bootstrap.post("/api/v1/auth/login",json={
+        "username":username,"password":password
+    }).status_code==200
