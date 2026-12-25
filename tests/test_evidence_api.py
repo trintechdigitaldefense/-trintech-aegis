@@ -74,3 +74,41 @@ def test_evidence_api_upload_list_and_decrypt(tmp_path,monkeypatch):
     after_ids={item["id"] for item in evidence.list_evidence()}
     assert after_ids==before_ids
     assert len(list(evidence.EVIDENCE_DIR.glob("*.aegis.enc")))==1
+
+
+
+@pytest.mark.skipif(not shutil.which("openssl"),reason="OpenSSL CLI unavailable")
+def test_redacted_text_derivative_preserves_original_and_records_parent(tmp_path,monkeypatch):
+    monkeypatch.setattr(evidence,"ROOT",tmp_path)
+    monkeypatch.setattr(evidence,"EVIDENCE_DIR",tmp_path/"reports"/"evidence")
+    monkeypatch.setattr(secure_backup,"ROOT",tmp_path)
+    monkeypatch.setattr(secure_backup,"BACKUP_DIR",tmp_path/"backups")
+    password="TrinTech-Derivative-Test-2026!"
+    original=b"Account: alice@example.test\nReference: TX-12345\n"
+    redacted=b"Account: [REDACTED]\nReference: [REDACTED]\n"
+    parent=evidence.import_evidence("CamGuard","0.7.0","ENG-DERIV-1","AUTH-DERIV-1",
+      "Authorized synthetic text evidence","original.txt","text/plain",original,password,
+      actor="test-operator")
+    parent_hash=parent["sha256"]
+    derivative=evidence.create_redacted_text_derivative(parent["id"],password,"redacted.txt",
+      redacted,"Removed synthetic account and transaction identifiers from the working copy.",
+      actor="test-operator")
+    assert derivative["derivative_of"]==parent["id"]
+    assert derivative["transformation_type"]=="redacted_text"
+    assert derivative["original_sha256_unchanged"] is True
+    assert derivative["sha256"]!=parent_hash
+    reopened_parent=evidence.decrypt_evidence(parent["id"],password)
+    reopened_derivative=evidence.decrypt_evidence(derivative["id"],password)
+    assert reopened_parent["content"]==original
+    assert reopened_parent["metadata"]["sha256"]==parent_hash
+    assert reopened_derivative["content"]==redacted
+    assert reopened_derivative["metadata"]["derivative_of"]==parent["id"]
+    parent_events=forensics.get_custody_events(parent["id"])
+    child_events=forensics.get_custody_events(derivative["id"])
+    assert any(x["event_type"]=="derivative_created" for x in parent_events)
+    assert any(x["event_type"]=="derivative_created" for x in child_events)
+    with evidence.connect() as db:
+        relation=db.execute("SELECT parent_evidence_id,transformation_type FROM evidence_derivatives WHERE derivative_id=?",
+          (derivative["id"],)).fetchone()
+    assert relation["parent_evidence_id"]==parent["id"]
+    assert relation["transformation_type"]=="redacted_text"
