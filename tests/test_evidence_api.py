@@ -25,6 +25,19 @@ def test_evidence_api_upload_list_and_decrypt(tmp_path,monkeypatch):
     },files={"file":("sample.json",raw,"application/json")})
     assert response.status_code==200,response.text
     evidence_id=response.json()["id"]
+    case_response=client.post("/api/v1/cases",json={
+      "title":"Evidence custody report test","category":"cyber_threat",
+      "summary":"Test case for custody history inclusion."
+    })
+    assert case_response.status_code==201,case_response.text
+    case_id=case_response.json()["case_id"]
+    linked=client.post(f"/api/v1/cases/{case_id}/evidence/{evidence_id}")
+    assert linked.status_code==200,linked.text
+    report_response=client.post(f"/api/v1/cases/{case_id}/reports")
+    assert report_response.status_code==201,report_response.text
+    report_evidence=report_response.json()["content"]["evidence"][0]
+    assert report_evidence["evidence_id"]==evidence_id
+    assert report_evidence["custody_history"][0]["event_type"]=="imported"
     custody=client.get("/api/v1/evidence/"+evidence_id+"/custody")
     assert custody.status_code==200,custody.text
     assert custody.json()["events"][0]["event_type"]=="imported"
