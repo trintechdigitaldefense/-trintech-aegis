@@ -111,13 +111,14 @@ def create_draft(case_id):
     report_id = "RPT-" + secrets.token_hex(6).upper()
     stamp = now()
     with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
         db.execute("""INSERT INTO forensic_reports
           (report_id,case_id,created_at,updated_at,status,draft_json)
           VALUES(?,?,?,?,?,?)""",
           (report_id, case_id, stamp, stamp, "draft", json.dumps(payload, ensure_ascii=False, sort_keys=True)))
-    for item in payload["evidence"]:
-        append_custody_event(item["evidence_id"], "report_drafted", case_id=case_id,
-          note="A report draft references this evidence record.")
+        for item in payload["evidence"]:
+            append_custody_event(item["evidence_id"], "report_drafted", case_id=case_id,
+              note="A report draft references this evidence record.", db=db)
     return get_report(report_id)
 
 
@@ -155,14 +156,15 @@ def approve_report(report_id, approver, note):
         raise ReportError("Evidence custody chain failed integrity verification.")
     stamp = now()
     with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
         cur = db.execute("""UPDATE forensic_reports SET status='approved',updated_at=?,approved_at=?,
           approver=?,approval_note=? WHERE report_id=? AND status='draft'""",
           (stamp, stamp, approver, note.strip(), report_id))
         if not cur.rowcount:
             raise ReportError("Report state changed; reload before approving.")
-    for item in report["content"]["evidence"]:
-        append_custody_event(item["evidence_id"], "report_approved", case_id=report["case_id"],
-          note="Report approved for controlled release.")
+        for item in report["content"]["evidence"]:
+            append_custody_event(item["evidence_id"], "report_approved", case_id=report["case_id"],
+              note="Report approved for controlled release.", db=db)
     return get_report(report_id)
 
 
@@ -274,13 +276,14 @@ def release_report(report_id):
     digest = hashlib.sha256(pdf).hexdigest()
     stamp = now()
     with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
         cur = db.execute("""UPDATE forensic_reports SET status='released',updated_at=?,released_at=?,
           pdf_sha256=?,pdf_bytes=? WHERE report_id=? AND status='approved'""",
           (stamp,stamp,digest,pdf,report_id))
         if not cur.rowcount:
             raise ReportError("Report state changed; reload before releasing.")
-    for item in report["content"]["evidence"]:
-        append_custody_event(item["evidence_id"], "report_released", case_id=report["case_id"],
-          note="Approved PDF report released.")
+        for item in report["content"]["evidence"]:
+            append_custody_event(item["evidence_id"], "report_released", case_id=report["case_id"],
+              note="Approved PDF report released.", db=db)
     return {"report_id":report_id,"case_id":report["case_id"],"pdf":pdf,
       "sha256":digest,"status":"released"}
