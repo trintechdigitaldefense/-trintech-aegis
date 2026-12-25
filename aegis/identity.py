@@ -157,6 +157,9 @@ def change_password(operator_id, current_password, new_password):
           (salt,digest,operator_id))
         db.execute("UPDATE aegis_sessions SET revoked_at=? WHERE operator_id=? AND revoked_at IS NULL",
           (now(),operator_id))
+        record_on_connection(db, "operator_password_changed", {
+            "actor_id": operator_id, "operator_id": operator_id, "sessions_revoked": True
+        })
     return True
 
 
