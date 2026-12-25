@@ -28,7 +28,7 @@ This roadmap is the working source of truth for the remaining work. Update the s
 
 | Item | Status | Exit evidence |
 |---|---|---|
-| Latest GitHub Actions workflow on exact PR head | PASS at roadmap creation | Run #800, commit `3f12adde700ca0b724b33ba71a69a39ed79e14c3`, completed successfully. Re-run after subsequent code changes. |
+| Latest GitHub Actions workflow on exact PR head | PASS at last verification | Run #51866810044 completed successfully on commit `cb56d6b305143a8ad39d2bfb4c16d0ad05939117`, including Python tests, Worker checks, secret scan, Bandit, dependency audit and SBOM. Re-run after subsequent code changes. |
 | Keep PR #12 draft and unmerged | PASS | Confirm PR state before each release decision. |
 | Confirm repository visibility and data boundary | BLOCKED | Repository is currently public. Decide and explicitly authorize visibility/access changes before any sensitive operational data is introduced. |
 | Keep dependency risk documented | IN PROGRESS | Pillow CVE exception is a documented, narrow mitigation, not a patched dependency. Reassess on every dependency update and remove the exception when a verified fixed release is available. |
@@ -42,7 +42,7 @@ This roadmap is the working source of truth for the remaining work. Update the s
 |---|---|---|
 | Individual operator accounts, roles and expiring sessions | PASS for current automated coverage | Identity API tests pass. |
 | Password change, admin recovery, suspension and session revocation | PASS for current automated coverage | Identity API tests pass; re-test on current head. |
-| Bootstrap API-key rotation and recovery | IN PROGRESS | Admin-only one-time rotation stores only a SHA-256 digest in SQLCipher and invalidates the configured key. Added local break-glass recovery utility requiring local shell access and DB passphrase. Automated and real-device acceptance still required; recovery script must be tested before relying on it. |
+| Bootstrap API-key rotation and recovery | IN PROGRESS | Admin-only one-time rotation stores only a SHA-256 digest in SQLCipher and invalidates the configured key. Added local break-glass recovery utility requiring local shell access, DB passphrase and exclusive runtime lock. Automated and real-device acceptance still required; recovery script must be tested before relying on it. |
 | Atomic account mutation plus audit event | IN PROGRESS | Operator creation, suspension/reactivation, admin password recovery, self-service password change and bootstrap-key rotation now append audit events on the same SQLCipher connection/transaction. Fault-injection tests added for create, suspend and recovery; CI verification pending. |
 | Rate limiting and lockout review | NOT STARTED | Review login and sensitive admin endpoints for brute-force resistance, safe limits and no account-enumeration leaks. |
 | Admin bootstrap lifecycle | IN PROGRESS | Runbook now documents one-time key rotation and local break-glass recovery. Two-admin provisioning and recovery drill still need acceptance. |
@@ -57,7 +57,7 @@ This roadmap is the working source of truth for the remaining work. Update the s
 | Encrypted evidence vault and SHA-256 intake metadata | PASS for current automated coverage | Evidence API tests pass. |
 | Hash-chained custody ledger | PASS for current automated coverage | Custody verification tests pass. |
 | Report approval by a different operator | PASS for current automated coverage | Forensic report tests pass. |
-| Report evidence snapshot and custody validation | IN PROGRESS | Approval and first release now reload report state and validate evidence IDs, metadata, link timestamps, non-lifecycle custody history and the custody hash chain under one write transaction. Released PDF retrieval verifies archived PDF hash and custody-chain integrity without invalidating the archive for later legitimate events. Regression tests cover evidence/custody changes after draft/approval and repeat retrieval after later custody activity. Latest validation is pending on the current head. |
+| Report evidence snapshot and custody validation | PASS for automated coverage | Approval and first release reload report state and validate evidence IDs, metadata, link timestamps, non-lifecycle custody history and the custody hash chain under one write transaction. Released PDF retrieval verifies archived PDF hash and custody-chain integrity without invalidating the archive for later legitimate events. Regression tests cover evidence/custody changes after draft/approval and repeat retrieval after later custody activity. CI passed on commit `cb56d6b`. Independent review remains outstanding. |
 | Redacted text derivatives | PASS with limitations | TXT/Markdown only; manual operator preparation and review. Not automatic redaction or metadata scrubbing. |
 | Export, retention and deletion limitations | NOT STARTED | Document and test what is retained, what is deleted, what remains in backups/WAL and what cannot be guaranteed. |
 | Forensic report review | NOT STARTED | Independent reviewer checks source labels, limitations, hash statements, custody history and no unsupported identity/legal conclusions. |
