@@ -40,7 +40,7 @@ def test_forensic_report_requires_approval_and_releases_pdf():
     assert same_operator.status_code==403
 
     username="reviewer-"+secrets.token_hex(4)
-    password="Reviewer-Strong-Password-"+secrets.token_hex(8)
+    password="example-Reviewer-Strong-Password-"+secrets.token_hex(8)
     provisioned=client.post("/api/v1/operators",json={
       "username":username,"password":password,"role":"reviewer"
     })
@@ -77,7 +77,7 @@ def test_forensic_report_routes_require_api_key():
 
 
 def _operator_client(username, role):
-    password="AEGIS-Operator-Password-"+secrets.token_hex(8)
+    password="example-AEGIS-Operator-Password-"+secrets.token_hex(8)
     provisioned=client.post("/api/v1/operators",json={
       "username":username,"password":password,"role":role
     })
