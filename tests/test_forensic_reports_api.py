@@ -25,6 +25,7 @@ def test_forensic_report_requires_approval_and_releases_pdf():
     report_id=report["report_id"]
     assert report["status"]=="draft"
     assert "not independently verified" in report["content"]["report_notes"][1]
+    assert "does not decrypt or re-hash original evidence bytes" in report["content"]["report_notes"][2]
 
     # Bootstrap credentials are not reviewer identities, even for an unapproved report.
     blocked=client.get(f"/api/v1/reports/{report_id}/pdf")
