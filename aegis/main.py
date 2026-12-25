@@ -359,7 +359,7 @@ def dashboard(request: Request):
 def health():
     return {"system":"TrinTech AEGIS","status":"online","version":"0.2.0",
       "mode":"local prototype","model_endpoint":MODEL_URL,"execution":"disabled",
-      "database_encryption":"sqlcipher_verified" if encryption_verified() else "not_enabled","client_sensitive_data_allowed":False,
+      "database_encryption":"sqlcipher_verified" if encryption_verified() else "unverified","client_sensitive_data_allowed":False,
       "data_classification":"non_sensitive_internal_only",
       "integrations":"not connected unless explicitly reported"}
 
