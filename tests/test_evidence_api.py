@@ -25,6 +25,17 @@ def test_evidence_api_upload_list_and_decrypt(tmp_path,monkeypatch):
     },files={"file":("sample.json",raw,"application/json")})
     assert response.status_code==200,response.text
     evidence_id=response.json()["id"]
+    custody=client.get("/api/v1/evidence/"+evidence_id+"/custody")
+    assert custody.status_code==200,custody.text
+    assert custody.json()["events"][0]["event_type"]=="imported"
+    reviewed=client.post("/api/v1/evidence/"+evidence_id+"/custody",json={
+      "event_type":"reviewed","note":"Analyst reviewed the submitted source file."
+    })
+    assert reviewed.status_code==201,reviewed.text
+    integrity=client.post("/api/v1/evidence/"+evidence_id+"/integrity-check",json={"password":password})
+    assert integrity.status_code==200,integrity.text
+    assert integrity.json()["verified"] is True
+    assert client.get("/api/v1/evidence/custody/integrity").json()["verified"] is True
     listed=client.get("/api/v1/evidence")
     assert listed.status_code==200
     assert any(x["id"]==evidence_id for x in listed.json()["evidence"])
