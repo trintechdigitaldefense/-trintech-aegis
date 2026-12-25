@@ -30,6 +30,7 @@ def _ensure_schema():
         db.execute("""CREATE TABLE IF NOT EXISTS forensic_reports(
           report_id TEXT PRIMARY KEY,
           case_id TEXT NOT NULL,
+          creator_id TEXT NOT NULL DEFAULT 'legacy-unknown',
           created_at TEXT NOT NULL,
           updated_at TEXT NOT NULL,
           status TEXT NOT NULL,
@@ -45,6 +46,8 @@ def _ensure_schema():
         columns = {row["name"] for row in db.execute("PRAGMA table_info(forensic_reports)")}
         if "pdf_bytes" not in columns:
             db.execute("ALTER TABLE forensic_reports ADD COLUMN pdf_bytes BLOB")
+        if "creator_id" not in columns:
+            db.execute("ALTER TABLE forensic_reports ADD COLUMN creator_id TEXT NOT NULL DEFAULT 'legacy-unknown'")
         db.execute("CREATE INDEX IF NOT EXISTS idx_forensic_reports_case ON forensic_reports(case_id, created_at)")
 
 
@@ -105,7 +108,7 @@ def _draft_payload(case_id):
     }
 
 
-def create_draft(case_id):
+def create_draft(case_id, creator_id="legacy-unknown"):
     _ensure_schema()
     payload = _draft_payload(case_id)
     report_id = "RPT-" + secrets.token_hex(6).upper()
@@ -113,11 +116,11 @@ def create_draft(case_id):
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
         db.execute("""INSERT INTO forensic_reports
-          (report_id,case_id,created_at,updated_at,status,draft_json)
-          VALUES(?,?,?,?,?,?)""",
-          (report_id, case_id, stamp, stamp, "draft", json.dumps(payload, ensure_ascii=False, sort_keys=True)))
+          (report_id,case_id,creator_id,created_at,updated_at,status,draft_json)
+          VALUES(?,?,?,?,?,?,?)""",
+          (report_id, case_id, creator_id, stamp, stamp, "draft", json.dumps(payload, ensure_ascii=False, sort_keys=True)))
         for item in payload["evidence"]:
-            append_custody_event(item["evidence_id"], "report_drafted", case_id=case_id,
+            append_custody_event(item["evidence_id"], "report_drafted", actor=creator_id, case_id=case_id,
               note="A report draft references this evidence record.", db=db)
     return get_report(report_id)
 
@@ -171,6 +174,8 @@ def approve_report(report_id, approver, note):
         return None
     if report["status"] != "draft":
         raise ReportError("Only draft reports can be approved.")
+    if not isinstance(approver, str) or not approver or approver == report.get("creator_id"):
+        raise ReportError("Report approval requires a different authenticated operator from the report creator.")
     _validate_report_evidence_snapshot(report)
     stamp = now()
     with connect() as db:
@@ -181,7 +186,7 @@ def approve_report(report_id, approver, note):
         if not cur.rowcount:
             raise ReportError("Report state changed; reload before approving.")
         for item in report["content"]["evidence"]:
-            append_custody_event(item["evidence_id"], "report_approved", case_id=report["case_id"],
+            append_custody_event(item["evidence_id"], "report_approved", actor=approver, case_id=report["case_id"],
               note="Report approved for controlled release.", db=db)
     return get_report(report_id)
 
