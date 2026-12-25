@@ -97,6 +97,10 @@ def test_report_approval_requires_distinct_reviewer_identity():
     draft=author.post(f"/api/v1/cases/{case_id}/reports")
     assert draft.status_code==201,draft.text
     report_id=draft.json()["report_id"]
+    bootstrap_denied=client.post(f"/api/v1/reports/{report_id}/approve",json={
+      "rationale":"Bootstrap credentials must not satisfy independent reviewer identity."
+    })
+    assert bootstrap_denied.status_code==403
     same=author.post(f"/api/v1/reports/{report_id}/approve",json={
       "rationale":"Attempted self approval for regression testing."
     })
