@@ -71,12 +71,12 @@ def main():
                 assert "/data/data/com.termux/files/usr/lib/libcrypto.so.4" in maps, (
                     "Expected the accepted Termux libcrypto.so.4 runtime to be loaded"
                 )
-                assert db.execute("PRAGMA cipher_memory_security").fetchone()[0] == 1
-                assert db.execute("PRAGMA temp_store").fetchone()[0] == 2
-                assert db.execute("PRAGMA secure_delete").fetchone()[0] == 1
-                assert db.execute("PRAGMA synchronous").fetchone()[0] == 2
-                assert db.execute("PRAGMA foreign_keys").fetchone()[0] == 1
-                assert db.execute("PRAGMA busy_timeout").fetchone()[0] == 30000
+                assert int(db.execute("PRAGMA cipher_memory_security").fetchone()[0]) == 1
+                assert int(db.execute("PRAGMA temp_store").fetchone()[0]) == 2
+                assert int(db.execute("PRAGMA secure_delete").fetchone()[0]) == 1
+                assert int(db.execute("PRAGMA synchronous").fetchone()[0]) == 2
+                assert int(db.execute("PRAGMA foreign_keys").fetchone()[0]) == 1
+                assert int(db.execute("PRAGMA busy_timeout").fetchone()[0]) == 30000
                 for candidate in (live_db, Path(str(live_db) + "-wal"), Path(str(live_db) + "-shm")):
                     if candidate.exists():
                         assert CANARY not in candidate.read_bytes(), (
