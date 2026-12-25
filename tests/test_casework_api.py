@@ -145,3 +145,12 @@ def test_indicator_values_are_not_written_to_audit_details(monkeypatch):
         "source_description": "Observed in a reported phishing link"
     })
     assert all("suspicious.example" not in str(details) for _, details in events)
+
+
+def test_ebc_reference_is_official_reference_only():
+    response = client.get("/api/v1/intelligence/ebc-reference")
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data["resources"]) == 3
+    assert data["automation"] == "disabled"
+    assert any("Search electors" in item for item in data["prohibited_use"])
