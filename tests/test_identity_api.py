@@ -214,3 +214,16 @@ def test_operator_controls_are_admin_only_and_protect_last_admin():
     assert another_admin.status_code==201
     suspended=admin.patch(f"/api/v1/operators/{admin_id}/status",json={"active":False})
     assert suspended.status_code==409
+
+
+
+def test_health_endpoint_does_not_label_unverified_encryption_as_disabled(monkeypatch):
+    monkeypatch.setattr("aegis.main.encryption_verified", lambda: False)
+    response = bootstrap.get("/health")
+    assert response.status_code == 200
+    assert response.json()["database_encryption"] == "unverified"
+
+    monkeypatch.setattr("aegis.main.encryption_verified", lambda: True)
+    verified = bootstrap.get("/health")
+    assert verified.status_code == 200
+    assert verified.json()["database_encryption"] == "sqlcipher_verified"
