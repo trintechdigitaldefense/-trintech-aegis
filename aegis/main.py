@@ -811,7 +811,8 @@ async def evidence_add(request:Request,file:UploadFile=File(...),source_tool:str
         raise HTTPException(status_code=413,detail="Evidence file exceeds 5 MB.")
     try:
         result=import_evidence(source_tool,version,engagement_reference,authorization_reference,
-          scope_summary,file.filename or "evidence",file.content_type or "",content,password)
+          scope_summary,file.filename or "evidence",file.content_type or "",content,password,
+          actor=(getattr(request.state,"operator",{}) or {}).get("operator_id","authenticated_operator"))
     except EvidenceError as exc:
         raise HTTPException(status_code=422,detail=str(exc))
     record("evidence_imported",{"evidence_id":result["id"],"source_tool":source_tool,
