@@ -267,6 +267,7 @@ def _pdf_bytes(report):
     if report.get("approved_at"):
       story.extend([Spacer(1,8), Paragraph("Approval record",styles["Section"]),
         Paragraph("Approved at: " + html.escape(report["approved_at"]),styles["SmallBody"]),
+        Paragraph("Approver operator ID: " + html.escape(report.get("approver") or "Not recorded"),styles["SmallBody"]),
         Paragraph("Approval rationale: " + html.escape(report["approval_note"]),styles["SmallBody"])])
     story.extend([Spacer(1,10), Paragraph("Custody chain verification: " +
       ("VERIFIED" if payload["custody_chain"]["verified"] else "FAILED") +
