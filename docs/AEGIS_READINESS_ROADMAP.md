@@ -57,7 +57,7 @@ This roadmap is the working source of truth for the remaining work. Update the s
 | Encrypted evidence vault and SHA-256 intake metadata | PASS for current automated coverage | Evidence API tests pass. |
 | Hash-chained custody ledger | PASS for current automated coverage | Custody verification tests pass. |
 | Report approval by a different operator | PASS for current automated coverage | Forensic report tests pass. |
-| Report evidence snapshot and custody validation | IN PROGRESS | Review race conditions between validation and report release; add tests proving evidence cannot change between final validation and release. |
+| Report evidence snapshot and custody validation | IN PROGRESS | Approval and first release now reload report state and validate evidence IDs, metadata, link timestamps, non-lifecycle custody history and the custody hash chain under one write transaction. Released PDF retrieval verifies archived PDF hash and custody-chain integrity without invalidating the archive for later legitimate events. Regression tests cover evidence/custody changes after draft/approval and repeat retrieval after later custody activity. Latest validation is pending on the current head. |
 | Redacted text derivatives | PASS with limitations | TXT/Markdown only; manual operator preparation and review. Not automatic redaction or metadata scrubbing. |
 | Export, retention and deletion limitations | NOT STARTED | Document and test what is retained, what is deleted, what remains in backups/WAL and what cannot be guaranteed. |
 | Forensic report review | NOT STARTED | Independent reviewer checks source labels, limitations, hash statements, custody history and no unsupported identity/legal conclusions. |
@@ -70,9 +70,9 @@ This roadmap is the working source of truth for the remaining work. Update the s
 |---|---|---|
 | SQLCipher Android driver and encryption acceptance | PASS | Actual Termux Android 3.14 aarch64 test completed using SQLCipher 4.22.0; encryption, wrong-key rejection, WAL, backup key, restore and migration checks passed. |
 | Abrupt-exit and WAL recovery acceptance | PASS | Actual Termux recovery script passed committed/uncommitted transaction, busy checkpoint, disk preflight and rollback checks. |
-| Reboot and background-process recovery | NOT STARTED | Record device/OS details, steps, outcome and recovery evidence. |
-| Clean Termux environment backup restore | NOT STARTED | Restore to a clean environment using a separate backup key; verify integrity and expected records. |
-| Storage exhaustion and interrupted restore | NOT STARTED | Demonstrate safe refusal/rollback and readable database after recovery. |
+| Reboot and background-process recovery | NOT STARTED | Procedure is documented in docs/ANDROID_ACCEPTANCE_DRILL.md. Run it on the actual target device and retain device/OS details, steps, outcome and recovery evidence. |
+| Clean Termux environment backup restore | NOT STARTED | Procedure is documented in docs/ANDROID_ACCEPTANCE_DRILL.md. Restore to a clean environment using a separate backup key; verify integrity and expected records. |
+| Storage exhaustion and interrupted restore | NOT STARTED | Disposable low-space and rollback checks have passed previously; re-run after database changes and retain output. Real-device clean restore and filesystem checks remain. See docs/ANDROID_ACCEPTANCE_DRILL.md. |
 | Filesystem permissions, symlink and path checks | NOT STARTED | Verify on Android storage and app working directory. |
 | Model crash/restart and network-loss behaviour | NOT STARTED | Confirm AEGIS remains safe and usable when the optional local model is unavailable. |
 | Device resource and thermal soak | NOT STARTED | Measure memory, CPU, storage and stability on the actual 4 GB device during representative synthetic workloads. |
