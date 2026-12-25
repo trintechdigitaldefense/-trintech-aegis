@@ -1,0 +1,123 @@
+# AEGIS Finish, Security and Operator-Acceptance Roadmap
+
+**Owner:** TrinTech Digital Defense  
+**Purpose:** Finish the internal AEGIS workspace and establish evidence-based gates before routine operator use.  
+**Current delivery branch:** `feat/scam-threat-intelligence-foundation`  
+**Current pull request:** #12 (draft, do not merge without explicit approval)
+
+This roadmap is the working source of truth for the remaining work. Update the status and attach test evidence as each item is completed. A code change is not complete merely because it was committed.
+
+## Operating boundary
+
+- AEGIS is an internal TrinTech operator workspace, not a client portal or a public service.
+- Keep the API and model endpoints bound to loopback. Do not expose them through tunnels, LAN binding or a public reverse proxy.
+- Until all required acceptance gates pass, use synthetic, public or low-sensitivity internal data only. Do not place client-sensitive information, credentials or live case evidence in this prototype.
+- Never use electoral records to identify, locate or profile private people. The EBC feature remains reference-only.
+- Technical indicator matches are candidate correlations, not identity attribution.
+- No merge, deployment, public exposure, client-data onboarding or high-impact automated action is authorized by this roadmap.
+
+## Status key
+
+- **PASS:** verified by a recorded test or review on the current revision.
+- **IN PROGRESS:** implementation or verification is underway.
+- **BLOCKED:** cannot proceed until a named prerequisite is resolved.
+- **NOT STARTED:** work remains.
+- **NOT REQUIRED FOR LOCAL PILOT:** deliberately deferred with a documented reason.
+
+## Phase 0: Baseline and change control
+
+| Item | Status | Exit evidence |
+|---|---|---|
+| Latest GitHub Actions workflow on exact PR head | PASS at roadmap creation | Run #800, commit `3f12adde700ca0b724b33ba71a69a39ed79e14c3`, completed successfully. Re-run after subsequent code changes. |
+| Keep PR #12 draft and unmerged | PASS | Confirm PR state before each release decision. |
+| Confirm repository visibility and data boundary | BLOCKED | Repository is currently public. Decide and explicitly authorize visibility/access changes before any sensitive operational data is introduced. |
+| Keep dependency risk documented | IN PROGRESS | Pillow CVE exception is a documented, narrow mitigation, not a patched dependency. Reassess on every dependency update and remove the exception when a verified fixed release is available. |
+| Maintain a known-good revision and rollback path | NOT STARTED | Record approved SHA, encrypted backup, dependency snapshot and rollback test before pilot. |
+
+**Phase exit:** current revision and risk register are known; no sensitive data is present in source control; repository access decision is recorded.
+
+## Phase 1: Authentication, authorization and audit hardening
+
+| Item | Status | Exit evidence |
+|---|---|---|
+| Individual operator accounts, roles and expiring sessions | PASS for current automated coverage | Identity API tests pass. |
+| Password change, admin recovery, suspension and session revocation | PASS for current automated coverage | Identity API tests pass; re-test on current head. |
+| Bootstrap API-key rotation and recovery | NOT STARTED | Implement a safe rotation/recovery workflow. Never store or return a recoverable plaintext key in the database. Ensure one-time secret display, old-key invalidation, break-glass recovery, concurrency safety and audit coverage. |
+| Atomic account mutation plus audit event | NOT STARTED | Refactor privileged account mutations so the state change and its audit record commit in one database transaction, or fail closed without applying the mutation. Add fault-injection tests. |
+| Rate limiting and lockout review | NOT STARTED | Review login and sensitive admin endpoints for brute-force resistance, safe limits and no account-enumeration leaks. |
+| Admin bootstrap lifecycle | NOT STARTED | Document initial provisioning, second-admin setup, emergency recovery and removal/restriction of bootstrap access after provisioning. |
+| Authentication negative tests | NOT STARTED | Verify analyst cannot administer accounts, bootstrap cannot approve/release reports as an independent reviewer, suspended sessions fail, and revoked/expired sessions fail. |
+
+**Phase exit:** privileged credential lifecycle is recoverable and tested; authorization is least-privilege; security-relevant changes cannot silently occur without corresponding audit evidence.
+
+## Phase 2: Evidence, custody and report integrity
+
+| Item | Status | Exit evidence |
+|---|---|---|
+| Encrypted evidence vault and SHA-256 intake metadata | PASS for current automated coverage | Evidence API tests pass. |
+| Hash-chained custody ledger | PASS for current automated coverage | Custody verification tests pass. |
+| Report approval by a different operator | PASS for current automated coverage | Forensic report tests pass. |
+| Report evidence snapshot and custody validation | IN PROGRESS | Review race conditions between validation and report release; add tests proving evidence cannot change between final validation and release. |
+| Redacted text derivatives | PASS with limitations | TXT/Markdown only; manual operator preparation and review. Not automatic redaction or metadata scrubbing. |
+| Export, retention and deletion limitations | NOT STARTED | Document and test what is retained, what is deleted, what remains in backups/WAL and what cannot be guaranteed. |
+| Forensic report review | NOT STARTED | Independent reviewer checks source labels, limitations, hash statements, custody history and no unsupported identity/legal conclusions. |
+
+**Phase exit:** evidence intake, derivative handling, report approval/release and retention limitations are understood and independently reviewed.
+
+## Phase 3: Android / Termux device acceptance
+
+| Item | Status | Exit evidence |
+|---|---|---|
+| SQLCipher Android driver and encryption acceptance | PASS | Actual Termux Android 3.14 aarch64 test completed using SQLCipher 4.22.0; encryption, wrong-key rejection, WAL, backup key, restore and migration checks passed. |
+| Abrupt-exit and WAL recovery acceptance | PASS | Actual Termux recovery script passed committed/uncommitted transaction, busy checkpoint, disk preflight and rollback checks. |
+| Reboot and background-process recovery | NOT STARTED | Record device/OS details, steps, outcome and recovery evidence. |
+| Clean Termux environment backup restore | NOT STARTED | Restore to a clean environment using a separate backup key; verify integrity and expected records. |
+| Storage exhaustion and interrupted restore | NOT STARTED | Demonstrate safe refusal/rollback and readable database after recovery. |
+| Filesystem permissions, symlink and path checks | NOT STARTED | Verify on Android storage and app working directory. |
+| Model crash/restart and network-loss behaviour | NOT STARTED | Confirm AEGIS remains safe and usable when the optional local model is unavailable. |
+| Device resource and thermal soak | NOT STARTED | Measure memory, CPU, storage and stability on the actual 4 GB device during representative synthetic workloads. |
+
+**Phase exit:** device recovery and operational limits are demonstrated on the actual Android/Termux device. A successful SQLCipher test alone is not full device acceptance.
+
+## Phase 4: Operator pilot acceptance
+
+| Item | Status | Exit evidence |
+|---|---|---|
+| Repository privacy/access decision | BLOCKED | Resolve public repository exposure and access controls before any sensitive records are used. |
+| Two individually controlled administrators | NOT STARTED | Provision and test separate named admin accounts and emergency recovery. |
+| Operator runbook and incident response | IN PROGRESS | Update runbook after credential lifecycle and device drills. |
+| Backup/restore and key custody procedure | NOT STARTED | Record who controls live and backup keys, where they are stored, and how recovery is tested. |
+| Independent security review | NOT STARTED | Reviewer not responsible for the implementation checks code, configuration, tests and runbook. |
+| Pilot scope and acceptance sign-off | NOT STARTED | Written internal approval, approved data classification, named operators, rollback plan and documented known risks. |
+
+**Phase exit:** explicit internal pilot approval. Begin with synthetic/public or low-sensitivity internal material. Expand data classification only after a separate risk decision.
+
+## Phase 5: Integrations and operational expansion
+
+These are separate from the initial local AEGIS pilot and must not delay or be misrepresented as completed core functionality.
+
+- Verify and document real API contracts before integrating Sentinel, Mirage, CamGuard, FortifyOne or Apex Recon.
+- Keep each integration read-only and disconnected by default until its authentication, permissions, rate limits, logging and failure behaviour are reviewed.
+- Do not claim live monitoring or connected tools based only on dashboard labels.
+- Keep high-impact actions human-approved and outside the initial pilot.
+- Reassess hosting, identity, MFA/SSO, central logging and service availability before any move away from local-only operation.
+
+## Working order
+
+1. Recheck CI and the exact PR head after every code change.
+2. Implement bootstrap key lifecycle with tests.
+3. Make privileged account changes and audit records atomic; add failure-injection tests.
+4. Review report release snapshot race conditions and retention/deletion claims.
+5. Update the operations runbook and dependency risk register.
+6. Run Android reboot, clean restore, storage, permissions and model-recovery drills.
+7. Resolve repository privacy/access controls through an explicit owner decision.
+8. Obtain independent review and written internal pilot acceptance.
+9. Only then begin the restricted operator pilot.
+
+## Release decision
+
+**Current decision: NOT APPROVED for sensitive operational use or client-data handling.**
+
+Restricted development and local testing with synthetic, public or low-sensitivity internal data may continue under the operating boundary above. A successful CI run is necessary but not sufficient for pilot approval.
+
+Every status change must identify the commit SHA, test/review performed, result and any remaining limitation.
