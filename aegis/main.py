@@ -697,7 +697,6 @@ def forensic_report_pdf(report_id:str):
         "X-Content-SHA256":result["sha256"]})
 
 @app.get("/api/v1/cases/{case_id}/evidence")
-def threat_case_evidence_list(case_id:str):@app.get("/api/v1/cases/{case_id}/evidence")
 def threat_case_evidence_list(case_id:str):
     if casework.get_case(case_id) is None:
         raise HTTPException(status_code=404,detail="Case not found.")
