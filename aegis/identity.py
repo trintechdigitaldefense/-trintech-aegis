@@ -49,7 +49,7 @@ def _password_hash(password, salt):
     return hashlib.scrypt(password.encode("utf-8"), salt=salt, n=2**14, r=8, p=1, dklen=32)
 
 
-def create_operator(username, password, role="analyst"):
+def create_operator(username, password, role="analyst", actor_id="bootstrap-api-key"):
     _ensure_schema()
     if not isinstance(username, str) or not 3 <= len(username.strip()) <= 64:
         raise IdentityError("Username must contain 3 to 64 characters.")
@@ -68,7 +68,7 @@ def create_operator(username, password, role="analyst"):
                 (operator_id, username.strip().lower(), salt, digest, role, now()),
             )
             record_on_connection(db, "operator_created", {
-                "actor_id": "bootstrap-api-key", "operator_id": operator_id, "role": role
+                "actor_id": actor_id, "operator_id": operator_id, "role": role
             })
     except Exception as exc:
         raise IdentityError("Username already exists or operator could not be created.") from exc
@@ -187,7 +187,7 @@ def set_operator_active(operator_id, active, actor_id):
     return {"operator_id":operator_id,"active":active,"sessions_revoked":not active}
 
 
-def admin_reset_password(operator_id, new_password):
+def admin_reset_password(operator_id, new_password, actor_id=None):
     """Admin-assisted recovery: set a new secret and invalidate all existing sessions."""
     _ensure_schema()
     if not isinstance(new_password,str) or not 16 <= len(new_password) <= 256:
@@ -207,7 +207,7 @@ def admin_reset_password(operator_id, new_password):
         db.execute("UPDATE aegis_sessions SET revoked_at=? WHERE operator_id=? AND revoked_at IS NULL",
           (now(),operator_id))
         record_on_connection(db, "operator_password_recovered", {
-            "actor_id": None, "operator_id": operator_id, "sessions_revoked": True
+            "actor_id": actor_id, "operator_id": operator_id, "sessions_revoked": True
         })
     return {"operator_id":operator_id,"password_reset":True,"sessions_revoked":True}
 
