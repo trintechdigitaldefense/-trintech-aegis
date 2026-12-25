@@ -306,7 +306,6 @@ def release_report(report_id, actor='authenticated_operator'):
             return None
         if report["status"] not in {"approved", "released"}:
             raise ReportError("Report must be approved before release.")
-        _validate_report_evidence_snapshot(report, db)
         if report["status"] == "released":
             stored = db.execute("SELECT pdf_bytes,pdf_sha256 FROM forensic_reports WHERE report_id=?",
               (report_id,)).fetchone()
@@ -318,6 +317,7 @@ def release_report(report_id, actor='authenticated_operator'):
                 raise ReportError("Released PDF archive failed its SHA-256 integrity check.")
             return {"report_id":report_id,"case_id":report["case_id"],"pdf":pdf,
               "sha256":digest,"status":"released"}
+        _validate_report_evidence_snapshot(report, db)
         pdf = _pdf_bytes(report)
         digest = hashlib.sha256(pdf).hexdigest()
         stamp = now()
