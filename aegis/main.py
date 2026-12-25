@@ -109,7 +109,7 @@ async def require_local_api_key(request: Request, call_next):
         else:
             bearer=(request.headers.get("authorization") or "")
             token=bearer[7:] if bearer.startswith("Bearer ") else ""
-            if secrets.compare_digest(bearer, "Bearer " + API_KEY):
+            if identity.verify_bootstrap_key(token, API_KEY):
                 request.state.operator={"operator_id":"bootstrap-api-key","username":"local-api-key","role":"bootstrap"}
             else:
                 operator=identity.authenticate_session(token)
@@ -265,9 +265,8 @@ def operator_create(request:Request,body:OperatorCreateBody):
     if getattr(request.state,"operator",{}).get("role") not in {"bootstrap","admin"}:
         raise HTTPException(status_code=403,detail="Operator provisioning requires the local bootstrap API key.")
     try:
-        result=identity.create_operator(body.username,body.password,body.role)
-        record("operator_created",{"actor_id":(getattr(request.state,"operator",{}) or {}).get("operator_id"),
-          "operator_id":result["operator_id"],"role":result["role"]})
+        result=identity.create_operator(body.username,body.password,body.role,
+          actor_id=(getattr(request.state,"operator",{}) or {}).get("operator_id"))
         return result
     except identity.IdentityError as exc:
         raise HTTPException(status_code=409,detail=str(exc))
@@ -279,8 +278,6 @@ def operator_status_change(operator_id:str,request:Request,body:OperatorAccountS
         raise HTTPException(status_code=403,detail="Administrator role required.")
     try:
         result=identity.set_operator_active(operator_id,body.active,actor.get("operator_id"))
-        record("operator_account_status_changed",{"actor_id":actor.get("operator_id"),
-          "operator_id":operator_id,"active":body.active})
         return result
     except identity.IdentityError as exc:
         raise HTTPException(status_code=409,detail=str(exc))
@@ -291,12 +288,21 @@ def operator_recover(operator_id:str,request:Request,body:OperatorRecoveryBody):
     if actor.get("role")!="admin":
         raise HTTPException(status_code=403,detail="Administrator role required.")
     try:
-        result=identity.admin_reset_password(operator_id,body.new_password)
-        record("operator_password_recovered",{"actor_id":actor.get("operator_id"),
-          "operator_id":operator_id,"sessions_revoked":True})
+        result=identity.admin_reset_password(operator_id,body.new_password,actor.get("operator_id"))
         return result
     except identity.IdentityError as exc:
         raise HTTPException(status_code=409,detail=str(exc))
+
+@app.post("/api/v1/bootstrap/rotate")
+def bootstrap_key_rotate(request:Request):
+    actor=getattr(request.state,"operator",{}) or {}
+    if actor.get("role")!="admin":
+        raise HTTPException(status_code=403,detail="An individually authenticated administrator is required.")
+    try:
+        return identity.rotate_bootstrap_key(actor.get("operator_id"))
+    except identity.IdentityError as exc:
+        raise HTTPException(status_code=409,detail=str(exc))
+
 
 @app.get("/api/v1/auth/me")
 def operator_me(request:Request):
