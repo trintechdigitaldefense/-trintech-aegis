@@ -141,6 +141,25 @@ def list_reports(case_id):
     return [get_report(row["report_id"]) for row in rows]
 
 
+def _validate_report_evidence_snapshot(report):
+    """Reject approval/release if linked evidence metadata changed since drafting."""
+    current = casework.list_case_evidence(report["case_id"])
+    drafted = report["content"].get("evidence", [])
+    current_by_id = {item["id"]: item for item in current}
+    if set(current_by_id) != {item["evidence_id"] for item in drafted}:
+        raise ReportError("Evidence manifest changed after drafting; create a fresh report draft.")
+    for item in drafted:
+        live = current_by_id[item["evidence_id"]]
+        expected = (item["sha256"], item["size_bytes"], item["source_tool"], item["imported_at"])
+        actual = (live["sha256"], live["size_bytes"], live["source_tool"], live["imported_at"])
+        if actual != expected:
+            raise ReportError("Evidence metadata changed after drafting; create a fresh report draft.")
+    custody = verify_custody_chain()
+    if not custody["verified"]:
+        raise ReportError("Evidence custody chain failed integrity verification.")
+    return custody
+
+
 def approve_report(report_id, approver, note):
     if approver != "authenticated_operator":
         raise ReportError("Approver is assigned by the authenticated API.")
@@ -152,8 +171,7 @@ def approve_report(report_id, approver, note):
         return None
     if report["status"] != "draft":
         raise ReportError("Only draft reports can be approved.")
-    if not verify_custody_chain()["verified"]:
-        raise ReportError("Evidence custody chain failed integrity verification.")
+    _validate_report_evidence_snapshot(report)
     stamp = now()
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
@@ -258,8 +276,7 @@ def release_report(report_id):
         return None
     if report["status"] not in {"approved", "released"}:
         raise ReportError("Report must be approved before release.")
-    if not verify_custody_chain()["verified"]:
-        raise ReportError("Evidence custody chain failed integrity verification.")
+    _validate_report_evidence_snapshot(report)
     if report["status"] == "released":
         with connect() as db:
             stored = db.execute("SELECT pdf_bytes,pdf_sha256 FROM forensic_reports WHERE report_id=?",
