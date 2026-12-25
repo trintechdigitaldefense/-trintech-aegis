@@ -42,6 +42,10 @@ def test_forensic_report_requires_approval_and_releases_pdf():
     assert released.headers["content-type"]=="application/pdf"
     assert released.content.startswith(b"%PDF-")
     assert len(released.headers["x-content-sha256"])==64
+    repeated=client.get(f"/api/v1/reports/{report_id}/pdf")
+    assert repeated.status_code==200,repeated.text
+    assert repeated.content==released.content
+    assert repeated.headers["x-content-sha256"]==released.headers["x-content-sha256"]
 
     listed=client.get(f"/api/v1/cases/{case_id}/reports")
     assert listed.status_code==200
