@@ -22,6 +22,7 @@ Until real-device acceptance, recovery drills, repository controls and independe
 - Log out when finished. Treat an unlocked device or copied session token as compromised.
 - The current local identity system is not OIDC/MFA, enterprise SSO or centrally managed staff identity. Do not expose it as a cloud login service.
 - Operator creation, account suspension/reactivation, admin password recovery and bootstrap-key rotation append their audit events in the same SQLCipher transaction as the account/credential mutation. If the audit write fails, the mutation must roll back.
+- The local API currently limits login requests to five per client address per rolling 60-second window and all API requests to 120 per client address per rolling 60-second window. These counters are process-memory only and reset when the API restarts; they are not a durable account lockout, distributed rate limiter or substitute for MFA. Keep the API loopback-only and review the limits before any multi-process or remote deployment.
 
 ## 3. Start and stop
 
