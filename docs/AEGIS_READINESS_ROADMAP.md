@@ -28,7 +28,7 @@ This roadmap is the working source of truth for the remaining work. Update the s
 
 | Item | Status | Exit evidence |
 |---|---|---|
-| Latest GitHub Actions workflow on exact PR head | PASS | Run #51867146697 (run #830) completed successfully on PR head `633344a04e0bada1c3762d0909238c889f9c9723`. |
+| Latest GitHub Actions workflow on exact PR head | PASS | Run #51872174985 (run #834) completed successfully on exact PR head `6a60a9791744b0034b31c4a88db7e28e9f12842f` on 2026-12-26. |
 | Keep PR #12 draft and unmerged | PASS | Confirm PR state before each release decision. |
 | Confirm repository visibility and data boundary | BLOCKED | Repository is currently public. Decide and explicitly authorize visibility/access changes before any sensitive operational data is introduced. |
 | Keep dependency risk documented | IN PROGRESS | Pillow CVE exception is a documented, narrow mitigation, not a patched dependency. Reassess on every dependency update and remove the exception when a verified fixed release is available. |
@@ -44,9 +44,9 @@ This roadmap is the working source of truth for the remaining work. Update the s
 | Password change, admin recovery, suspension and session revocation | PASS for current automated coverage | Identity API tests pass; re-test on current head. |
 | Bootstrap API-key rotation and recovery | IN PROGRESS | Admin-only one-time rotation stores only a SHA-256 digest in SQLCipher and invalidates the configured key. Added local break-glass recovery utility requiring local shell access, DB passphrase and exclusive runtime lock. Automated and real-device acceptance still required; recovery script must be tested before relying on it. |
 | Atomic account mutation plus audit event | PASS for current automated coverage | Operator creation, suspension/reactivation, admin password recovery, self-service password change and bootstrap-key rotation append audit events on the same SQLCipher connection/transaction. Fault-injection tests verify create, suspend and recovery roll back when audit append fails. Independent review remains outstanding. |
-| Rate limiting and lockout review | NOT STARTED | Review login and sensitive admin endpoints for brute-force resistance, safe limits and no account-enumeration leaks. |
+| Rate limiting and lockout review | IN PROGRESS | Login is limited to five attempts per client address per rolling 60 seconds; all API requests are limited to 120 per client address per rolling 60 seconds. Automated tests cover the sixth-login rejection and account-enumeration response parity. Counters are process-memory only, reset on restart and are not a durable or distributed lockout. Review sensitive admin endpoints, proxy/client-IP trust and production suitability before any remote or multi-process use. |
 | Admin bootstrap lifecycle | IN PROGRESS | Runbook now documents one-time key rotation and local break-glass recovery. Two-admin provisioning and recovery drill still need acceptance. |
-| Authentication negative tests | NOT STARTED | Verify analyst cannot administer accounts, bootstrap cannot approve/release reports as an independent reviewer, suspended sessions fail, and revoked/expired sessions fail. |
+| Authentication negative tests | PASS for current automated coverage | CI #834 passed on `6a60a9791744b0034b31c4a88db7e28e9f12842f`. Tests cover analyst denial for report approval/release, reviewer access to review routes but not operator administration, sixth login attempt rejection, non-enumerating login failures, expired sessions and wrong-current-password rejection without changing credentials or revoking the session. Real-device and independent review remain outstanding. |
 
 **Phase exit:** privileged credential lifecycle is recoverable and tested; authorization is least-privilege; security-relevant changes cannot silently occur without corresponding audit evidence.
 
