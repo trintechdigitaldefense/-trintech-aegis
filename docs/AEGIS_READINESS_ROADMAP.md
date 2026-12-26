@@ -28,7 +28,7 @@ This roadmap is the working source of truth for the remaining work. Update the s
 
 | Item | Status | Exit evidence |
 |---|---|---|
-| Latest completed GitHub Actions workflow | PASS for exact current head `440d2f660cbe0fe559e5eae8b7ff9e1e5e5e6606` | Run #51873406586 completed successfully on the exact current PR head. All steps passed: Python test suite, Cloudflare Worker type-check and security tests, high-confidence secret scan, Bandit, dependency audit and CycloneDX SBOM. This validates the latest retention hardening, including fail-closed handling and the missing-evidence regression test. |
+| Latest completed GitHub Actions workflow | PASS for exact head `4854ac8e09f2879e89dd0059ff34700816b22a56` | Run #51873809109 completed successfully on this exact PR head. Python tests, Cloudflare Worker type-check and security tests, high-confidence secret scan, Bandit, dependency audit and CycloneDX SBOM all passed. |
 | Keep PR #12 draft and unmerged | PASS | Confirm PR state before each release decision. |
 | Confirm repository visibility and data boundary | BLOCKED | Repository is currently public. Decide and explicitly authorize visibility/access changes before any sensitive operational data is introduced. |
 | Keep dependency risk documented | IN PROGRESS | Pillow CVE exception is a documented, narrow mitigation, not a patched dependency. Reassess on every dependency update and remove the exception when a verified fixed release is available. |
@@ -68,11 +68,11 @@ This roadmap is the working source of truth for the remaining work. Update the s
 
 | Item | Status | Exit evidence |
 |---|---|---|
-| SQLCipher Android driver and encryption acceptance | PASS | Actual Termux Android 3.14 aarch64 test completed using SQLCipher 4.22.0; encryption, wrong-key rejection, WAL, backup key, restore and migration checks passed. Re-run on 2026-12-25 after pulling PR head `633344a`. |
-| Abrupt-exit and WAL recovery acceptance | PASS | Re-run on actual Termux device on 2026-12-25 after pulling PR head `633344a`: abrupt child-process exit, committed WAL recovery, uncommitted transaction rollback, busy checkpoint rejection with readable DB, insufficient-space preflight preserving source data, and failed-promotion rollback all passed. Test artifacts remained in a temporary directory. |
+| SQLCipher Android driver and encryption acceptance | PASS | Actual Termux Android 3.14 aarch64 test completed using SQLCipher 4.22.0; encryption, wrong-key rejection, WAL, backup key, restore and migration checks passed. Re-run on 2026-12-25 after pulling exact PR head `4854ac8`; actual Termux output confirmed PASS. |
+| Abrupt-exit and WAL recovery acceptance | PASS | Re-run on actual Termux device on 2026-12-25 after pulling PR head `633344a`: abrupt child-process exit, committed WAL recovery, uncommitted transaction rollback, busy checkpoint rejection with readable DB, insufficient-space preflight preserving source data, and failed-promotion rollback all passed. Test artifacts remained in a temporary directory. Re-run on 2026-12-25 at exact PR head `4854ac8`; actual Termux output confirmed PASS. |
 | Reboot and background-process recovery | NOT STARTED | Procedure is documented in docs/ANDROID_ACCEPTANCE_DRILL.md. Run it on the actual target device and retain device/OS details, steps, outcome and recovery evidence. |
 | Clean Termux environment backup restore | NOT STARTED | Procedure is documented in docs/ANDROID_ACCEPTANCE_DRILL.md. Restore to a clean environment using a separate backup key; verify integrity and expected records. |
-| Storage exhaustion and interrupted restore | NOT STARTED | Disposable low-space and rollback checks have passed previously; re-run after database changes and retain output. Real-device clean restore and filesystem checks remain. See docs/ANDROID_ACCEPTANCE_DRILL.md. |
+| Storage exhaustion and interrupted restore | PASS for disposable recovery harness | The 2026-12-25 Termux run at exact head `4854ac8` passed insufficient-space preflight and post-promotion rollback checks in a temporary directory. This does not replace clean-environment restore or real-device filesystem checks. See docs/ANDROID_ACCEPTANCE_DRILL.md. |
 | Filesystem permissions, symlink and path checks | NOT STARTED | Verify on Android storage and app working directory. |
 | Model crash/restart and network-loss behaviour | NOT STARTED | Confirm AEGIS remains safe and usable when the optional local model is unavailable. |
 | Device resource and thermal soak | NOT STARTED | Measure memory, CPU, storage and stability on the actual 4 GB device during representative synthetic workloads. |
