@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from aegis import identity, key_manager
+from aegis import database, identity, key_manager
 from aegis.database_provisioning import provision_or_unlock
 from aegis.runtime_lock import acquire_runtime_lock
 
@@ -32,6 +32,13 @@ def _recovery_module():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def _use_real_sqlcipher_backend(monkeypatch):
+    """Bypass conftest.py's global fake so these tests exercise real encryption."""
+    monkeypatch.setattr(database, "_TEST_DRIVER", None)
+    monkeypatch.setattr(database, "_TEST_KEY_PRAGMA", None)
+    monkeypatch.setattr(database, "DATABASE_ENCRYPTION_ENABLED", True)
 
 
 def _prepare_database(path):
@@ -96,6 +103,7 @@ def _read_bootstrap_state(database_path):
 
 def test_real_sqlcipher_recovery_rotates_key_and_audits_once(monkeypatch, tmp_path):
     pytest.importorskip("sqlcipher3.dbapi2")
+    _use_real_sqlcipher_backend(monkeypatch)
     database_path = tmp_path / "recovery-success.sqlite3"
     old_hash = _prepare_database(database_path)
     module = _recovery_module()
@@ -121,6 +129,7 @@ def test_real_sqlcipher_recovery_rotates_key_and_audits_once(monkeypatch, tmp_pa
 
 def test_real_sqlcipher_recovery_refuses_existing_runtime_lock(monkeypatch, tmp_path):
     pytest.importorskip("sqlcipher3.dbapi2")
+    _use_real_sqlcipher_backend(monkeypatch)
     database_path = tmp_path / "recovery-locked.sqlite3"
     old_hash = _prepare_database(database_path)
     module = _recovery_module()
@@ -142,6 +151,7 @@ def test_real_sqlcipher_audit_failure_preserves_previous_key_and_hides_secret(
     monkeypatch, tmp_path
 ):
     pytest.importorskip("sqlcipher3.dbapi2")
+    _use_real_sqlcipher_backend(monkeypatch)
     database_path = tmp_path / "recovery-audit-failure.sqlite3"
     old_hash = _prepare_database(database_path)
     module = _recovery_module()
