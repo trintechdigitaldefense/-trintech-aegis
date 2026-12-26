@@ -28,7 +28,7 @@ This roadmap is the working source of truth for the remaining work. Update the s
 
 | Item | Status | Exit evidence |
 |---|---|---|
-| Latest completed GitHub Actions workflow | PASS for exact head `4854ac8e09f2879e89dd0059ff34700816b22a56` | Run #51873809109 completed successfully on this exact PR head. Python tests, Cloudflare Worker type-check and security tests, high-confidence secret scan, Bandit, dependency audit and CycloneDX SBOM all passed. |
+| Latest completed GitHub Actions workflow | PASS for exact code head `9845d540f56cf8855d8e29fafe5332355f2e5624` | GitHub Actions run #855 (`AEGIS tests`) completed successfully for this exact PR head. The workflow's Python tests, Cloudflare Worker type-check and security tests, high-confidence secret scan, Bandit, dependency audit and CycloneDX SBOM passed. The subsequent documentation-only commit will require its own CI run. |
 | Keep PR #12 draft and unmerged | PASS | Confirm PR state before each release decision. |
 | Confirm repository visibility and data boundary | BLOCKED | Repository is currently public. Decide and explicitly authorize visibility/access changes before any sensitive operational data is introduced. |
 | Keep dependency risk documented | IN PROGRESS | Pillow CVE exception is a documented, narrow mitigation, not a patched dependency. Reassess on every dependency update and remove the exception when a verified fixed release is available. |
@@ -42,7 +42,7 @@ This roadmap is the working source of truth for the remaining work. Update the s
 |---|---|---|
 | Individual operator accounts, roles and expiring sessions | PASS for current automated coverage | Identity API tests pass. |
 | Password change, admin recovery, suspension and session revocation | PASS for current automated coverage | Identity API tests pass; re-test on current head. |
-| Bootstrap API-key rotation and recovery | IN PROGRESS | Admin-only one-time rotation stores only a SHA-256 digest in SQLCipher and invalidates the configured key. Local break-glass utility acquires the exclusive runtime lock before unlock/rotation. Automated coverage exists, but no disposable Termux recovery drill has been recorded. Test successful rotation, active-runtime lock refusal, audit-write failure rollback, one-time display and absence of secret leakage before relying on it. |
+| Bootstrap API-key rotation and recovery | PASS for the tested recovery paths; broader lifecycle review remains | Admin-only one-time rotation stores only a SHA-256 digest in SQLCipher and invalidates the configured key. Local break-glass utility acquires the exclusive runtime lock before unlock/rotation. On exact Termux code head `9845d540f56cf8855d8e29fafe5332355f2e5624`, real-SQLCipher integration tests passed 3/3: successful key-hash rotation with one-time replacement display and one audit event; safe refusal while the runtime lock is held; and audit-write failure rollback with no credential output. GitHub Actions run #855 also passed on that code head. Session-revocation expectations, two-admin provisioning, broader recovery lifecycle review and independent review remain outstanding. |
 | Atomic account mutation plus audit event | PASS for current automated coverage | Operator creation, suspension/reactivation, admin password recovery, self-service password change and bootstrap-key rotation append audit events on the same SQLCipher connection/transaction. Fault-injection tests verify create, suspend and recovery roll back when audit append fails. Independent review remains outstanding. |
 | Rate limiting and lockout review | IN PROGRESS | Login is limited to five attempts per client address per rolling 60 seconds; all API requests are limited to 120 per client address per rolling 60 seconds. Automated tests cover the sixth-login rejection and account-enumeration response parity. Counters are process-memory only, reset on restart and are not a durable or distributed lockout. Review sensitive admin endpoints, proxy/client-IP trust and production suitability before any remote or multi-process use. |
 | Admin bootstrap lifecycle | IN PROGRESS | Runbook now documents one-time key rotation and local break-glass recovery. Two-admin provisioning and recovery drill still need acceptance. |
@@ -68,7 +68,7 @@ This roadmap is the working source of truth for the remaining work. Update the s
 
 | Item | Status | Exit evidence |
 |---|---|---|
-| SQLCipher Android driver and encryption acceptance | PASS | Actual Termux Android 3.14 aarch64 test completed using SQLCipher 4.22.0; encryption, wrong-key rejection, WAL, backup key, restore and migration checks passed. Re-run on 2026-12-25 after pulling exact PR head `4854ac8`; actual Termux output confirmed PASS. |
+| SQLCipher Android driver and encryption acceptance | PASS for driver/encryption checks and bootstrap recovery integration | Actual Termux Android Python 3.14.11 aarch64 environment uses SQLCipher 4.22.0 community. Earlier disposable checks confirmed authenticated encryption, non-plaintext database header, correct-key reopen, wrong-key rejection and rejection by standard SQLite. On exact code head `9845d540f56cf8855d8e29fafe5332355f2e5624`, the three real-SQLCipher bootstrap recovery integration tests passed (`3 passed in 2.65s`). These results do not establish full Android device acceptance, clean restore, reboot/background recovery or filesystem safety. |
 | Abrupt-exit and WAL recovery acceptance | PASS | Re-run on actual Termux device on 2026-12-25 after pulling PR head `633344a`: abrupt child-process exit, committed WAL recovery, uncommitted transaction rollback, busy checkpoint rejection with readable DB, insufficient-space preflight preserving source data, and failed-promotion rollback all passed. Test artifacts remained in a temporary directory. Re-run on 2026-12-25 at exact PR head `4854ac8`; actual Termux output confirmed PASS. |
 | Reboot and background-process recovery | NOT STARTED | Procedure is documented in docs/ANDROID_ACCEPTANCE_DRILL.md. Run it on the actual target device and retain device/OS details, steps, outcome and recovery evidence. |
 | Clean Termux environment backup restore | NOT STARTED | Procedure is documented in docs/ANDROID_ACCEPTANCE_DRILL.md. Restore to a clean environment using a separate backup key; verify integrity and expected records. |
@@ -104,15 +104,14 @@ These are separate from the initial local AEGIS pilot and must not delay or be m
 
 ## Working order
 
-1. Recheck CI and the exact PR head after every code change.
-2. Implement bootstrap key lifecycle with tests.
-3. Make privileged account changes and audit records atomic; add failure-injection tests.
-4. Review report release snapshot race conditions and retention/deletion claims.
-5. Update the operations runbook and dependency risk register.
-6. Run Android reboot, clean restore, storage, permissions and model-recovery drills.
-7. Resolve repository privacy/access controls through an explicit owner decision.
-8. Obtain independent review and written internal pilot acceptance.
-9. Only then begin the restricted operator pilot.
+1. Recheck CI and the exact PR head after every code change; run #855 passed on code head `9845d540f56cf8855d8e29fafe5332355f2e5624`.
+2. Bootstrap recovery success, runtime-lock refusal and audit-failure rollback now pass in actual Termux against disposable SQLCipher databases; retain session-revocation verification and broader lifecycle review as open work.
+3. Review report release snapshot race conditions and retention/deletion claims.
+4. Update the operations runbook and dependency risk register.
+5. Run Android reboot, clean restore, storage, permissions and model-recovery drills.
+6. Resolve repository privacy/access controls through an explicit owner decision.
+7. Obtain independent review and written internal pilot acceptance.
+8. Only then begin the restricted operator pilot.
 
 ## Release decision
 
