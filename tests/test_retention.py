@@ -120,3 +120,51 @@ def test_evidence_retention_restores_staged_file_when_database_delete_fails(tmp_
     with workspace.connect() as db:
         assert db.execute("SELECT COUNT(*) FROM evidence_records WHERE id=?",
             ("evidence-rollback",)).fetchone()[0]==1
+
+
+def test_evidence_retention_keeps_post_commit_cleanup_failure_in_quarantine(tmp_path,monkeypatch):
+    database=tmp_path/"database.sqlite3"
+    evidence_dir=tmp_path/"reports"/"evidence"
+    monkeypatch.setattr(workspace,"DATABASE",database)
+    monkeypatch.setattr(retention,"DATABASE",database)
+    monkeypatch.setattr(retention,"ROOT",tmp_path)
+    monkeypatch.setattr(retention,"EVIDENCE_DIR",evidence_dir)
+    monkeypatch.setenv("AEGIS_CHAT_RETENTION_DAYS","0")
+    monkeypatch.setenv("AEGIS_EVIDENCE_RETENTION_DAYS","30")
+    monkeypatch.setenv("AEGIS_BACKUP_RETENTION_DAYS","0")
+    old=(datetime.now(timezone.utc)-timedelta(days=45)).isoformat()
+    evidence_dir.mkdir(parents=True)
+    evidence_file=evidence_dir/"evidence-cleanup-failure.aegis.enc"
+    evidence_file.write_bytes(b"encrypted synthetic cleanup artifact")
+    with workspace.connect() as db:
+        db.execute("INSERT INTO evidence_records(id,imported_at,source_tool,sha256,size_bytes,stored_name) VALUES(?,?,?,?,?,?)",
+            ("evidence-cleanup-failure",old,"CamGuard","c"*64,36,evidence_file.name))
+
+    real_unlink=retention.Path.unlink
+    failed={"value":False}
+
+    def fail_first_quarantine_unlink(path,*args,**kwargs):
+        if path.parent.name==".retention-quarantine" and not failed["value"]:
+            failed["value"]=True
+            raise OSError("simulated post-commit cleanup failure")
+        return real_unlink(path,*args,**kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(retention.Path,"unlink",fail_first_quarantine_unlink)
+        try:
+            retention.apply_retention(confirm=True)
+            assert False,"post-commit cleanup failure should be reported"
+        except OSError as exc:
+            assert "post-commit cleanup failure" in str(exc)
+
+    quarantine=evidence_dir/".retention-quarantine"
+    staged=quarantine/evidence_file.name
+    assert staged.is_file()
+    assert not evidence_file.exists()
+    with workspace.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM evidence_records WHERE id=?",
+            ("evidence-cleanup-failure",)).fetchone()[0]==0
+
+    # The next run reconciles the committed deletion and removes the orphan.
+    retention.apply_retention(confirm=True)
+    assert not staged.exists()
