@@ -230,13 +230,13 @@ def verify_bootstrap_key(candidate, configured_key):
         return hmac.compare_digest(digest, row["key_hash"])
     return bool(configured_key) and hmac.compare_digest(candidate, configured_key)
 
-def rotate_bootstrap_key(actor_id):
-    """Rotate bootstrap credential; return plaintext once and persist only its hash."""
+def rotate_bootstrap_key(actor_id, database_path=None):
+    """Rotate bootstrap credential in the selected database; return plaintext once."""
     if not isinstance(actor_id, str) or not actor_id or actor_id == "bootstrap-api-key":
         raise IdentityError("An individual administrator session is required.")
     new_key = "aegis_" + secrets.token_urlsafe(48)
     digest = hashlib.sha256(new_key.encode("utf-8")).hexdigest()
-    with connect() as db:
+    with connect(database_path) as db:
         db.execute("BEGIN IMMEDIATE")
         _ensure_bootstrap_schema(db)
         db.execute("INSERT INTO aegis_bootstrap_key(id,key_hash,rotated_at,rotated_by) VALUES(1,?,?,?) ON CONFLICT(id) DO UPDATE SET key_hash=excluded.key_hash,rotated_at=excluded.rotated_at,rotated_by=excluded.rotated_by", (digest, now(), actor_id))
