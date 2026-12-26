@@ -38,7 +38,8 @@ def main():
         print("\nStore it immediately in the approved secret manager. Do not paste it into chat,")
         print("tickets, source control or screenshots. The previous bootstrap key is invalid.")
     except Exception as exc:
-        # Do not echo driver or database exception text during break-glass recovery.\n        raise SystemExit("Bootstrap recovery failed safely (" + type(exc).__name__ + ").")
+        # Do not echo driver or database exception text during break-glass recovery.
+        raise SystemExit("Bootstrap recovery failed safely (" + type(exc).__name__ + ").")
     finally:
         key_manager.clear_key()
         if lock is not None:
