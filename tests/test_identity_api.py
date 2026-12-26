@@ -405,3 +405,57 @@ def test_login_failure_does_not_disclose_account_existence():
     })
     assert wrong_password.status_code == unknown_user.status_code == 401
     assert wrong_password.json()["detail"] == unknown_user.json()["detail"]
+
+
+
+def test_expired_operator_session_is_rejected():
+    from datetime import datetime, timedelta, timezone
+    import hashlib
+    from aegis.workspace import connect
+
+    username = "expired-session-" + secrets.token_hex(4)
+    password = "example-Expired-Session-Password-" + secrets.token_hex(8)
+    created = bootstrap.post("/api/v1/operators", json={
+        "username": username, "password": password, "role": "analyst"
+    })
+    assert created.status_code == 201
+    login = bootstrap.post("/api/v1/auth/login", json={
+        "username": username, "password": password
+    })
+    assert login.status_code == 200
+    token = login.json()["access_token"]
+    token_hash = hashlib.sha256(token.encode("ascii")).hexdigest()
+
+    expired_at = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+    with connect() as db:
+        db.execute(
+            "UPDATE aegis_sessions SET expires_at=? WHERE token_hash=?",
+            (expired_at, token_hash),
+        )
+
+    operator = TestClient(app, headers={"Authorization": "Bearer " + token})
+    assert operator.get("/api/v1/auth/me").status_code == 401
+
+
+def test_wrong_current_password_does_not_change_password_or_revoke_session():
+    username = "wrong-current-" + secrets.token_hex(4)
+    password = "example-Current-Password-" + secrets.token_hex(8)
+    replacement = "example-Replacement-Password-" + secrets.token_hex(8)
+    created = bootstrap.post("/api/v1/operators", json={
+        "username": username, "password": password, "role": "analyst"
+    })
+    assert created.status_code == 201
+    operator = _login_operator(username, password)
+
+    denied = operator.post("/api/v1/auth/password", json={
+        "current_password": "incorrect-current-password",
+        "new_password": replacement,
+    })
+    assert denied.status_code == 422
+    assert operator.get("/api/v1/auth/me").status_code == 200
+    assert bootstrap.post("/api/v1/auth/login", json={
+        "username": username, "password": password
+    }).status_code == 200
+    assert bootstrap.post("/api/v1/auth/login", json={
+        "username": username, "password": replacement
+    }).status_code == 401
