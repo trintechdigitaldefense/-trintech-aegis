@@ -4,8 +4,8 @@ from datetime import datetime, timezone
 from .config import DATABASE
 from .database import connect as open_database
 
-def connect():
-    db = open_database(DATABASE)
+def connect(database_path=None):
+    db = open_database(database_path if database_path is not None else DATABASE)
     db.executescript("""
     CREATE TABLE IF NOT EXISTS memories(
       id TEXT PRIMARY KEY, created_at TEXT NOT NULL, category TEXT NOT NULL,
