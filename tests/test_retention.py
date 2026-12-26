@@ -200,3 +200,30 @@ def test_retention_recovers_staged_file_when_database_row_still_exists(tmp_path,
     with workspace.connect() as db:
         assert db.execute("SELECT COUNT(*) FROM evidence_records WHERE id=?",
             ("evidence-interrupted",)).fetchone()[0]==1
+
+
+def test_retention_refuses_to_delete_record_when_evidence_file_is_missing(tmp_path,monkeypatch):
+    database=tmp_path/"database.sqlite3"
+    evidence_dir=tmp_path/"reports"/"evidence"
+    monkeypatch.setattr(workspace,"DATABASE",database)
+    monkeypatch.setattr(retention,"DATABASE",database)
+    monkeypatch.setattr(retention,"ROOT",tmp_path)
+    monkeypatch.setattr(retention,"EVIDENCE_DIR",evidence_dir)
+    monkeypatch.setenv("AEGIS_CHAT_RETENTION_DAYS","0")
+    monkeypatch.setenv("AEGIS_EVIDENCE_RETENTION_DAYS","30")
+    monkeypatch.setenv("AEGIS_BACKUP_RETENTION_DAYS","0")
+    evidence_dir.mkdir(parents=True)
+    old=(datetime.now(timezone.utc)-timedelta(days=45)).isoformat()
+    with workspace.connect() as db:
+        db.execute("INSERT INTO evidence_records(id,imported_at,source_tool,sha256,size_bytes,stored_name) VALUES(?,?,?,?,?,?)",
+            ("evidence-missing",old,"CamGuard","e"*64,64,"evidence-missing.aegis.enc"))
+
+    try:
+        retention.apply_retention(confirm=True)
+        assert False,"missing evidence must stop retention"
+    except FileNotFoundError as exc:
+        assert "evidence-missing" in str(exc)
+
+    with workspace.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM evidence_records WHERE id=?",
+            ("evidence-missing",)).fetchone()[0]==1
