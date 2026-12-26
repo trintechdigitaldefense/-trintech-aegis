@@ -28,7 +28,7 @@ This roadmap is the working source of truth for the remaining work. Update the s
 
 | Item | Status | Exit evidence |
 |---|---|---|
-| Latest GitHub Actions workflow on exact PR head | PASS at last verification | Run #51867005859 completed successfully on commit `e23e1fe8cfc6410188738bc8f87a92e205520676`, including Python tests, Worker checks, secret scan, Bandit, dependency audit and SBOM. Re-run after subsequent code changes. |
+| Latest GitHub Actions workflow on exact PR head | PASS | Run #51867146697 (run #830) completed successfully on PR head `633344a04e0bada1c3762d0909238c889f9c9723`. |
 | Keep PR #12 draft and unmerged | PASS | Confirm PR state before each release decision. |
 | Confirm repository visibility and data boundary | BLOCKED | Repository is currently public. Decide and explicitly authorize visibility/access changes before any sensitive operational data is introduced. |
 | Keep dependency risk documented | IN PROGRESS | Pillow CVE exception is a documented, narrow mitigation, not a patched dependency. Reassess on every dependency update and remove the exception when a verified fixed release is available. |
@@ -68,8 +68,8 @@ This roadmap is the working source of truth for the remaining work. Update the s
 
 | Item | Status | Exit evidence |
 |---|---|---|
-| SQLCipher Android driver and encryption acceptance | PASS | Actual Termux Android 3.14 aarch64 test completed using SQLCipher 4.22.0; encryption, wrong-key rejection, WAL, backup key, restore and migration checks passed. |
-| Abrupt-exit and WAL recovery acceptance | PASS | Actual Termux recovery script passed committed/uncommitted transaction, busy checkpoint, disk preflight and rollback checks. |
+| SQLCipher Android driver and encryption acceptance | PASS | Actual Termux Android 3.14 aarch64 test completed using SQLCipher 4.22.0; encryption, wrong-key rejection, WAL, backup key, restore and migration checks passed. Re-run on 2026-12-25 after pulling PR head `633344a`. |
+| Abrupt-exit and WAL recovery acceptance | PASS | Re-run on actual Termux device on 2026-12-25 after pulling PR head `633344a`: abrupt child-process exit, committed WAL recovery, uncommitted transaction rollback, busy checkpoint rejection with readable DB, insufficient-space preflight preserving source data, and failed-promotion rollback all passed. Test artifacts remained in a temporary directory. |
 | Reboot and background-process recovery | NOT STARTED | Procedure is documented in docs/ANDROID_ACCEPTANCE_DRILL.md. Run it on the actual target device and retain device/OS details, steps, outcome and recovery evidence. |
 | Clean Termux environment backup restore | NOT STARTED | Procedure is documented in docs/ANDROID_ACCEPTANCE_DRILL.md. Restore to a clean environment using a separate backup key; verify integrity and expected records. |
 | Storage exhaustion and interrupted restore | NOT STARTED | Disposable low-space and rollback checks have passed previously; re-run after database changes and retain output. Real-device clean restore and filesystem checks remain. See docs/ANDROID_ACCEPTANCE_DRILL.md. |
