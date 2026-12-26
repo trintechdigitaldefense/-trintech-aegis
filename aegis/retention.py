@@ -110,15 +110,20 @@ def apply_retention(confirm=False):
                     path=EVIDENCE_DIR/name
                     if path.is_symlink():
                         raise ValueError("Evidence file failed symlink validation.")
-                    if path.exists():
-                        resolved=path.resolve(strict=True)
-                        if not resolved.is_relative_to(EVIDENCE_DIR.resolve()):
-                            raise ValueError("Evidence file escaped the evidence directory.")
-                        staged=quarantine/name
-                        if staged.exists() or staged.is_symlink():
-                            raise ValueError("Evidence quarantine already contains this filename.")
-                        os.replace(path,staged)
-                        staged_files.append((path,staged))
+                    if not path.is_file():
+                        # Never erase the custody metadata for an artifact that
+                        # is already missing. Stop and require manual reconciliation.
+                        raise FileNotFoundError(
+                            f"Evidence file is missing; retention refused for record {row['id']}."
+                        )
+                    resolved=path.resolve(strict=True)
+                    if not resolved.is_relative_to(EVIDENCE_DIR.resolve()):
+                        raise ValueError("Evidence file escaped the evidence directory.")
+                    staged=quarantine/name
+                    if staged.exists() or staged.is_symlink():
+                        raise ValueError("Evidence quarantine already contains this filename.")
+                    os.replace(path,staged)
+                    staged_files.append((path,staged))
                     db.execute("DELETE FROM evidence_records WHERE id=?",(row["id"],))
         except Exception:
             # Restore staged encrypted artifacts only when the DB transaction
