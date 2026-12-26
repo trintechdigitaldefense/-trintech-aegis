@@ -45,12 +45,13 @@ def test_recovery_cli_displays_replacement_once_and_releases_lock(monkeypatch, t
     output = _terminal(monkeypatch, module)
     lock = _Lock()
     calls = []
+    rotations = []
     monkeypatch.setattr(module, "acquire_runtime_lock", lambda path: lock)
     monkeypatch.setattr(module.key_manager, "unlock", lambda phrase, path: calls.append(("unlock", path)))
     monkeypatch.setattr(
         module.identity,
         "rotate_bootstrap_key",
-        lambda actor, database_path=None: {"api_key": "aegis_DISPOSABLE_SECRET", "rotated": True},
+        lambda actor, database_path=None: (rotations.append((actor, database_path)) or {"api_key": "aegis_DISPOSABLE_SECRET", "rotated": True}),
     )
     cleared = []
     monkeypatch.setattr(module.key_manager, "clear_key", lambda: cleared.append(True))
@@ -61,6 +62,7 @@ def test_recovery_cli_displays_replacement_once_and_releases_lock(monkeypatch, t
     assert rendered.count("aegis_DISPOSABLE_SECRET") == 1
     assert "Store it immediately" in rendered
     assert calls == [("unlock", module.DATABASE)]
+    assert rotations == [("local-break-glass", module.DATABASE)]
     assert lock.closed is True
     assert cleared == [True]
 
