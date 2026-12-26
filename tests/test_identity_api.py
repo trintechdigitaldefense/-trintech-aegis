@@ -324,3 +324,84 @@ def test_operator_suspension_rolls_back_when_audit_append_fails(monkeypatch):
     assert bootstrap.post("/api/v1/auth/login",json={
         "username":username,"password":password
     }).status_code==200
+
+
+
+def test_analyst_cannot_approve_or_release_forensic_reports():
+    username = "analyst-boundary-" + secrets.token_hex(4)
+    password = "example-Analyst-Boundary-Password-" + secrets.token_hex(8)
+    created = bootstrap.post("/api/v1/operators", json={
+        "username": username, "password": password, "role": "analyst"
+    })
+    assert created.status_code == 201
+    analyst = _login_operator(username, password)
+    report_id = "RPT-" + secrets.token_hex(6).upper()
+
+    approval = analyst.post(
+        f"/api/v1/reports/{report_id}/approve",
+        json={"rationale": "Independent review rationale for access-boundary test."},
+    )
+    release = analyst.get(f"/api/v1/reports/{report_id}/pdf")
+    assert approval.status_code == 403
+    assert release.status_code == 403
+
+
+def test_reviewer_can_reach_review_routes_but_cannot_administer_operators():
+    username = "reviewer-boundary-" + secrets.token_hex(4)
+    password = "example-Reviewer-Boundary-Password-" + secrets.token_hex(8)
+    created = bootstrap.post("/api/v1/operators", json={
+        "username": username, "password": password, "role": "reviewer"
+    })
+    assert created.status_code == 201
+    reviewer = _login_operator(username, password)
+    report_id = "RPT-" + secrets.token_hex(6).upper()
+
+    approval = reviewer.post(
+        f"/api/v1/reports/{report_id}/approve",
+        json={"rationale": "Independent review rationale for access-boundary test."},
+    )
+    release = reviewer.get(f"/api/v1/reports/{report_id}/pdf")
+    assert approval.status_code != 403
+    assert release.status_code != 403
+
+    provision = reviewer.post("/api/v1/operators", json={
+        "username": "reviewer-created-" + secrets.token_hex(4),
+        "password": "example-Reviewer-Cannot-Admin-Password-" + secrets.token_hex(8),
+        "role": "analyst",
+    })
+    assert provision.status_code == 403
+
+
+def test_login_rate_limit_rejects_sixth_attempt_in_one_minute():
+    payload = {
+        "username": "unknown-" + secrets.token_hex(4),
+        "password": "incorrect-password",
+    }
+    responses = [
+        bootstrap.post("/api/v1/auth/login", json=payload)
+        for _ in range(5)
+    ]
+    assert all(response.status_code == 401 for response in responses)
+
+    limited = bootstrap.post("/api/v1/auth/login", json=payload)
+    assert limited.status_code == 429
+    assert "Login attempt limit" in limited.json()["detail"]
+
+
+def test_login_failure_does_not_disclose_account_existence():
+    username = "enumeration-" + secrets.token_hex(4)
+    password = "example-Enumeration-Password-" + secrets.token_hex(8)
+    created = bootstrap.post("/api/v1/operators", json={
+        "username": username, "password": password, "role": "analyst"
+    })
+    assert created.status_code == 201
+
+    wrong_password = bootstrap.post("/api/v1/auth/login", json={
+        "username": username, "password": "incorrect-password"
+    })
+    unknown_user = bootstrap.post("/api/v1/auth/login", json={
+        "username": "missing-" + secrets.token_hex(4),
+        "password": "incorrect-password",
+    })
+    assert wrong_password.status_code == unknown_user.status_code == 401
+    assert wrong_password.json()["detail"] == unknown_user.json()["detail"]
