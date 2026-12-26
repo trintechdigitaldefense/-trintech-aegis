@@ -459,3 +459,53 @@ def test_wrong_current_password_does_not_change_password_or_revoke_session():
     assert bootstrap.post("/api/v1/auth/login", json={
         "username": username, "password": replacement
     }).status_code == 401
+
+
+
+def test_password_change_rolls_back_when_audit_append_fails(monkeypatch):
+    username = "atomic-password-change-" + secrets.token_hex(4)
+    old_password = "example-Old-Password-Change-" + secrets.token_hex(8)
+    new_password = "example-New-Password-Change-" + secrets.token_hex(8)
+    created = bootstrap.post("/api/v1/operators", json={
+        "username": username, "password": old_password, "role": "analyst"
+    })
+    assert created.status_code == 201
+    operator = _login_operator(username, old_password)
+
+    def fail_audit(*args, **kwargs):
+        raise RuntimeError("simulated audit storage failure")
+
+    monkeypatch.setattr("aegis.identity.record_on_connection", fail_audit)
+    no_raise = TestClient(app, headers=operator.headers, raise_server_exceptions=False)
+    changed = no_raise.post("/api/v1/auth/password", json={
+        "current_password": old_password, "new_password": new_password
+    })
+    assert changed.status_code == 500
+    assert operator.get("/api/v1/auth/me").status_code == 200
+    assert bootstrap.post("/api/v1/auth/login", json={
+        "username": username, "password": old_password
+    }).status_code == 200
+    assert bootstrap.post("/api/v1/auth/login", json={
+        "username": username, "password": new_password
+    }).status_code == 401
+
+
+def test_bootstrap_rotation_rolls_back_when_audit_append_fails(monkeypatch):
+    admin = _admin_client()
+
+    def fail_audit(*args, **kwargs):
+        raise RuntimeError("simulated audit storage failure")
+
+    monkeypatch.setattr("aegis.identity.record_on_connection", fail_audit)
+    no_raise = TestClient(app, headers=admin.headers, raise_server_exceptions=False)
+    rotated = no_raise.post("/api/v1/bootstrap/rotate")
+    assert rotated.status_code == 500
+
+    from aegis.workspace import connect
+    with connect() as db:
+        row = db.execute(
+            "SELECT key_hash FROM aegis_bootstrap_key WHERE id=1"
+        ).fetchone()
+    assert row is None
+    assert bootstrap.get("/api/v1/auth/me").status_code == 200
+    assert admin.get("/api/v1/auth/me").status_code == 200
