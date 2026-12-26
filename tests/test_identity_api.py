@@ -567,8 +567,14 @@ def test_bootstrap_rotation_audit_failure_rolls_back_disposable_database(monkeyp
     assert not default_database.exists()
 
     with workspace.connect(selected_database) as db:
-        row = db.execute(
-            "SELECT key_hash FROM aegis_bootstrap_key WHERE id=1"
+        table = db.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='aegis_bootstrap_key'"
         ).fetchone()
+        if table is not None:
+            row = db.execute(
+                "SELECT key_hash FROM aegis_bootstrap_key WHERE id=1"
+            ).fetchone()
+            assert row is None
 
-    assert row is None
+    # The failed transaction may roll back the table creation itself.
+    assert table is None
