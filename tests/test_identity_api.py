@@ -509,3 +509,66 @@ def test_bootstrap_rotation_rolls_back_when_audit_append_fails(monkeypatch):
     assert row is None
     assert bootstrap.get("/api/v1/auth/me").status_code == 200
     assert admin.get("/api/v1/auth/me").status_code == 200
+
+
+
+def test_bootstrap_rotation_uses_explicit_disposable_database(monkeypatch, tmp_path):
+    from aegis import identity
+    from aegis import workspace
+
+    selected_database = tmp_path / "isolated.sqlite3"
+    default_database = tmp_path / "must-not-be-created.sqlite3"
+    monkeypatch.setattr(workspace, "DATABASE", default_database)
+
+    result = identity.rotate_bootstrap_key(
+        "local-break-glass",
+        database_path=selected_database,
+    )
+
+    assert result["rotated"] is True
+    assert result["display_once"] is True
+    assert result["api_key"].startswith("aegis_")
+    assert selected_database.exists()
+    assert not default_database.exists()
+
+    with workspace.connect(selected_database) as db:
+        row = db.execute(
+            "SELECT key_hash FROM aegis_bootstrap_key WHERE id=1"
+        ).fetchone()
+        event = db.execute(
+            "SELECT event_type FROM audit_events WHERE event_type='bootstrap_api_key_rotated'"
+        ).fetchone()
+
+    import hashlib
+    assert row["key_hash"] == hashlib.sha256(result["api_key"].encode()).hexdigest()
+    assert event is not None
+
+
+def test_bootstrap_rotation_audit_failure_rolls_back_disposable_database(monkeypatch, tmp_path):
+    from aegis import identity
+    from aegis import workspace
+
+    selected_database = tmp_path / "isolated-audit-failure.sqlite3"
+    default_database = tmp_path / "must-not-be-created-on-failure.sqlite3"
+    monkeypatch.setattr(workspace, "DATABASE", default_database)
+
+    def fail_audit(*args, **kwargs):
+        raise RuntimeError("simulated audit failure")
+
+    monkeypatch.setattr(identity, "record_on_connection", fail_audit)
+
+    with pytest.raises(RuntimeError, match="simulated audit failure"):
+        identity.rotate_bootstrap_key(
+            "local-break-glass",
+            database_path=selected_database,
+        )
+
+    assert selected_database.exists()
+    assert not default_database.exists()
+
+    with workspace.connect(selected_database) as db:
+        row = db.execute(
+            "SELECT key_hash FROM aegis_bootstrap_key WHERE id=1"
+        ).fetchone()
+
+    assert row is None
