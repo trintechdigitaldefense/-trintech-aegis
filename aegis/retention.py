@@ -93,12 +93,16 @@ def apply_retention(confirm=False):
             else:
                 staged.unlink()
 
-        with connect() as db:
-            rows=db.execute("SELECT id,stored_name FROM evidence_records WHERE imported_at<?",(cutoff,)).fetchall()
         staged_files=[]
         try:
             with connect() as db:
+                # Acquire the write lock before selecting candidates so the
+                # filename metadata cannot change between selection and staging.
                 db.execute("BEGIN IMMEDIATE")
+                rows=db.execute(
+                    "SELECT id,stored_name FROM evidence_records WHERE imported_at<?",
+                    (cutoff,),
+                ).fetchall()
                 for row in rows:
                     name=Path(row["stored_name"]).name
                     if name!=row["stored_name"] or not name.endswith(".aegis.enc"):
