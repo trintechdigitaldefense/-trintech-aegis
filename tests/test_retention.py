@@ -168,3 +168,35 @@ def test_evidence_retention_keeps_post_commit_cleanup_failure_in_quarantine(tmp_
     # The next run reconciles the committed deletion and removes the orphan.
     retention.apply_retention(confirm=True)
     assert not staged.exists()
+
+
+def test_retention_recovers_staged_file_when_database_row_still_exists(tmp_path,monkeypatch):
+    database=tmp_path/"database.sqlite3"
+    evidence_dir=tmp_path/"reports"/"evidence"
+    quarantine=evidence_dir/".retention-quarantine"
+    monkeypatch.setattr(workspace,"DATABASE",database)
+    monkeypatch.setattr(retention,"DATABASE",database)
+    monkeypatch.setattr(retention,"ROOT",tmp_path)
+    monkeypatch.setattr(retention,"EVIDENCE_DIR",evidence_dir)
+    monkeypatch.setenv("AEGIS_CHAT_RETENTION_DAYS","0")
+    monkeypatch.setenv("AEGIS_EVIDENCE_RETENTION_DAYS","30")
+    monkeypatch.setenv("AEGIS_BACKUP_RETENTION_DAYS","0")
+
+    evidence_dir.mkdir(parents=True)
+    quarantine.mkdir(mode=0o700)
+    staged=quarantine/"evidence-interrupted.aegis.enc"
+    staged.write_bytes(b"encrypted synthetic interrupted-stage artifact")
+    imported_at=datetime.now(timezone.utc).isoformat()
+    with workspace.connect() as db:
+        db.execute("INSERT INTO evidence_records(id,imported_at,source_tool,sha256,size_bytes,stored_name) VALUES(?,?,?,?,?,?)",
+            ("evidence-interrupted",imported_at,"CamGuard","d"*64,48,staged.name))
+
+    result=retention.apply_retention(confirm=True)
+    restored=evidence_dir/staged.name
+    assert result["deleted"]["evidence_records"]==0
+    assert restored.is_file()
+    assert restored.read_bytes()==b"encrypted synthetic interrupted-stage artifact"
+    assert not staged.exists()
+    with workspace.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM evidence_records WHERE id=?",
+            ("evidence-interrupted",)).fetchone()[0]==1
