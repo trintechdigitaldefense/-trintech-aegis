@@ -17,22 +17,23 @@ from aegis.config import DATABASE
 from aegis.runtime_lock import acquire_runtime_lock
 
 
-def main():
+def main(database_path=None):
+    database_path = Path(database_path) if database_path is not None else DATABASE
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         raise SystemExit("Run this recovery utility from an interactive local terminal.")
     print("AEGIS bootstrap recovery requires trusted local device access.")
     confirmation = input("Type RECOVER AEGIS BOOTSTRAP KEY to continue: ").strip()
     if confirmation != "RECOVER AEGIS BOOTSTRAP KEY":
         raise SystemExit("Recovery cancelled.")
-    if not DATABASE.exists():
+    if not database_path.exists():
         raise SystemExit("AEGIS database does not exist; refusing recovery.")
     passphrase = getpass.getpass("AEGIS SQLCipher database passphrase: ")
     lock = None
     try:
         # Refuse to race an active API process or its WAL checkpoint.
-        lock = acquire_runtime_lock(DATABASE)
-        key_manager.unlock(passphrase, DATABASE)
-        result = identity.rotate_bootstrap_key("local-break-glass")
+        lock = acquire_runtime_lock(database_path)
+        key_manager.unlock(passphrase, database_path)
+        result = identity.rotate_bootstrap_key("local-break-glass", database_path=database_path)
         print("\nNew AEGIS bootstrap API key (displayed once):")
         print(result["api_key"])
         print("\nStore it immediately in the approved secret manager. Do not paste it into chat,")
