@@ -80,10 +80,15 @@ def _read_bootstrap_state(database_path):
             row = db.execute(
                 "SELECT key_hash,rotated_by FROM aegis_bootstrap_key WHERE id=1"
             ).fetchone()
-            events = db.execute(
-                "SELECT COUNT(*) FROM audit_events "
-                "WHERE event_type='bootstrap_api_key_rotated'"
-            ).fetchone()[0]
+            audit_table = db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='audit_events'"
+            ).fetchone()
+            events = 0
+            if audit_table is not None:
+                events = db.execute(
+                    "SELECT COUNT(*) FROM audit_events "
+                    "WHERE event_type='bootstrap_api_key_rotated'"
+                ).fetchone()[0]
         return row, events
     finally:
         key_manager.clear_key()
