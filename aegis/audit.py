@@ -96,3 +96,35 @@ def verify_chain():
             return {"verified":False,"events_checked":index-1,"first_invalid_event":row["id"]}
         previous=expected
     return {"verified":True,"events_checked":len(rows),"first_invalid_event":None}
+
+
+def record_on_connection(db, event_type, details):
+    """Append an audit event using the caller's transaction and connection.
+
+    The caller must hold a write transaction. Schema setup and event insertion
+    therefore commit or roll back with the protected state mutation.
+    """
+    db.execute("CREATE TABLE IF NOT EXISTS audit_events(id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, event_type TEXT NOT NULL, details_json TEXT NOT NULL, prev_hash TEXT NOT NULL DEFAULT '', event_hash TEXT NOT NULL DEFAULT '')")
+    columns = {row["name"] for row in db.execute("PRAGMA table_info(audit_events)")}
+    migrated = False
+    if "prev_hash" not in columns:
+        db.execute("ALTER TABLE audit_events ADD COLUMN prev_hash TEXT NOT NULL DEFAULT ''")
+        migrated = True
+    if "event_hash" not in columns:
+        db.execute("ALTER TABLE audit_events ADD COLUMN event_hash TEXT NOT NULL DEFAULT ''")
+        migrated = True
+    db.execute("CREATE TABLE IF NOT EXISTS audit_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL)")
+    version = db.execute("SELECT value FROM audit_meta WHERE key='hash_chain_version'").fetchone()
+    if version is None:
+        _backfill_if_needed(db)
+        db.execute("INSERT INTO audit_meta(key,value) VALUES('hash_chain_version','1')")
+    previous = db.execute("SELECT event_hash FROM audit_events ORDER BY id DESC LIMIT 1").fetchone()
+    prev_hash = previous["event_hash"] if previous and previous["event_hash"] else ZERO_HASH
+    created = datetime.now(timezone.utc).isoformat()
+    serialized = json.dumps(details, ensure_ascii=False, sort_keys=True)
+    details_json = serialized if len(serialized) <= 4000 else json.dumps({"truncated": True, "preview": serialized[:3500]}, ensure_ascii=False, sort_keys=True)
+    event_type = event_type[:100]
+    cur = db.execute("INSERT INTO audit_events(created_at,event_type,details_json,prev_hash,event_hash) VALUES(?,?,?,?,?)", (created,event_type,details_json,prev_hash,""))
+    digest = _hash_event(cur.lastrowid, created, event_type, details_json, prev_hash)
+    db.execute("UPDATE audit_events SET event_hash=? WHERE id=?", (digest,cur.lastrowid))
+    return cur.lastrowid

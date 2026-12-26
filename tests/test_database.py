@@ -74,6 +74,7 @@ def test_production_database_connections_use_shared_boundary():
             allowed_stdlib_probes = {
                 root / "scripts" / "sqlcipher_android_acceptance.py",
                 root / "scripts" / "accept_sqlcipher_termux.py",
+                root / "scripts" / "accept_sqlcipher_recovery_termux.py",
             }
             allowed_migration = root / "aegis" / "database_migration.py"
             if source_path in allowed_stdlib_probes | {allowed_migration}:

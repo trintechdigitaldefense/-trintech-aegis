@@ -214,7 +214,6 @@ def test_termux_recovery_harness_is_syntax_valid_and_disposable():
         and node.func.attr == "TemporaryDirectory"
         for node in ast.walk(tree)
     )
-    assert any(
-        isinstance(node, ast.Attribute) and node.attr == "exit"
-        for node in ast.walk(tree)
-    )
+    # The deliberate crash occurs inside the child-process source string,
+    # not in the harness module's own AST.
+    assert "os._exit(73)" in source.read_text(encoding="utf-8")

@@ -45,7 +45,9 @@ The current application is a local FastAPI + SQLCipher prototype. The SQLCipher-
 
 ## Gate C: prototype application security
 
-- [x] Local API key authentication and loopback-only service/model endpoint.
+- [x] Individual local operator accounts, password hashing, expiring sessions, analyst/reviewer/admin roles and session revocation; bootstrap API key retained as privileged recovery/provisioning credential.
+- [x] Report approval requires a distinct authenticated reviewer identity; reviewer/admin role required for approval and PDF release.
+- [x] Loopback-only service/model endpoint and per-response nonce CSP.
 - [x] Bounded model context, retrieval filtering and no arbitrary command execution.
 - [x] Request Content-Length limits, evidence size cap, model request throttling and browser security headers.
 - [x] Enforce streamed request-body limits even when Content-Length is absent or false; add authenticated API and model-request rate limits.
@@ -53,7 +55,8 @@ The current application is a local FastAPI + SQLCipher prototype. The SQLCipher-
 - [x] Add best-effort plaintext data checks for common emails, phone numbers, credentials and private IPv4 ranges in selected workspace fields. This is not comprehensive DLP and does not replace database encryption.
 - [x] No cookie-authenticated or cross-origin mode is enabled; CSRF/origin controls remain a prerequisite before either is introduced.
 - [ ] Verify filesystem permissions and symlink/path handling on real Android shared/private storage.
-- [ ] Add an explicit operator lock/logout flow and safe API-key rotation/recovery procedure.
+- [x] Authenticated operator logout and password rotation with session revocation.
+- [ ] Add safe bootstrap API-key rotation/recovery and operator suspension/revocation administration.
 
 ## Gate D: data protection and lifecycle
 
