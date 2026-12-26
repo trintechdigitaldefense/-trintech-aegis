@@ -116,21 +116,24 @@ def apply_retention(confirm=False):
                         os.replace(path,staged)
                         staged_files.append((path,staged))
                     db.execute("DELETE FROM evidence_records WHERE id=?",(row["id"],))
-            # Database commit completed. Only now permanently remove staged files.
-            for _original,staged in staged_files:
-                staged.unlink()
-            deleted["evidence_records"]=len(rows)
         except Exception:
-            # If the database transaction failed, put every staged encrypted
-            # artifact back so its still-live metadata remains usable.
+            # Restore staged encrypted artifacts only when the DB transaction
+            # failed and its evidence rows remain live.
             for original,staged in reversed(staged_files):
                 try:
                     if staged.exists() and not original.exists() and not original.is_symlink():
                         os.replace(staged,original)
                 except OSError:
-                    # Leave the encrypted artifact in quarantine for manual recovery.
+                    # Leave the encrypted artifact in quarantine for reconciliation.
                     pass
             raise
+
+        # The DB transaction has committed. Cleanup is deliberately outside
+        # the rollback handler: failed unlink leaves an orphan in quarantine,
+        # which the next retention run safely removes because its row is gone.
+        for _original,staged in staged_files:
+            staged.unlink()
+        deleted["evidence_records"]=len(rows)
     backup_days=preview["policy"]["backup_days"]
     if backup_days:
         directory=ROOT/"backups"
