@@ -50,12 +50,12 @@ def test_recovery_cli_displays_replacement_once_and_releases_lock(monkeypatch, t
     monkeypatch.setattr(
         module.identity,
         "rotate_bootstrap_key",
-        lambda actor: {"api_key": "aegis_DISPOSABLE_SECRET", "rotated": True},
+        lambda actor, database_path=None: {"api_key": "aegis_DISPOSABLE_SECRET", "rotated": True},
     )
     cleared = []
     monkeypatch.setattr(module.key_manager, "clear_key", lambda: cleared.append(True))
 
-    module.main()
+    module.main(database_path=module.DATABASE)
 
     rendered = output.getvalue()
     assert rendered.count("aegis_DISPOSABLE_SECRET") == 1
@@ -115,7 +115,7 @@ def test_recovery_cli_audit_failure_does_not_display_replacement_key(monkeypatch
     monkeypatch.setattr(
         module.identity,
         "rotate_bootstrap_key",
-        lambda actor: (_ for _ in ()).throw(RuntimeError("simulated audit failure")),
+        lambda actor, database_path=None: (_ for _ in ()).throw(RuntimeError("simulated audit failure")),
     )
     monkeypatch.setattr(module.key_manager, "clear_key", lambda: None)
 
